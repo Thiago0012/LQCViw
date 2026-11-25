@@ -27,3 +27,17 @@ def test_large_system_and_cancellation():
     assert bonds.shape == (9999, 2)
     with pytest.raises(CancelledError):
         infer_bonds(np.full(len(p), 6), p, cancel=cancel, progress=lambda _: cancel.cancel())
+
+
+def test_bond_order_and_formal_charge():
+    from lqcviw.model.records import Calculation
+    from lqcviw.model.connectivity import perceive_bond_orders
+
+    # O=C=O and the tetrahedral ammonium ion have different valence and charge requirements.
+    co2 = Calculation("test", "XYZ", [8, 6, 8], [[[-1.16, 0, 0], [0, 0, 0], [1.16, 0, 0]]])
+    assert perceive_bond_orders(co2, 0, 0)["bonds"] == [[1, 2, 2.0], [2, 3, 2.0]]
+    nh4 = Calculation("test", "XYZ", [7, 1, 1, 1, 1], [[
+        [0, 0, 0], [.6, .6, .6], [.6, -.6, -.6], [-.6, .6, -.6], [-.6, -.6, .6]]])
+    assert perceive_bond_orders(nh4, 0, 1)["formal_charges_e"] == [1, 0, 0, 0, 0]
+    with pytest.raises(ValueError, match="camada fechada"):
+        perceive_bond_orders(nh4, 0, 0)

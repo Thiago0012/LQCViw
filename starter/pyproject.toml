@@ -7,7 +7,7 @@ version = "0.1.0.dev1"
 requires-python = ">=3.10"
 dependencies = ["numpy>=1.24", "scipy>=1.10", "periodictable>=2.0"]
 [project.optional-dependencies]
-science = ["cclib>=1.8", "pyscf>=2.8,<3"]
+science = ["cclib>=1.8", "pyscf>=2.8,<3", "rdkit>=2025.3.5"]
 gui = ["PySide6>=6.6", "vtk>=9.4", "pyqtgraph>=0.14"]
 test = ["pytest>=7"]
 [project.scripts]

@@ -43,3 +43,43 @@ def infer_bonds(atomic_numbers, positions, *, cancel=None, progress=None):
         if progress:
             progress(stop / len(known))
     return np.concatenate(result)
+
+
+def perceive_bond_orders(calculation, frame, total_charge):
+    """Closed-shell, nonperiodic main-group XYZ with explicit hydrogens. IDs are one-based."""
+    from rdkit import Chem, rdBase
+    from rdkit.Chem import rdDetermineBonds
+
+    if calculation.bonds is not None:
+        raise ValueError("arquivo com tabela de ligações explícita")
+    if calculation.metadata.get("pbc") or len(calculation.atom_ids) > 256:
+        raise ValueError("percepção de valência restrita a moléculas isoladas até 256 átomos")
+    if not set(calculation.atomic_numbers) <= {1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 35, 53}:
+        raise ValueError("elemento fora da cobertura de percepção de valência")
+    known_charge = calculation.properties.get("charge", {}).get("value")
+    mult = calculation.properties.get("mult", {}).get("value")
+    if known_charge is not None and known_charge != total_charge:
+        raise ValueError("carga solicitada diverge do cálculo")
+    if (mult is not None and mult != 1) or (sum(map(int, calculation.atomic_numbers)) - total_charge) % 2:
+        raise ValueError("percepção de valência requer camada fechada")
+    coords = calculation.coords_angstrom[frame]
+    graph = Chem.RWMol()
+    conformer = Chem.Conformer(len(coords))
+    for index, (number, point) in enumerate(zip(calculation.atomic_numbers, coords)):
+        atom = Chem.Atom(int(number))
+        atom.SetNoImplicit(True)
+        graph.AddAtom(atom)
+        conformer.SetAtomPosition(index, tuple(point))
+    graph.AddConformer(conformer)
+    for a, b in infer_bonds(calculation.atomic_numbers, coords):
+        graph.AddBond(int(a), int(b), Chem.BondType.SINGLE)
+    try:
+        rdDetermineBonds.DetermineBondOrders(graph, charge=total_charge, maxIterations=10000)
+    except RuntimeError as exc:
+        raise ValueError(f"atribuição de valência falhou: {exc}") from exc
+    return {
+        "origin": f"RDKit {rdBase.rdkitVersion} DetermineBondOrders",
+        "frame": frame + 1, "charge_e": total_charge,
+        "formal_charges_e": [atom.GetFormalCharge() for atom in graph.GetAtoms()],
+        "bonds": [[b.GetBeginAtomIdx() + 1, b.GetEndAtomIdx() + 1, b.GetBondTypeAsDouble()] for b in graph.GetBonds()],
+    }

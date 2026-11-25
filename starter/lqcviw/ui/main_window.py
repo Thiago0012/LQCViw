@@ -5,7 +5,7 @@ from tempfile import TemporaryDirectory
 import math
 import os
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Qt, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, QSettings, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QLabel, QMainWindow, QPlainTextEdit, QProgressBar,
     QInputDialog, QSlider, QTreeWidget, QTreeWidgetItem,
@@ -127,6 +127,9 @@ class Window(QMainWindow):
         self.mode_timer.timeout.connect(self.advance_mode)
         self.current_bonds = ()
         self._menus()
+        self.settings = QSettings("LQC", "LQCViw")
+        if self.settings.contains("layout"):
+            self.restoreState(self.settings.value("layout"))
         self.viewer.Initialize()
 
     def _dock(self, title, widget, area):
@@ -153,6 +156,8 @@ class Window(QMainWindow):
         self.cancel_action.setEnabled(False)
         menus["Arquivos"].addAction("Sair", self.close, "Ctrl+Q")
         view = menus["Visualizador"]
+        for dock in self.findChildren(QDockWidget):
+            view.addAction(dock.toggleViewAction())
         view.addAction("Enquadrar", self.reset_camera, "Home")
         projection = QAction("Projeção ortográfica", self, checkable=True)
         projection.toggled.connect(self.set_projection)
@@ -277,6 +282,12 @@ class Window(QMainWindow):
         if not frequencies or "vibdisps" not in self.calculation.properties:
             self.statusBar().showMessage("Vetores e frequências vibracionais indisponíveis.")
             return
+        if len(self.calculation.coords_angstrom) > 1 and self.frame != len(self.calculation.coords_angstrom) - 1:
+            self.statusBar().showMessage("Selecione a geometria final para visualizar os modos reportados.")
+            return
+        if self.calculation.metadata.get("gaussian_internal_steps"):
+            self.statusBar().showMessage("Abra a etapa vibracional isolada para associar os vetores à geometria.")
+            return
         labels = [f"{i + 1} · {value} cm⁻¹" for i, value in enumerate(frequencies)]
         choice, ok = QInputDialog.getItem(self, "Modo vibracional", "Modo no quadro atual", labels, editable=False)
         if ok:
@@ -317,6 +328,10 @@ class Window(QMainWindow):
             plot.plot(relative_eh(energies, int(np.argmin(energies))), symbol="o", pen="#2060a0")
             plot.setLabel("left", "Energia relativa", units="kcal/mol")
             plot.setLabel("bottom", "Índice do confôrmero (base zero)")
+        elif "scanenergies" in props:
+            plot.plot(props["scanenergies"]["value"], symbol="o", pen="#2060a0", name="SCAN")
+            plot.setLabel("left", "Energia do SCAN", units="eV")
+            plot.setLabel("bottom", "Ponto do SCAN (base zero)")
         elif "scfenergies" in props:
             plot.plot(props["scfenergies"]["value"], symbol="o", pen="#2060a0", name="SCF")
             plot.setLabel("left", "Energia SCF", units="eV")
@@ -453,6 +468,8 @@ class Window(QMainWindow):
             f"Motor: {calculation.engine}", f"Átomos: {len(calculation.atom_ids)}",
             f"Estado da execução: {calculation.status}",
         ]
+        if calculation.metadata.get("property_scope"):
+            lines.append(calculation.metadata["property_scope"])
         if calculation.frame_comments:
             lines.append(calculation.frame_comments[self.frame])
         for key, prop in calculation.properties.items():
@@ -493,6 +510,7 @@ class Window(QMainWindow):
             self.statusBar().showMessage(f"Medida: {value:.4f} {unit}")
 
     def closeEvent(self, event):
+        self.settings.setValue("layout", self.saveState())
         self.closed = True
         self.mode_timer.stop()
         for job in self.jobs.values():

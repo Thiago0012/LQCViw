@@ -20,6 +20,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="LQCViw · análise local de química computacional")
     parser.add_argument("path", type=Path)
     actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--perceive-bonds", type=int, metavar="CARGA", help="inferir ordens e cargas formais no último quadro de molécula isolada de camada fechada com H explícitos")
     actions.add_argument("--hkl", nargs=3, type=int, help="espaçamento interplanar em Å (POSCAR)")
     actions.add_argument("--charges", metavar="ESQUEMA", help="cargas atômicas extraídas")
     actions.add_argument("--msd-unwrapped", action="store_true", help="MSD em Å² relativo ao primeiro quadro; requer trajetória já desembrulhada")
@@ -47,6 +48,9 @@ def main(argv=None):
             "status": calculation.status, "properties": calculation.properties,
             "metadata": calculation.metadata,
         }
+        if options.perceive_bonds is not None:
+            from .model.connectivity import perceive_bond_orders
+            result["bond_perception"] = perceive_bond_orders(calculation, len(calculation.coords_angstrom)-1, options.perceive_bonds)
         if options.hkl:
             result["spacing_angstrom"] = plane_spacing(calculation.metadata["cell_angstrom"], options.hkl)
         if options.charges:

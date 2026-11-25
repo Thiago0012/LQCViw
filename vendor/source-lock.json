@@ -66,5 +66,15 @@
       "COPYING.LESSER": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
     },
     "license_review": "root_files_reviewed"
+  },
+  "RDKit": {
+    "url": "https://github.com/rdkit/rdkit.git",
+    "commit": "2351e36e8c3afd1edeead05601a3bef88a7ad637",
+    "tag": "Release_2025_03_5",
+    "license": "BSD-3-Clause",
+    "license_sha256": {
+      "license.txt": "daeb8d194502cbcf34c05c39541a0d02be65bc9bada5b891c1974cd24e9fca30"
+    },
+    "license_review": "root_files_reviewed"
   }
 }
