@@ -1,0 +1,6 @@
+[submodule "cclib"]
+	path = vendor/cclib
+	url = https://github.com/cclib/cclib.git
+[submodule "PyQtGraph"]
+	path = vendor/PyQtGraph
+	url = https://github.com/pyqtgraph/pyqtgraph.git

@@ -1,0 +1,221 @@
+{
+  "status": "Inventário; sem checkout nesta entrega. Caminhos candidatos precisam ser conferidos no commit.",
+  "sources": [
+    {
+      "tier": 1,
+      "name": "cclib",
+      "git": "https://github.com/cclib/cclib.git",
+      "license": "BSD-3-Clause confirmada",
+      "mode": "Biblioteca",
+      "inspect": "cclib/parser; cclib/io; cclib/method",
+      "purpose": "Leitores, unidades, atributos e regressões"
+    },
+    {
+      "tier": 1,
+      "name": "cclib-data",
+      "git": "https://github.com/cclib/cclib-data.git",
+      "license": "Licenças dos dados a verificar",
+      "mode": "Fixtures somente após revisão",
+      "inspect": "pastas por motor",
+      "purpose": "Corpus de outputs; não redistribuir automaticamente"
+    },
+    {
+      "tier": 1,
+      "name": "AvogadroLibs",
+      "git": "https://github.com/OpenChemistry/avogadrolibs.git",
+      "license": "BSD-3-Clause confirmada",
+      "mode": "Candidato a renderer/editor",
+      "inspect": "avogadro/core; io; quantumio; rendering; qtplugins",
+      "purpose": "Percepção, geometria, OpenGL e edição"
+    },
+    {
+      "tier": 1,
+      "name": "VTK",
+      "git": "https://github.com/Kitware/VTK.git",
+      "license": "BSD-3-Clause a verificar no commit",
+      "mode": "Candidato a renderer",
+      "inspect": "Domains/Chemistry; Rendering; Filters",
+      "purpose": "MoleculeMapper, volumes e isosuperfícies"
+    },
+    {
+      "tier": 1,
+      "name": "PySCF",
+      "git": "https://github.com/pyscf/pyscf.git",
+      "license": "Apache-2.0 confirmada",
+      "mode": "Biblioteca opcional",
+      "inspect": "pyscf/tools/cubegen.py; gto; dft",
+      "purpose": "Avaliação de AO e densidade; validar convenções"
+    },
+    {
+      "tier": 1,
+      "name": "PyQtGraph",
+      "git": "https://github.com/pyqtgraph/pyqtgraph.git",
+      "license": "MIT a verificar no commit",
+      "mode": "Biblioteca",
+      "inspect": "pyqtgraph/graphicsItems",
+      "purpose": "Gráficos, espectros e seleção vinculada"
+    },
+    {
+      "tier": 2,
+      "name": "ASE",
+      "git": "https://gitlab.com/ase/ase.git",
+      "license": "LGPL a verificar no commit",
+      "mode": "Biblioteca após revisão",
+      "inspect": "ase/io; ase/geometry",
+      "purpose": "Trajetórias, células, formatos"
+    },
+    {
+      "tier": 2,
+      "name": "RDKit",
+      "git": "https://github.com/rdkit/rdkit.git",
+      "license": "BSD a verificar no commit",
+      "mode": "Biblioteca opcional",
+      "inspect": "Code/GraphMol",
+      "purpose": "Quimioinformática, fragmentos e valência"
+    },
+    {
+      "tier": 2,
+      "name": "PyMOL",
+      "git": "https://github.com/schrodinger/pymol-open-source.git",
+      "license": "Licença BSD-like a verificar",
+      "mode": "Referência ou módulo após revisão",
+      "inspect": "layer0–layer5; modules",
+      "purpose": "Iluminação, estilos e publicação"
+    },
+    {
+      "tier": 2,
+      "name": "pymatgen",
+      "git": "https://github.com/materialsproject/pymatgen.git",
+      "license": "MIT a verificar",
+      "mode": "Biblioteca",
+      "inspect": "src/pymatgen/core; io",
+      "purpose": "Cristais e simetria"
+    },
+    {
+      "tier": 2,
+      "name": "MDAnalysis",
+      "git": "https://github.com/MDAnalysis/mdanalysis.git",
+      "license": "GPL e exceções a verificar",
+      "mode": "Opcional; revisão jurídica",
+      "inspect": "package/MDAnalysis/analysis; coordinates",
+      "purpose": "Trajetórias e análises"
+    },
+    {
+      "tier": 2,
+      "name": "OpenBabel",
+      "git": "https://github.com/openbabel/openbabel.git",
+      "license": "GPL a verificar",
+      "mode": "Conversor separado após revisão",
+      "inspect": "src/formats",
+      "purpose": "Conversão e conectividade"
+    },
+    {
+      "tier": 3,
+      "name": "IQmol3",
+      "git": "https://github.com/nutjunkie/IQmol3.git",
+      "license": "Verificar LICENSE e submódulos",
+      "mode": "Estudo ou integração após revisão",
+      "inspect": "src; submódulos",
+      "purpose": "Orbitais, animação e UI"
+    },
+    {
+      "tier": 3,
+      "name": "Critic2",
+      "git": "https://github.com/aoterodelaroza/critic2.git",
+      "license": "GPL-3.0 a verificar",
+      "mode": "Ferramenta externa opcional",
+      "inspect": "src",
+      "purpose": "Topologia eletrônica"
+    },
+    {
+      "tier": 3,
+      "name": "Jmol",
+      "git": null,
+      "license": "Verificar versão e licença",
+      "mode": "Estudo de código",
+      "inspect": "https://sourceforge.net/projects/jmol/",
+      "purpose": "Simetria, cristalografia, scripts"
+    },
+    {
+      "tier": 3,
+      "name": "Gabedit",
+      "git": null,
+      "license": "Verificar licença e módulos",
+      "mode": "Estudo de código",
+      "inspect": "https://sourceforge.net/projects/gabedit/",
+      "purpose": "Espectros, pós-processamento"
+    },
+    {
+      "tier": 3,
+      "name": "Multiwfn",
+      "git": null,
+      "license": "Verificar termos de uso/distribuição",
+      "mode": "Integração externa autorizada",
+      "inspect": "https://www.umsyar.com/multiwfn/",
+      "purpose": "QTAIM, NCI, IGMH, ELF, LOL"
+    },
+    {
+      "tier": 3,
+      "name": "OVITO",
+      "git": null,
+      "license": "Verificar licença Basic/Pro/API",
+      "mode": "Referência/API autorizada",
+      "inspect": "https://docs.ovito.org/python/",
+      "purpose": "Grandes sistemas e análise atomística"
+    },
+    {
+      "tier": 4,
+      "name": "Chemcraft",
+      "git": null,
+      "license": "Proprietário; EULA §1.4",
+      "mode": "Referência de comportamento",
+      "inspect": "https://chemcraftprog.com/eula.html",
+      "purpose": "Fluidez, layout, medidas, estilo e pós-processamento; não descompilar"
+    },
+    {
+      "tier": 4,
+      "name": "GaussView",
+      "git": null,
+      "license": "Proprietário",
+      "mode": "Referência funcional",
+      "inspect": "https://gaussian.com/gaussview6/",
+      "purpose": "Editor, inputs e análise"
+    },
+    {
+      "tier": 4,
+      "name": "Molden",
+      "git": null,
+      "license": "Código disponível com restrições; revisar",
+      "mode": "Referência de formato e comportamento",
+      "inspect": "https://www.theochem.ru.nl/molden/",
+      "purpose": "Funções de base e orbitais"
+    },
+    {
+      "tier": 4,
+      "name": "VMD",
+      "git": null,
+      "license": "Termos de licença próprios",
+      "mode": "Referência funcional",
+      "inspect": "https://www.ks.uiuc.edu/Research/vmd/",
+      "purpose": "Trajetórias e visualização"
+    },
+    {
+      "tier": 4,
+      "name": "VESTA",
+      "git": null,
+      "license": "Termos de licença próprios",
+      "mode": "Referência funcional",
+      "inspect": "https://jp-minerals.org/vesta/en/",
+      "purpose": "Poliedros e cristalografia"
+    },
+    {
+      "tier": 3,
+      "name": "ReLibQC catalog",
+      "git": "https://github.com/ReLibQC/catalog.git",
+      "license": "Catálogo; conferir termos de cada biblioteca",
+      "mode": "Índice de descoberta, não dependência",
+      "inspect": "README e categorias do catálogo",
+      "purpose": "Localizar bibliotecas de química quântica reutilizáveis"
+    }
+  ]
+}
