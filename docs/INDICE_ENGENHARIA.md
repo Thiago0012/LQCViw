@@ -19,7 +19,7 @@ Para cada módulo, consulte a especificação e a matriz de aceite antes de alte
 
 | ID e fase | Especificação | Dependências por ID | Implementação e teste | Bibliotecas e fontes de consulta |
 |---|---|---|---|---|
-| **INF01** · F0 | [§05](ESPECIFICACAO.md#05--hierarquia-das-fontes-e-estratégia-de-integração), [§12](ESPECIFICACAO.md#12--plano-de-execução-e-aceitação), [§13](ESPECIFICACAO.md#13--fontes-e-referências-técnicas), [§15](ESPECIFICACAO.md#15--acervo-de-fontes-para-auditoria-e-implementação) | — | [decisions](../docs/decisions) · [teste INF01](../starter/tests/test_inf01.py) | 25 fontes catalogadas, 6 prioritárias e 2 especializadas com revisão fixada |
+| **INF01** · F0 | [§05](ESPECIFICACAO.md#05--hierarquia-das-fontes-e-estratégia-de-integração), [§12](ESPECIFICACAO.md#12--plano-de-execução-e-aceitação), [§13](ESPECIFICACAO.md#13--fontes-e-referências-técnicas), [§15](ESPECIFICACAO.md#15--acervo-de-fontes-para-auditoria-e-implementação) | — | [decisions](../docs/decisions) · [teste INF01](../starter/tests/test_inf01.py) | 25 fontes catalogadas, 6 prioritárias e 3 especializadas com revisão fixada |
 | **INF02** · F1 | [§04](ESPECIFICACAO.md#04--arquitetura-e-contratos-de-dados) | INF01 | [records.py](../starter/lqcviw/model/records.py) · [teste INF02](../starter/tests/test_inf02.py) | NumPy no starter |
 | **G01** · F1 | [§02](ESPECIFICACAO.md#02--referência-visual-e-contrato-de-interface), [§04](ESPECIFICACAO.md#04--arquitetura-e-contratos-de-dados), [§07](ESPECIFICACAO.md#07--catálogo-funcional-e-implementação-científica-i), [§14](ESPECIFICACAO.md#14--anexo-de-algoritmos-gráficos-e-científicos-complementares) | INF02 | [xyz.py](../starter/lqcviw/io/xyz.py) · [teste G01](../starter/tests/test_g01.py) | NumPy, PySide6, VTK ou AvogadroLibs |
 | **G02** · F1 | [§02](ESPECIFICACAO.md#02--referência-visual-e-contrato-de-interface), [§03](ESPECIFICACAO.md#03--menus-e-interação), [§07](ESPECIFICACAO.md#07--catálogo-funcional-e-implementação-científica-i), [§14](ESPECIFICACAO.md#14--anexo-de-algoritmos-gráficos-e-científicos-complementares) | G01 | [styles.py](../starter/lqcviw/render/styles.py) · [teste G02](../starter/tests/test_g02.py) | PySide6, VTK ou AvogadroLibs; PyMOL como referência |
@@ -43,7 +43,7 @@ Para cada módulo, consulte a especificação e a matriz de aceite antes de alte
 
 ## Acervos disponíveis
 
-O lock contém os seis componentes prioritários, mais CREST e RDKit. cclib e PyQtGraph estão registrados como submódulos. As seis demais revisões podem ser materializadas em vendor pelo script de aquisição. Os arquivos de licença consultados e seus hashes constam por componente. [Lock das fontes](../vendor/source-lock.json) · [Avisos e usos](../THIRD_PARTY_NOTICES) · [Manifesto](MANIFESTO_FONTES.json)
+O lock contém os seis componentes prioritários, mais CREST, RDKit e ASE. cclib e PyQtGraph estão registrados como submódulos. As sete demais revisões podem ser materializadas em vendor pelo script de aquisição. Os arquivos de licença consultados e seus hashes constam por componente. [Lock das fontes](../vendor/source-lock.json) · [Auditoria por componente](AUDITORIA_FONTES.md) · [Avisos e usos](../THIRD_PARTY_NOTICES) · [Manifesto](MANIFESTO_FONTES.json)
 
 ## Insumos e portões de fase
 

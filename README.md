@@ -12,14 +12,20 @@ bash packaging/instalar-ubuntu.sh "$PWD/.venv-lqcviw"
 .venv-lqcviw/bin/lqcviw starter/examples/water.xyz
 ```
 
-Clique em dois átomos da água para medir a ligação, em três para o ângulo e em quatro para a torção. Na barra de menus, **Análise** reúne espectro IR, modos vibracionais, perfil de energias e isosuperfícies de arquivos CUBE. **Arquivos** permite salvar a imagem ou as coordenadas. Os valores dependem das propriedades presentes no arquivo aberto.
+Clique em dois átomos da água para medir a ligação, em três para o ângulo e em quatro para a torção. Na barra de menus, **Análise** reúne espectros IR, Raman e UV-vis, modos vibracionais, perfil de energias e isosuperfícies de arquivos CUBE. **Arquivos** permite salvar a imagem ou as coordenadas. Os valores dependem das propriedades presentes no arquivo aberto.
+
+Para abrir uma execução de um arquivo Gaussian/ORCA concatenado, use **Arquivos → Abrir execução Gaussian/ORCA** e informe o índice a partir de 1. Projetos salvos preservam essa seleção.
 
 A CLI imprime valores, unidades, origem e estado da execução em JSON. As opções de exportação gravam um arquivo novo.
 
 ```sh
 .venv-lqcviw/bin/lqcviw-cli starter/examples/water.xyz --perceive-bonds 0
-.venv-lqcviw/bin/lqcviw-cli arquivo.log --charges mulliken
+.venv-lqcviw/bin/lqcviw-cli arquivo.log --job 2 --charges mulliken
 .venv-lqcviw/bin/lqcviw-cli estrutura.molden --molden-orbital 5 --spin alpha --output orbital5.cube
+.venv-lqcviw/bin/lqcviw-cli estrutura.molden --molden-density --grid-points 96 --output densidade.cube
+.venv-lqcviw/bin/lqcviw-cli densidade.cube --density-integral
+.venv-lqcviw/bin/lqcviw-cli cristal.cif --hkl 1 1 1
+.venv-lqcviw/bin/lqcviw-cli dinamica.extxyz --rdf C O 3.0 --bins 60
 .venv-lqcviw/bin/lqcviw-cli orbital5.cube --cube-iso 0.03 --output orbital5.vtp
 ```
 
@@ -31,7 +37,7 @@ O primeiro comando usa o exemplo incluído. Os outros requerem arquivos locais c
 - [Mapa por ID](docs/MAPA_MODULOS.json), [roteiro F0–F6](docs/MAPA_EXECUCAO.md) e [estado atual](docs/ESTADO_PROJETO.json).
 - [Especificação de trabalho](docs/ESPECIFICACAO.md), [edição Word](docs/LQCViw_Especificacao_Tecnica.docx) e [referência visual](assets/interface_referencia.png).
 - [Validação e reprodução](docs/VALIDACAO.md), [decisão VTK/Avogadro](docs/decisions/0001-renderizador.md), [SBOM](packaging/sbom.cdx.json) e [avisos de terceiros](THIRD_PARTY_NOTICES).
-- [Manifesto das fontes](docs/MANIFESTO_FONTES.json) e [revisões verificadas](vendor/source-lock.json).
+- [Manifesto das fontes](docs/MANIFESTO_FONTES.json) e [revisões verificadas](vendor/source-lock.json) e [auditoria por componente](docs/AUDITORIA_FONTES.md).
 - [Código Python](starter/lqcviw), [testes por ID](starter/tests), [distribuição](packaging/wheels) e [instruções para contribuições](AGENTS.md).
 
 Para desenvolvimento, faça uma cópia Git com os submódulos e instale os extras da suíte. O ZIP do GitHub inclui o código da aplicação e a distribuição. O Git armazena os dois submódulos por referência, por isso a reprodução dos testes de corpus usa um clone.
@@ -44,4 +50,4 @@ sudo apt-get install xvfb xauth
 OMP_NUM_THREADS=1 xvfb-run -a .venv/bin/python -m pytest -q starter/tests
 ```
 
-`python tools/acquire_sources.py --tier 1 --execute` materializa as seis fontes prioritárias em `vendor/` e verifica os hashes de licença. `--name CREST --name RDKit --execute` faz a mesma operação para os dois acervos especializados fixados. Os checkouts adicionais ficam locais e podem ser reconstruídos pelo lock. [Detalhes de uso e licença](THIRD_PARTY_NOTICES)
+`python tools/acquire_sources.py --tier 1 --execute` materializa as seis fontes prioritárias em `vendor/` e verifica os hashes de licença. `--name CREST --name RDKit --name ASE --execute` faz a mesma operação para os três acervos especializados fixados. Os checkouts adicionais ficam locais e podem ser reconstruídos pelo lock. [Detalhes de uso e licença](THIRD_PARTY_NOTICES)

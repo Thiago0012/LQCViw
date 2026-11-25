@@ -48,6 +48,23 @@
     },
     {
       "type": "library",
+      "name": "ase",
+      "version": "3.26.0",
+      "purl": "pkg:pypi/ase@3.26.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "77fd0e609bd3868006d4bb3bb95cdc4081d9e292ac84f6c9fb564b5751d2689e"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LGPL-2.1-or-later"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "name": "cclib",
       "version": "1.8.1",
       "purl": "pkg:pypi/cclib@1.8.1",

@@ -13,7 +13,8 @@
         "THIRD_PARTY_NOTICES",
         "tools/acquire_sources.py",
         "docs/MANIFESTO_FONTES.json",
-        "packaging/sbom.cdx.json"
+        "packaging/sbom.cdx.json",
+        "docs/AUDITORIA_FONTES.md"
       ],
       "target_paths": [
         "docs/decisions/",
@@ -118,7 +119,8 @@
         "starter/lqcviw/io/cclib_adapter.py",
         "starter/lqcviw/io/auxiliary.py",
         "starter/lqcviw/io/mol.py",
-        "tools/validate_corpus.py"
+        "tools/validate_corpus.py",
+        "starter/lqcviw/io/trajectories.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/registry.py",
@@ -397,7 +399,8 @@
       "current_paths": [
         "starter/lqcviw/analysis/dynamics.py",
         "starter/lqcviw/io/xyz.py",
-        "starter/lqcviw/__main__.py"
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/io/trajectories.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/trajectories.py",
@@ -424,7 +427,8 @@
       "current_paths": [
         "starter/lqcviw/io/crystals.py",
         "starter/lqcviw/analysis/crystals.py",
-        "starter/lqcviw/__main__.py"
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/io/trajectories.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/crystals.py",
@@ -531,7 +535,9 @@
         ".github/workflows/",
         "docs/COVERAGE.md",
         "packaging/check-wheel.py",
-        ".github/workflows/ubuntu.yml"
+        ".github/workflows/ubuntu.yml",
+        "benchmarks/large_xyz.py",
+        "benchmarks/startup.py"
       ],
       "target_paths": [
         "benchmarks/",

@@ -2,24 +2,25 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev1 instalada em Ubuntu 24.04.5 com CLI e Qt/VTK. 38 testes aprovados em ambiente limpo, com casos nos 21 IDs. Oito fontes fixadas. Distribuição de desenvolvimento.",
+  "checkpoint": "0.1.0.dev1 instalada em Ubuntu 24.04.5, 46 testes aprovados da distribuição nos 21 IDs, nove fontes fixadas. Qt abriu 1 GB e respondeu ao cancelamento. Distribuição de desenvolvimento.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "11c18bc49951aa25a38d6c282133b727a040a903",
+  "implementation_commit": "3d163c2e845061fbf298aca498bc285cd6814b2f",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
     "docs/decisions/0001-renderizador.md",
     "packaging/wheels/SHA256SUMS",
-    "packaging/sbom.cdx.json"
+    "packaging/sbom.cdx.json",
+    "docs/AUDITORIA_FONTES.md"
   ],
-  "next_action": "Concluir auditoria das dependências binárias em F0. Expandir fixtures multi-job e associação modo–geometria em F2/F3, comparar densidades e convenções AO em F4 e medir memória e latência no equipamento especificado.",
+  "next_action": "Concluir auditoria interna das wheels, completar segmentação Link1 e critérios de convergência, validar densidades e convenções de base em outros emissores, medir no hardware-alvo e continuar os itens por ID de docs/COVERAGE.md.",
   "phase_checkpoints": {
-    "F0": "Seis fontes prioritárias e duas especializadas fixadas. SBOM das wheels, avisos e ADR com benchmark. Auditoria interna das distribuições aberta.",
-    "F1": "GUI com seleção real, medidas, estilos e LOD testada sob X11. Aceite no notebook do laboratório pendente.",
-    "F2": "cclib, Gaussian, ORCA, xTB, edição e convergência parcial. Separação integral de jobs e cobertura de falhas em aberto.",
+    "F0": "Seis fontes prioritárias e três especializadas fixadas. SBOM das wheels, avisos e ADR com benchmark. Auditoria interna das distribuições aberta.",
+    "F1": "GUI com seleção real, medidas, estilos e LOD testada sob X11. Aceite no notebook do laboratório pendente. Ensaio 1 GB com heartbeat p95 de 37,67 ms.",
+    "F2": "Gaussian/ORCA independentes selecionáveis por índice, xTB, edição e convergência parcial. Associação de etapas internas e cobertura de falhas em aberto.",
     "F3": "Modos cartesianos, SCAN Gaussian, ensemble CREST e energias verificadas. IRC/NEB, Hessianas e termoquímica avançada em aberto.",
-    "F4": "Molden alfa/beta e CUBE, IR e cargas importadas. Integrais de densidade e espectros avançados em aberto.",
-    "F5": "NCI em grade, MSD, POSCAR/d(hkl), PNG, CSV e fronteira formchk. Casos analíticos nos módulos, comparação externa e módulos especializados pendentes.",
+    "F4": "Molden alfa/beta, densidade com quadratura verificada em água, CUBE, IR/Raman/UV-vis e cargas. Bases adicionais e técnicas avançadas em aberto.",
+    "F5": "NCI, MSD, CIF e POSCAR, RDF ortorrômbica, PNG/CSV e fronteira formchk. Cristal real de SiC conferido. Desordem, topologia e validação externa completa pendentes.",
     "F6": "Wheel instalada e ensaiada com Xvfb em Ubuntu limpo, testes por ID e workflow de CI. Aceite de release, Windows e testes do LQC pendentes."
   },
   "blockers": [
@@ -31,127 +32,127 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "INF02": {
       "status": "partial",
       "evidence": "starter/tests/test_inf02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "G01": {
       "status": "partial",
       "evidence": "starter/tests/test_g01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "G02": {
       "status": "partial",
       "evidence": "starter/tests/test_g02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q01": {
       "status": "partial",
       "evidence": "starter/tests/test_q01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q02": {
       "status": "partial",
       "evidence": "starter/tests/test_q02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "G03": {
       "status": "partial",
       "evidence": "starter/tests/test_g03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q03": {
       "status": "partial",
       "evidence": "starter/tests/test_q03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q04": {
       "status": "partial",
       "evidence": "starter/tests/test_q04.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q05": {
       "status": "partial",
       "evidence": "starter/tests/test_q05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q06": {
       "status": "partial",
       "evidence": "starter/tests/test_q06.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q07": {
       "status": "partial",
       "evidence": "starter/tests/test_q07.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q08": {
       "status": "partial",
       "evidence": "starter/tests/test_q08.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A01": {
       "status": "partial",
       "evidence": "starter/tests/test_a01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A02": {
       "status": "partial",
       "evidence": "starter/tests/test_a02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A03": {
       "status": "partial",
       "evidence": "starter/tests/test_a03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A04": {
       "status": "partial",
       "evidence": "starter/tests/test_a04.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A05": {
       "status": "partial",
       "evidence": "starter/tests/test_a05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A06": {
       "status": "partial",
       "evidence": "starter/tests/test_a06.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A07": {
       "status": "partial",
       "evidence": "starter/tests/test_a07.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "INF03": {
       "status": "partial",
       "evidence": "starter/tests/test_inf03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "11c18bc49951aa25a38d6c282133b727a040a903"
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     }
   }
 }

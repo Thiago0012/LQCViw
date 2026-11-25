@@ -13,11 +13,12 @@ VTK 9.4.2          BSD-3-Clause                      Cena, seleção e isosuperf
 AvogadroLibs 2.1.0 BSD-3-Clause                      Referência e benchmark externo
 PySCF 2.8.0        Apache-2.0                        Coeficientes Molden e avaliação de orbitais
 RDKit 2025.03.5    BSD-3-Clause                      Percepção de ordens e de cargas formais
-CREST              LGPL-3.0-or-later                 Exemplo expl-3 e execução externa de CREGEN
+ASE 3.26.0         LGPL-2.1-or-later                 CIF e trajetórias extended XYZ
+CREST 3.0.2        LGPL-3.0-or-later                 Exemplo expl-3 e execução externa de CREGEN
 cclib-data         NOASSERTION                       Corpus externo consultado em teste
 
 O lock de fontes registra URL, commit e hashes de arquivos de licença. As origens
-de AvogadroLibs, VTK, CREST, PySCF, RDKit e cclib-data podem ser obtidas com
+de AvogadroLibs, VTK, CREST, PySCF, RDKit, ASE e cclib-data podem ser obtidas com
 tools/acquire_sources.py. PySCF inclui NOTICE. RDKit, VTK, PySCF, Qt e outras
 wheels possuem componentes internos sujeitos a termos próprios.
 
