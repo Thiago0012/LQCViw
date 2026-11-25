@@ -1,5 +1,5 @@
 {
-  "status": "Inventário; sem checkout nesta entrega. Caminhos candidatos precisam ser conferidos no commit.",
+  "status": "Catálogo de consulta. Revisões adquiridas e evidência de licenças principais em vendor/source-lock.json.",
   "sources": [
     {
       "tier": 1,
@@ -216,6 +216,15 @@
       "mode": "Índice de descoberta, não dependência",
       "inspect": "README e categorias do catálogo",
       "purpose": "Localizar bibliotecas de química quântica reutilizáveis"
+    },
+    {
+      "tier": 3,
+      "name": "CREST",
+      "git": "https://github.com/crest-lab/crest.git",
+      "license": "LGPL-3.0-or-later; conferir revisão no lock",
+      "mode": "Referência de formatos e validação externa",
+      "inspect": "examples/expl-3; CREGEN",
+      "purpose": "Ensembles conformacionais e energias relativas"
     }
   ]
 }
