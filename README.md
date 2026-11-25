@@ -1,42 +1,47 @@
 # LQCViw
 
-Projeto do Laboratório de Química Computacional (LQC) para visualizar, editar e analisar resultados de química computacional. A base de engenharia reúne a especificação v0.1, o protótipo experimental e o roteiro de desenvolvimento F0–F6.
+O LQCViw é um aplicativo de desktop para visualizar estruturas moleculares e analisar resultados de química computacional. A versão de desenvolvimento 0.1.0.dev1 instala uma interface Qt com cena VTK e uma CLI local. Consulte a [cobertura por programa e operação](docs/COVERAGE.md) para escolher um caso de uso que já foi testado.
 
-## Documentação e código
+## Instalar no Ubuntu 24.04 x86_64
 
-- [AGENTS.md](AGENTS.md) e [checkpoint do projeto](docs/ESTADO_PROJETO.json) orientam a retomada.
-- [Índice de engenharia](docs/INDICE_ENGENHARIA.md) liga as fases e os 21 módulos às seções científicas, ao código, aos testes iniciais e às fontes candidatas. [Mapa de execução](docs/MAPA_EXECUCAO.md) e [mapa de módulos](docs/MAPA_MODULOS.json) são as referências de arquitetura.
-- [Especificação Markdown](docs/ESPECIFICACAO.md) é o documento de trabalho. [Especificação Word](docs/LQCViw_Especificacao_Tecnica.docx) é a versão de leitura. A [referência visual](assets/interface_referencia.png) contém o nome provisório e dados ilustrativos.
-- [Protocolo e evidências de validação](docs/VALIDACAO.md) registram os testes e o alcance do protótipo.
-- [Manifesto de fontes](docs/MANIFESTO_FONTES.json) cataloga candidatos, referências e licenças a revisar.
-- [starter/](starter/) contém o [projeto Python](starter/pyproject.toml), o [núcleo](starter/lqcviw/core.py), a [GUI experimental](starter/lqcviw/gui.py), o [exemplo XYZ](starter/examples/water.xyz) e os [testes iniciais](starter/tests/test_core.py).
-
-## Executar o starter
-
-A plataforma-alvo inicial é Ubuntu 24.04 x86_64. Consulte o [ambiente efetivamente testado](docs/VALIDACAO.md#verificação-da-organização-do-repositório).
+Extraia o ZIP desta revisão ou clone o repositório. Execute os comandos na raiz, dentro de uma sessão gráfica. O instalador verifica os hashes da wheel do LQCViw e das dependências de Python 3.12 e cria um ambiente virtual novo.
 
 ```sh
-cd starter
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e '.[test]'
-python -m pytest -q
-python -m lqcviw examples/water.xyz
+sudo apt-get install python3.12-venv libgl1 libopengl0 libegl1 libgl1-mesa-dri libxcb-cursor0 libxcb-shape0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 libglib2.0-0t64 libdbus-1-3 fonts-dejavu-core
+bash packaging/instalar-ubuntu.sh "$PWD/.venv-lqcviw"
+.venv-lqcviw/bin/lqcviw starter/examples/water.xyz
 ```
 
-Para experimentar o leitor cclib ou a GUI em um ambiente gráfico apropriado, instale os extras opcionais.
+Clique em dois átomos da água para medir a ligação, em três para o ângulo e em quatro para a torção. Na barra de menus, **Análise** reúne espectro IR, modos vibracionais, perfil de energias e isosuperfícies de arquivos CUBE. **Arquivos** permite salvar a imagem ou as coordenadas. Os valores dependem das propriedades presentes no arquivo aberto.
+
+A CLI imprime valores, unidades, origem e estado da execução em JSON. As opções de exportação gravam um arquivo novo.
 
 ```sh
-python -m pip install -e '.[science,gui]'
-python -m lqcviw.gui examples/water.xyz
+.venv-lqcviw/bin/lqcviw-cli starter/examples/water.xyz --perceive-bonds 0
+.venv-lqcviw/bin/lqcviw-cli arquivo.log --charges mulliken
+.venv-lqcviw/bin/lqcviw-cli estrutura.molden --molden-orbital 5 --spin alpha --output orbital5.cube
+.venv-lqcviw/bin/lqcviw-cli orbital5.cube --cube-iso 0.03 --output orbital5.vtp
 ```
 
-## Consultar o acervo de fontes
+O primeiro comando usa o exemplo incluído. Os outros requerem arquivos locais compatíveis. O campo de um orbital contém amplitudes. A opção `--nci-density` requer um CUBE de **densidade eletrônica** em e/bohr³. A CLI documenta as demais opções em `--help`.
 
-O [lock de fontes](vendor/source-lock.json) fixa cclib v1.8.1 e PyQtGraph 0.14.0 em submódulos em `vendor/`. Para baixar as revisões exatas, execute da raiz.
+## Documentação e desenvolvimento
+
+- [Índice de engenharia](docs/INDICE_ENGENHARIA.md) para localizar equações, fontes, módulos e testes.
+- [Mapa por ID](docs/MAPA_MODULOS.json), [roteiro F0–F6](docs/MAPA_EXECUCAO.md) e [estado atual](docs/ESTADO_PROJETO.json).
+- [Especificação de trabalho](docs/ESPECIFICACAO.md), [edição Word](docs/LQCViw_Especificacao_Tecnica.docx) e [referência visual](assets/interface_referencia.png).
+- [Validação e reprodução](docs/VALIDACAO.md), [decisão VTK/Avogadro](docs/decisions/0001-renderizador.md), [SBOM](packaging/sbom.cdx.json) e [avisos de terceiros](THIRD_PARTY_NOTICES).
+- [Manifesto das fontes](docs/MANIFESTO_FONTES.json) e [revisões verificadas](vendor/source-lock.json).
+- [Código Python](starter/lqcviw), [testes por ID](starter/tests), [distribuição](packaging/wheels) e [instruções para contribuições](AGENTS.md).
+
+Para desenvolvimento, faça uma cópia Git com os submódulos e instale os extras da suíte. O ZIP do GitHub inclui o código da aplicação e a distribuição. O Git armazena os dois submódulos por referência, por isso a reprodução dos testes de corpus usa um clone.
 
 ```sh
 git submodule update --init --depth 1
+python3 -m venv .venv
+.venv/bin/python -m pip install -e './starter[test,science,gui]'
+sudo apt-get install xvfb xauth
+OMP_NUM_THREADS=1 xvfb-run -a .venv/bin/python -m pytest -q starter/tests
 ```
 
-Da raiz, execute `python tools/acquire_sources.py --list --tier 3` para listar os candidatos Git do manifesto sem acesso à rede. Na fase F0, após revisar o manifesto, o [script de aquisição](tools/acquire_sources.py) aceita `--tier 1 --execute` e pode reutilizar revisões com `--lock vendor/source-lock.json`. As licenças principais dos dois acervos foram verificadas nas revisões fixadas. A auditoria F0 ainda cobre componentes, dependências transitivas, corpus e direitos de uso.
+`python tools/acquire_sources.py --tier 1 --execute` materializa as seis fontes prioritárias em `vendor/` e verifica os hashes de licença. `--name CREST --name RDKit --execute` faz a mesma operação para os dois acervos especializados fixados. Os checkouts adicionais ficam locais e podem ser reconstruídos pelo lock. [Detalhes de uso e licença](THIRD_PARTY_NOTICES)
