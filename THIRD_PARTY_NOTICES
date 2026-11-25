@@ -1,0 +1,29 @@
+LQCViw 0.1.0.dev1 — inventário de terceiros, 25/11/2026
+
+A wheel lqcviw contém os módulos Python do projeto. O instalador obtém dependências
+separadamente em wheels identificadas por SHA-256 no lock de Python. O SBOM contém
+nome, versão, hash e expressões de licença disponíveis nos metadados dessas wheels.
+As licenças e os avisos dos componentes incluídos em cada biblioteca permanecem nas
+respectivas distribuições.
+
+Componente         Licença principal consultada      Uso neste checkpoint
+cclib 1.8.1        BSD-3-Clause                      Adaptador e submódulo de referência
+PyQtGraph 0.14.0   MIT                               Gráficos e submódulo de referência
+VTK 9.4.2          BSD-3-Clause                      Cena, seleção e isosuperfícies
+AvogadroLibs 2.1.0 BSD-3-Clause                      Referência e benchmark externo
+PySCF 2.8.0        Apache-2.0                        Coeficientes Molden e avaliação de orbitais
+RDKit 2025.03.5    BSD-3-Clause                      Percepção de ordens e de cargas formais
+CREST              LGPL-3.0-or-later                 Exemplo expl-3 e execução externa de CREGEN
+cclib-data         NOASSERTION                       Corpus externo consultado em teste
+
+O lock de fontes registra URL, commit e hashes de arquivos de licença. As origens
+de AvogadroLibs, VTK, CREST, PySCF, RDKit e cclib-data podem ser obtidas com
+tools/acquire_sources.py. PySCF inclui NOTICE. RDKit, VTK, PySCF, Qt e outras
+wheels possuem componentes internos sujeitos a termos próprios.
+
+PySide6, shiboken6 e os módulos Qt têm opções LGPL/GPL/comercial por componente.
+O SBOM lista as wheels utilizadas. A revisão dos componentes internos e das
+obrigações de redistribuição continua aberta, inclusive para um futuro instalador
+que embuta as bibliotecas. Os executáveis Avogadro, CREST e Gaussian formchk e o
+corpus cclib-data não acompanham a wheel. A licença do código LQCViw e a autorização
+para publicar dados do laboratório dependem do LQC.

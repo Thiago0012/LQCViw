@@ -38,3 +38,24 @@ Verificação feita em 25/11/2026 no ambiente de nuvem, Debian 13.7 x86_64, Pyth
 | `python tools/acquire_sources.py --list --tier 1` e `--list --tier 3` | Listagem concluída |
 
 A correção aplica a mesma integração trapezoidal em NumPy 1.x e 2.x e mantém a asserção do teste. O código do núcleo, da GUI, da CLI e da aquisição foi preservado. VTK 9.3.1 estava disponível no runtime compartilhado. PySide6 e cclib não estavam instalados no ambiente de testes. O pacote ainda precisa de corpus científico real, validação do parser e da janela, benchmark de renderizadores, complementação do lock, SBOM, avisos de terceiros, licença final, builds nas plataformas-alvo e aceite do LQC. Os portões F0–F6 estão descritos no [índice de engenharia](INDICE_ENGENHARIA.md#insumos-e-portões-de-fase).
+
+## Checkpoint de desenvolvimento de 25/11/2026
+
+A instalação limpa do pacote 0.1.0.dev1 foi executada em Ubuntu 24.04.5 LTS x86_64, Python 3.12.3. O instalador conferiu o SHA-256 e instalou as wheels do lock a partir de um cache local. `pip check` confirmou a consistência das dependências. A suíte foi iniciada em `/tmp`, usando o pacote de `site-packages`, com Xvfb, OpenGL por software e um único thread OpenMP. Foram **38 testes aprovados**, incluindo os nove iniciais e casos nos 21 arquivos de módulo. Nenhum teste foi pulado nesse ensaio. Em Debian, o ambiente de desenvolvimento também passou nos 38 testes.
+
+A interação Qt abriu a água do exemplo de forma assíncrona, clicou em dois átomos projetados na tela, mediu 0,9572 Å e exportou uma imagem com conteúdo. Durante a preparação do sistema mínimo foi identificada a dependência nativa `libxcb-shape0`, agora listada na instalação. O lock e o SBOM cobrem as 25 wheels de runtime selecionadas para CPython 3.12 x86_64. O arquivo de verificação de distribuição compara o código empacotado byte a byte com o checkout.
+
+| Conferência independente | Resultado observado |
+|---|---|
+| Última energia SCF no Gaussian 16, água | −76,3406656990 Eh |
+| Frequências do mesmo output | 1668,2293, 3866,1598 e 3976,5311 cm⁻¹ |
+| Última energia MP2 no ORCA 4.2, água | −74,9993738140 Eh |
+| Última energia total xTB, 21 átomos | −39,6290795722 Eh |
+| CREST 3.0.2, `-cregen`, janela de 100 kcal/mol | 50 confôrmeros com energias relativas compatíveis com a precisão da tabela impressa, tolerância absoluta de 0,00051 kcal/mol |
+| SCAN Gaussian 09 | 13 pontos, primeiro −382,30827 e último −382,30826 Eh |
+| CUBE real de CO, isovalor +0,03 | 10.338 vértices e 20.672 células |
+| Molden 5.7, orbital 5 da água e orbital beta 1 irrestrito | Normas CᵀSC próximas de 1. O teste verifica lóbulos de sinais opostos da água e intervalo do campo beta. |
+
+Para reproduzir os testes de corpus externo, materialize cclib-data e CREST com `tools/acquire_sources.py`. Em diretório temporário, copie `struc.xyz` e `xtb.trj` de `vendor/CREST/examples/expl-3/`. Execute `crest struc.xyz -cregen xtb.trj -ewin 100` com o binário oficial 3.0.2. Na raiz da cópia Git e com o ambiente da aplicação ativo, execute `python tools/validate_corpus.py vendor/cclib-data /caminho/da/execucao-cregen`. O programa compara cada energia com o número impresso pelo motor. Os arquivos de terceiros usados nessa execução permanecem nas origens. As rotinas de NCI, MSD e cristalografia têm testes com resultados analíticos, cuja abrangência está especificada na matriz.
+
+Para reproduzir a suíte no Ubuntu, adicione `xvfb xauth` aos pacotes de sistema do README, inicialize os submódulos e instale `pytest==8.3.5` no ambiente da distribuição. Execute `OMP_NUM_THREADS=1 xvfb-run -a .venv-lqcviw/bin/python -m pytest --import-mode=importlib -q starter/tests`. Use `.venv-lqcviw/bin/python packaging/check-wheel.py` para conferir o artefato. [Desempenho e método](decisions/0001-renderizador.md) · [Cobertura e limites por ID](COVERAGE.md)

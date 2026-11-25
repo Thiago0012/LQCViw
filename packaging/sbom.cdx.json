@@ -1,0 +1,344 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "metadata": {
+    "component": {
+      "type": "application",
+      "name": "LQCViw",
+      "version": "0.1.0.dev1"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "pyside6",
+      "version": "6.8.3",
+      "purl": "pkg:pypi/pyside6@6.8.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "8e53e2357bfbdee1fa86c48312bf637460a2c26d49e7af0b3fae2e179ccc7052"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pyside6-addons",
+      "version": "6.8.3",
+      "purl": "pkg:pypi/pyside6-addons@6.8.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6983d3b01fad53637bad5360930d5923509c744cc39704f9c1190eb9934e33da"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pyside6-essentials",
+      "version": "6.8.3",
+      "purl": "pkg:pypi/pyside6-essentials@6.8.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd57fa0c886ef99b3844173322c0023ec77cc946a0c9a0cdfbc2ac5c511053c1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cclib",
+      "version": "1.8.1",
+      "purl": "pkg:pypi/cclib@1.8.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ac86cc5f013b7173c5bc62bfae0637ac83ad34de1ed57a1c7c7fb7b3e512c92f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "colorama",
+      "version": "0.4.6",
+      "purl": "pkg:pypi/colorama@0.4.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4f1d9991f5acc0ca119f9d443620b77f9d6b33703e51011c16baf57afb285fc6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "contourpy",
+      "version": "1.4.0",
+      "purl": "pkg:pypi/contourpy@1.4.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "875f42444c9cf48d56f724f2637e60d0f73b3b12c9041e1484580a233edf9591"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "cycler",
+      "version": "0.12.1",
+      "purl": "pkg:pypi/cycler@0.12.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "85cef7cff222d8644161529808465972e51340599459b8ac3ccbac5a854e0d30"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "fonttools",
+      "version": "4.69.1",
+      "purl": "pkg:pypi/fonttools@4.69.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b5d90b9fac1989a85661c3e4b2a9d482f98b62b7fdc817178f117a26e7329118"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "h5py",
+      "version": "3.13.0",
+      "purl": "pkg:pypi/h5py@3.13.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d6f13f9b5ce549448c01e4dfe08ea8d1772e6078799af2c1c8d09e941230a90d"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "kiwisolver",
+      "version": "1.5.1",
+      "purl": "pkg:pypi/kiwisolver@1.5.1",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34633ecf50d16187ab8e5528b7a2530f2feb4e23f300db4672538b51cfc5cd38"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "matplotlib",
+      "version": "3.11.2",
+      "purl": "pkg:pypi/matplotlib@3.11.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "df4f7784aca81a94f254c0a2767d592ee25f407e488f5fa7203e51093fb6ca27"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "numpy",
+      "version": "2.2.6",
+      "purl": "pkg:pypi/numpy@2.2.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fd83c01228a688733f1ded5201c678f0c53ecc1006ffbc404db9f7a899ac6249"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "packaging",
+      "version": "26.4",
+      "purl": "pkg:pypi/packaging@26.4",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "81383611a09c1bc0b08b76e0fd5829d7c6824c65b27a6aee339da133f4233ea2"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR BSD-2-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "periodictable",
+      "version": "2.0.2",
+      "purl": "pkg:pypi/periodictable@2.0.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7d0680baf758715dd66bdac733de82dcb976aa03981fbd6d75a84213fb3b5f86"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pillow",
+      "version": "13.0.0",
+      "purl": "pkg:pypi/pillow@13.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "42d63be3af4f9b951b199b0a9d23365d37ab14687e6d77b74940432c8515c4ca"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT-CMU"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pyparsing",
+      "version": "3.3.3",
+      "purl": "pkg:pypi/pyparsing@3.3.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ece8c00a69cf01b45d0b1dedabb469c90d8caf996d4fda40f147627a122849a4"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pyqtgraph",
+      "version": "0.14.0",
+      "purl": "pkg:pypi/pyqtgraph@0.14.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "7abb7c3e17362add64f8711b474dffac5e7b0e9245abdf992e9a44119b7aa4f5"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "pyscf",
+      "version": "2.8.0",
+      "purl": "pkg:pypi/pyscf@2.8.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4baa59297de8a2992e8afa5b20a12164b6128c14ccc09431d05f73e3eefdf008"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "python-dateutil",
+      "version": "4.0.0",
+      "purl": "pkg:pypi/python-dateutil@4.0.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5e246f79eb80475e691bf93862cead98decd8a498cf53ba0516fcdc0f50dc1c"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "BSD-3-Clause"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "rdkit",
+      "version": "2025.3.5",
+      "purl": "pkg:pypi/rdkit@2025.3.5",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "36b43611c0e455cb5b5f08207fd27d83db405d4f88a5bb8df093aa38c55527a1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "scipy",
+      "version": "1.15.3",
+      "purl": "pkg:pypi/scipy@1.15.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "271e3713e645149ea5ea3e97b57fdab61ce61333f97cfae392c28ba786f9bb49"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "setuptools",
+      "version": "80.9.0",
+      "purl": "pkg:pypi/setuptools@80.9.0",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "062d34222ad13e0cc312a4c02d73f059e86a4acbfbdea8f8f76b28c99f306922"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "shiboken6",
+      "version": "6.8.3",
+      "purl": "pkg:pypi/shiboken6@6.8.3",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "295a003466ca2cccf6660e2f2ceb5e6cef4af192a48a196a32d46b6f0c9ec5cb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "tzdata",
+      "version": "2026.6",
+      "purl": "pkg:pypi/tzdata@2026.6",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "name": "vtk",
+      "version": "9.4.2",
+      "purl": "pkg:pypi/vtk@9.4.2",
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef81842d151312b52455b2b613871c57ca7323c2f901914e13fc750b74ce3fd2"
+        }
+      ]
+    }
+  ]
+}
