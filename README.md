@@ -1,15 +1,20 @@
-# LQCViw — pacote de engenharia para Codex
-Laboratório de Química Computacional (LQC) · versão de planejamento 0.1 · 25/11/2026
+# LQCViw
 
-**Comece por `AGENTS.md` e `docs/ESPECIFICACAO.md`.** A imagem `assets/interface_referencia.png` é o conceito visual aprovado; contém o nome antigo, que deve ser substituído por **LQCViw** na implementação. Os dados na imagem são fictícios.
+Projeto do Laboratório de Química Computacional (LQC) para visualizar, editar e analisar resultados de química computacional. A base de engenharia reúne a especificação v0.1, o protótipo experimental e o roteiro de desenvolvimento F0–F6.
 
-- `docs/ESPECIFICACAO.md`: requisitos, arquitetura, matemática, interface, implementação e validação.
-- `docs/MANIFESTO_FONTES.json`: inventário de fontes e licenças; nenhuma dependência foi vendorizada.
-- `tools/acquire_sources.py`: aquisição explícita de repositórios, com SHA do commit e hashes de licenças. Não instala nem executa código de terceiros.
-- `starter/`: núcleo científico inicial próprio, CLI, exemplo e testes; GUI opcional ainda não validada neste ambiente.
-- `docs/VALIDACAO.md`: matriz de testes e resultados efetivamente obtidos.
+## Documentação e código
 
-## Execução inicial (Ubuntu 24.04)
+- [AGENTS.md](AGENTS.md) e [checkpoint do projeto](docs/ESTADO_PROJETO.json) orientam a retomada.
+- [Índice de engenharia](docs/INDICE_ENGENHARIA.md) liga as fases e os 21 módulos às seções científicas, ao código, aos testes iniciais e às fontes candidatas. [Mapa de execução](docs/MAPA_EXECUCAO.md) e [mapa de módulos](docs/MAPA_MODULOS.json) são as referências de arquitetura.
+- [Especificação Markdown](docs/ESPECIFICACAO.md) é o documento de trabalho. [Especificação Word](docs/LQCViw_Especificacao_Tecnica.docx) é a versão de leitura. A [referência visual](assets/interface_referencia.png) contém o nome provisório e dados ilustrativos.
+- [Protocolo e evidências de validação](docs/VALIDACAO.md) registram os testes e o alcance do protótipo.
+- [Manifesto de fontes](docs/MANIFESTO_FONTES.json) cataloga candidatos, referências e licenças a revisar.
+- [starter/](starter/) contém o [projeto Python](starter/pyproject.toml), o [núcleo](starter/lqcviw/core.py), a [GUI experimental](starter/lqcviw/gui.py), o [exemplo XYZ](starter/examples/water.xyz) e os [testes iniciais](starter/tests/test_core.py).
+
+## Executar o starter
+
+A plataforma-alvo inicial é Ubuntu 24.04 x86_64. Consulte o [ambiente efetivamente testado](docs/VALIDACAO.md#verificação-da-organização-do-repositório).
+
 ```sh
 cd starter
 python3 -m venv .venv
@@ -17,22 +22,21 @@ source .venv/bin/activate
 python -m pip install -e '.[test]'
 python -m pytest -q
 python -m lqcviw examples/water.xyz
-# Leitura cclib e GUI, opcionais, exigem acesso aos pacotes:
+```
+
+Para experimentar o leitor cclib ou a GUI em um ambiente gráfico apropriado, instale os extras opcionais.
+
+```sh
 python -m pip install -e '.[science,gui]'
 python -m lqcviw.gui examples/water.xyz
 ```
-## Aquisição controlada
-```sh
-# Na raiz do pacote: listar sem acessar rede
-python tools/acquire_sources.py --list
-# Após revisar o manifesto, adquirir os candidatos principais
-python tools/acquire_sources.py --tier 1 --execute
-# Reutilizar exatamente os commits de um lock anterior
-python tools/acquire_sources.py --tier 1 --execute --lock vendor/source-lock.json
-```
-O ambiente desta entrega não possui acesso DNS ao GitHub; os códigos externos não estão incluídos. O script é um mecanismo reprodutível de aquisição, não uma autorização para incorporar qualquer código. O LQCViw é um projeto novo, não uma versão do Chemcraft ou GeoCore.
 
-## Mapa de execução e manutenção
-- `docs/MAPA_EXECUCAO.md`: arquitetura final, sequência, caminhos e protocolo de correção.
-- `docs/MAPA_MODULOS.json`: índice estruturado de 21 IDs para consulta pelo Codex.
-- `docs/ESTADO_PROJETO.json`: checkpoint inicial; manter atualizado após cada tarefa.
+## Consultar o acervo de fontes
+
+O [lock de fontes](vendor/source-lock.json) fixa cclib v1.8.1 e PyQtGraph 0.14.0 em submódulos em `vendor/`. Para baixar as revisões exatas, execute da raiz.
+
+```sh
+git submodule update --init --depth 1
+```
+
+Da raiz, execute `python tools/acquire_sources.py --list --tier 3` para listar os candidatos Git do manifesto sem acesso à rede. Na fase F0, após revisar o manifesto, o [script de aquisição](tools/acquire_sources.py) aceita `--tier 1 --execute` e pode reutilizar revisões com `--lock vendor/source-lock.json`. As licenças principais dos dois acervos foram verificadas nas revisões fixadas. A auditoria F0 ainda cobre componentes, dependências transitivas, corpus e direitos de uso.

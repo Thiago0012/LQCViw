@@ -1,0 +1,22 @@
+{
+  "cclib": {
+    "url": "https://github.com/cclib/cclib.git",
+    "commit": "07260dd0394cb1a2381d4d897746d727a12ad6ce",
+    "tag": "v1.8.1",
+    "license": "BSD-3-Clause",
+    "license_sha256": {
+      "LICENSE": "a9ed52f8c54cfefc4c9a02681e074eb7082fb29137db0b7977f40ca6ebf667a4"
+    },
+    "license_review": "root_license_verified"
+  },
+  "PyQtGraph": {
+    "url": "https://github.com/pyqtgraph/pyqtgraph.git",
+    "commit": "a20028b98294b9cc8770f2015a92eb342224b788",
+    "tag": "pyqtgraph-0.14.0",
+    "license": "MIT",
+    "license_sha256": {
+      "LICENSE.txt": "b4ed24d468da61df9028a52abe9283a592e63f315943a1c86cd96a9ea5b62079"
+    },
+    "license_review": "root_license_verified"
+  }
+}

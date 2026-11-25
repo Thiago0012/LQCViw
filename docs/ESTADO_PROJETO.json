@@ -1,12 +1,12 @@
 {
   "schema": 1,
   "phase": "F0",
-  "checkpoint": "Planejamento entregue; starter experimental; 9 testes sintéticos passaram antes do mapa.",
-  "next_action": "Executar testes do starter; revisar licenças tier 1 e adquirir fontes com commits fixados; comparar renderers.",
+  "checkpoint": "Organização da base concluída para revisão. 18 arquivos originais importados, 21 IDs conferidos e 9 testes sintéticos aprovados com NumPy 1.26.4 e 2.5.5. Acervos cclib e PyQtGraph fixados. Execução integral de F0 aguarda autorização.",
+  "next_action": "Quando autorizada a execução de F0, completar a revisão e a fixação de fontes tier 1, auditar licenças e dependências, registrar SBOM e comparar VTK e AvogadroLibs segundo os portões da especificação.",
   "blockers": [
-    "GitHub DNS indisponível na preparação; fontes externas não clonadas",
-    "PySide6 e cclib não instalados; GUI e parser não testados",
-    "Licença final e aceite do laboratório pendentes"
+    "Demais fontes tier 1, corpus, auditoria transitiva, SBOM e ADR de backend pendentes em F0",
+    "PySide6 e cclib fora do ambiente de testes inicial. GUI e parser aguardam validação com dados reais",
+    "Licença final, validação nas plataformas-alvo e aceite do laboratório pendentes"
   ],
   "modules": {
     "INF01": {

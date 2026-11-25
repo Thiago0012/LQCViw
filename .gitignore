@@ -1,0 +1,32 @@
+# Ambientes Python e caches locais
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Artefatos gerados pelo empacotamento Python
+/build/
+/dist/
+/starter/build/
+/starter/dist/
+*.egg-info/
+
+# Configurações locais e arquivos do sistema
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+
+# Checkouts de aquisição são locais. Versionar lock, patches e os submódulos listados.
+/vendor/*
+!/vendor/source-lock.json
+!/vendor/patches/
+!/vendor/cclib/
+!/vendor/PyQtGraph/

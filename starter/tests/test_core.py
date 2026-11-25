@@ -11,7 +11,11 @@ def test_relative(): assert relative_eh([-1,-.99])[1]==pytest.approx(6.275094740
 def test_boltzmann():
     p=boltzmann([0,1],298.15); assert p.sum()==pytest.approx(1); assert p[0]>p[1]; assert np.allclose(boltzmann([1000,1001],298.15),p)
 def test_spectrum():
-    x=np.linspace(-100,100,10001); y=gaussian_spectrum(x,[0],[2],10); assert x[y.argmax()]==0; assert np.trapz(y,x)==pytest.approx(2)
+    x = np.linspace(-100, 100, 10001)
+    y = gaussian_spectrum(x, [0], [2], 10)
+    integrate = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+    assert x[y.argmax()] == 0
+    assert integrate(y, x) == pytest.approx(2)
 def test_truncated(tmp_path):
     p=tmp_path/'bad.xyz'; p.write_text('2\ncomment\nH 0 0 0\n');
     with pytest.raises(ValueError): read_xyz(p)
