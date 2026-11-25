@@ -33,8 +33,9 @@ class LoadSignals(QObject):
 
 
 class LoadJob(QRunnable):
-    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None):
+    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None):
         super().__init__()
+        self.source_job = source_job
         self.isovalue = isovalue
         self.ticket = ticket
         self.path = path
@@ -51,7 +52,7 @@ class LoadJob(QRunnable):
             calculation = self.calculation
             if calculation is None:
                 calculation = load(
-                    self.path, cancel=self.cancel,
+                    self.path, cancel=self.cancel, source_job=self.source_job,
                     progress=lambda fraction: self.report(0, 65, fraction),
                 )
             self.cancel.check()
@@ -148,6 +149,7 @@ class Window(QMainWindow):
         menus["Editor"].addAction("Refazer edição", self.redo_edit, "Ctrl+Shift+Z")
         menus["Arquivos"].addAction("Exportar estrutura XYZ…", self.export_xyz)
         menus["Arquivos"].addAction("Abrir…", self.open_file, "Ctrl+O")
+        menus["Arquivos"].addAction("Abrir execução Gaussian/ORCA…", self.open_selected_job)
         menus["Arquivos"].addAction("Abrir projeto…", self.open_project)
         menus["Arquivos"].addAction("Salvar projeto…", self.save_current_project)
         menus["Arquivos"].addAction("Exportar coordenadas CSV…", self.export_csv)
@@ -170,7 +172,8 @@ class Window(QMainWindow):
         menus["Análise"].addAction("Encerrar animação", self.stop_mode)
         menus["Análise"].addAction("Perfil de energias", self.show_energies)
         menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
-        menus["Análise"].addAction("Espectro IR", self.show_spectrum)
+        for kind in ("IR", "Raman", "UV-vis"):
+            menus["Análise"].addAction(f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind))
         menus["Ferramentas"].addAction("Ajustar à janela", self.reset_camera)
         menus["Ajuda"].addAction(
             "Como medir", lambda: self.statusBar().showMessage("Clique em 2, 3 ou 4 átomos na ordem da medida.")
@@ -188,10 +191,17 @@ class Window(QMainWindow):
 
     def open_file(self):
         name, _ = QFileDialog.getOpenFileName(
-            self, "Abrir cálculo", "", "Estruturas e cálculos (*.xyz *.trj *.out *.log *.fchk *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)"
+            self, "Abrir cálculo", "", "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)"
         )
         if name:
             self.show_file(name)
+
+    def open_selected_job(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Arquivo composto", "", "Outputs (*.log *.out);;Todos (*)")
+        if path:
+            number, ok = QInputDialog.getInt(self, "Execução independente", "Índice no arquivo", 1, 1)
+            if ok:
+                self.start_job(path, source_job=number)
 
     def _save(self, title, filters, writer, *, staged=True):
         if self.calculation is None:
@@ -263,17 +273,18 @@ class Window(QMainWindow):
             self.statusBar().showMessage("Exporte e abra o XYZ editado antes de salvar o projeto.")
             return
         self._save("Salvar projeto", "Projeto LQCViw (*.json)",
-                   lambda path: save_project(path, self.calculation.source, self.frame), staged=False)
+                   lambda path: save_project(path, self.calculation.source, self.frame,
+                                             source_job=self.calculation.metadata.get("source_job")), staged=False)
 
     def open_project(self):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir projeto", "", "Projeto LQCViw (*.json)")
         if path:
             try:
-                source, frame = read_project(path)
+                source, frame, job = read_project(path, include_job=True)
             except (OSError, ValueError) as error:
                 self.statusBar().showMessage(str(error))
             else:
-                self.start_job(source, frame=frame)
+                self.start_job(source, frame=frame, source_job=job)
 
     def select_mode(self):
         if not self.calculation:
@@ -356,27 +367,27 @@ class Window(QMainWindow):
         if ok:
             self.start_job(self.calculation.source, self.calculation, self.frame, isovalue=level)
 
-    def show_spectrum(self):
-        from .docks.spectra import ir_plot
+    def show_spectrum(self, kind="IR"):
+        from .docks.spectra import spectrum_plot
 
         if self.calculation is None:
             self.statusBar().showMessage("Abra um cálculo primeiro.")
             return
         try:
-            plot = ir_plot(self.calculation)
+            plot = spectrum_plot(self.calculation, kind)
         except ValueError as error:
             self.statusBar().showMessage(str(error))
             return
-        self.set_analysis("Espectro IR", plot)
+        self.set_analysis(f"Espectro {kind}", plot)
 
     def show_file(self, path):
         self.start_job(path)
 
-    def start_job(self, path, calculation=None, frame=None, isovalue=None):
+    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None):
         self.stop_mode()
         self.cancel_job()
         self.ticket += 1
-        job = LoadJob(self.ticket, path, calculation, frame, isovalue)
+        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job)
         job.signals.progress.connect(self.update_progress)
         job.signals.finished.connect(self.finish_job)
         self.jobs[self.ticket] = job
@@ -468,6 +479,8 @@ class Window(QMainWindow):
             f"Motor: {calculation.engine}", f"Átomos: {len(calculation.atom_ids)}",
             f"Estado da execução: {calculation.status}",
         ]
+        if calculation.metadata.get("source_job"):
+            lines.append(f"Execução no arquivo: {calculation.metadata['source_job']}")
         if calculation.metadata.get("property_scope"):
             lines.append(calculation.metadata["property_scope"])
         if calculation.frame_comments:

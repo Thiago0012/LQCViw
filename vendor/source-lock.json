@@ -59,13 +59,14 @@
   },
   "CREST": {
     "url": "https://github.com/crest-lab/crest.git",
-    "commit": "cfdc301f759686b0fd66ced63b5ddbd6c693fa4f",
+    "commit": "af7eb9927e2b36e24b14055f9eba3bea5be0014e",
     "license": "LGPL-3.0-or-later",
     "license_sha256": {
       "COPYING": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
       "COPYING.LESSER": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
     },
-    "license_review": "root_files_reviewed"
+    "license_review": "root_files_reviewed",
+    "tag": "v3.0.2"
   },
   "RDKit": {
     "url": "https://github.com/rdkit/rdkit.git",
@@ -74,6 +75,18 @@
     "license": "BSD-3-Clause",
     "license_sha256": {
       "license.txt": "daeb8d194502cbcf34c05c39541a0d02be65bc9bada5b891c1974cd24e9fca30"
+    },
+    "license_review": "root_files_reviewed"
+  },
+  "ASE": {
+    "url": "https://gitlab.com/ase/ase.git",
+    "commit": "6c965f46a9449cbea275a6cc11fefb82da7df4bf",
+    "tag": "3.26.0",
+    "license": "LGPL-2.1-or-later",
+    "license_sha256": {
+      "COPYING": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "COPYING.LESSER": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+      "LICENSE": "21d7520250857d24adf0fbf80e01c966d8bae2a2d797f14cc038baf237cfe599"
     },
     "license_review": "root_files_reviewed"
   }

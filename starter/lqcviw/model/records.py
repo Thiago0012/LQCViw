@@ -34,13 +34,17 @@ class Calculation:
             coordinates.ndim != 3
             or coordinates.shape[1:] != (numbers.size, 3)
             or not coordinates.shape[0]
-            or not np.isfinite(coordinates).all()
         ):
             raise ValueError("coordenadas inválidas")
+        disk_backed = isinstance(self.coords_angstrom, np.memmap) and self.coords_angstrom.mode == "r" and self.coords_angstrom.dtype == np.float64
+        flat = coordinates.reshape(-1, 3)
+        for start in range(0, len(flat), 65536):
+            if not np.isfinite(flat[start:start + 65536]).all():
+                raise ValueError("coordenadas inválidas")
         if self.frame_comments and len(self.frame_comments) != len(coordinates):
             raise ValueError("comentários não correspondem aos quadros")
         self.atomic_numbers = numbers.astype(np.int16, copy=True)
-        self.coords_angstrom = coordinates.copy()
+        self.coords_angstrom = self.coords_angstrom if disk_backed else coordinates.copy()
         self.atom_ids = np.arange(1, numbers.size + 1)
         self.atomic_numbers.flags.writeable = False
         self.coords_angstrom.flags.writeable = False

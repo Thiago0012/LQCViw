@@ -19,29 +19,46 @@ from .io.registry import load
 def main(argv=None):
     parser = argparse.ArgumentParser(description="LQCViw · análise local de química computacional")
     parser.add_argument("path", type=Path)
+    parser.add_argument("--job", type=int, help="execução independente em output Gaussian/ORCA concatenado (índice a partir de 1)")
     actions = parser.add_mutually_exclusive_group()
     actions.add_argument("--perceive-bonds", type=int, metavar="CARGA", help="inferir ordens e cargas formais no último quadro de molécula isolada de camada fechada com H explícitos")
     actions.add_argument("--hkl", nargs=3, type=int, help="espaçamento interplanar em Å (POSCAR)")
     actions.add_argument("--charges", metavar="ESQUEMA", help="cargas atômicas extraídas")
+    actions.add_argument("--rdf", nargs=3, metavar=("ESPÉCIE_A", "ESPÉCIE_B", "RAIO_Å"), help="g_AB(r) em célula ortorrômbica 3D periódica")
+    parser.add_argument("--bins", type=int, help="número de intervalos de --rdf (padrão 80)")
     actions.add_argument("--msd-unwrapped", action="store_true", help="MSD em Å² relativo ao primeiro quadro; requer trajetória já desembrulhada")
     actions.add_argument("--path-length", action="store_true", help="comprimento cartesiano cumulativo em Å")
     actions.add_argument("--cube-iso", type=float, metavar="ISOVALOR", help="exportar isosuperfície CUBE em VTP")
     actions.add_argument("--nci-density", action="store_true", help="CSV de NCI para densidade CUBE em e/bohr³")
     actions.add_argument("--formchk", metavar="EXECUTÁVEL", help="converter CHK local para FCHK")
+    actions.add_argument("--density-integral", action="store_true", help="integrar densidade eletrônica CUBE (e/bohr³) por trapézios")
+    actions.add_argument("--molden-density", action="store_true", help="exportar densidade total a partir das ocupações Molden")
     actions.add_argument("--molden-orbital", type=int, metavar="N", help="orbital Molden a exportar em CUBE (índice a partir de 1)")
     parser.add_argument("--spin", choices=("alpha", "beta"), help="canal do orbital Molden (padrão alpha)")
     parser.add_argument("--grid-points", type=int, metavar="N", help="pontos por eixo do CUBE orbital (padrão 64)")
     parser.add_argument("--output", type=Path, help="arquivo de saída para as opções de exportação")
     options = parser.parse_args(argv)
-    if options.molden_orbital is None and (options.spin is not None or options.grid_points is not None):
-        parser.error("--spin e --grid-points requerem --molden-orbital")
-    export = options.molden_orbital is not None or options.cube_iso is not None or options.nci_density or options.formchk is not None
+    if options.bins is not None and options.rdf is None:
+        parser.error("--bins requer --rdf")
+    if options.molden_orbital is None and options.spin is not None:
+        parser.error("--spin requer --molden-orbital")
+    if options.grid_points is not None and options.molden_orbital is None and not options.molden_density:
+        parser.error("--grid-points requer exportação Molden")
+    export = options.molden_density or options.molden_orbital is not None or options.cube_iso is not None or options.nci_density or options.formchk is not None
     if export != (options.output is not None):
-        parser.error("use --output junto com --cube-iso, --nci-density, --molden-orbital ou --formchk")
+        parser.error("use --output junto com --cube-iso, --nci-density, --molden-orbital, --molden-density ou --formchk")
+    if options.job is not None and (export or options.density_integral):
+        parser.error("--job aplica-se à leitura de outputs Gaussian/ORCA")
     try:
         if export:
             return export_file(options)
-        calculation = load(options.path)
+        if options.density_integral:
+            from .analysis.electronic import integrate_density
+            from .io.wavefunction import read_cube
+            electrons = integrate_density(read_cube(options.path))
+            print(json.dumps({"source": str(options.path), "integrated_electrons": electrons, "method": "finite-box trapezoidal integration"}))
+            return 0
+        calculation = load(options.path, source_job=options.job)
         result = {
             "source": calculation.source, "engine": calculation.engine,
             "atoms": len(calculation.atomic_numbers), "frames": len(calculation.coords_angstrom),
@@ -55,6 +72,13 @@ def main(argv=None):
             result["spacing_angstrom"] = plane_spacing(calculation.metadata["cell_angstrom"], options.hkl)
         if options.charges:
             result["charges_e"] = atomic_charges(calculation, options.charges)
+        if options.rdf:
+            from .analysis.dynamics import pair_rdf
+            from .io.xyz import ELEMENTS
+            a, b, radius = options.rdf
+            r, g = pair_rdf(calculation, ELEMENTS.index(a), ELEMENTS.index(b), float(radius), 80 if options.bins is None else options.bins)
+            result["rdf"] = {"species": [a, b], "radius_angstrom": r.tolist(), "g_ab": g.tolist(),
+                             "normalization": "eligible ordered pairs, exact spherical shell volume, mean over frames"}
         if options.msd_unwrapped:
             result["msd_angstrom2"] = mean_square_displacement(calculation.coords_angstrom).tolist()
         if options.path_length:
@@ -83,6 +107,13 @@ def export_file(options):
         return 0
     with TemporaryDirectory(dir=options.output.parent) as scratch:
         output = Path(scratch) / "result"
+        if options.molden_density:
+            from .analysis.electronic import molden_density
+            points = 96 if options.grid_points is None else options.grid_points
+            count, trace = molden_density(options.path, output, points)
+            os.link(output, options.output)
+            print(f"Ocupações: {count:g} elétrons, tr(PS) = {trace:.8f}")
+            return 0
         if options.molden_orbital is not None:
             from .analysis.electronic import molden_orbital
             points = 64 if options.grid_points is None else options.grid_points

@@ -39,3 +39,15 @@ def test_unrestricted_molden_beta(tmp_path):
     output = tmp_path / "beta.cube"
     assert molden_orbital(source, output, 1, spin="beta", points=12) == pytest.approx(1, abs=1e-5)
     assert np.ptp(read_cube(output).values) > 0.1
+
+
+def test_molden_density_electron_count(tmp_path):
+    from pathlib import Path
+    from lqcviw.analysis.electronic import integrate_density, molden_density
+
+    source = Path(__file__).parents[2] / "vendor/cclib/test/io/data/molden5.7_water_mp2.molden"
+    output = tmp_path / "rho.cube"
+    electrons, trace = molden_density(source, output, points=96)
+    assert electrons == 10
+    assert trace == pytest.approx(10, abs=1e-6)
+    assert integrate_density(read_cube(output)) == pytest.approx(10, abs=0.02)

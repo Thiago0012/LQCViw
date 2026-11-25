@@ -9,8 +9,14 @@ from .crystals import read_poscar
 from .xyz import read_xyz
 
 
-def load(path, *, cancel=None, progress=None):
+def load(path, *, cancel=None, progress=None, source_job=None):
     path = Path(path)
+    if source_job is not None:
+        from .cclib_adapter import read_selected_job
+        return read_selected_job(path, source_job, cancel=cancel, progress=progress)
+    if path.suffix.lower() in {".cif", ".extxyz"}:
+        from .trajectories import read_ase_structure
+        return read_ase_structure(path, cancel=cancel, progress=progress)
     if path.suffix.lower() in {".cube", ".cub"}:
         from .wavefunction import read_cube_calculation
         return read_cube_calculation(path, cancel=cancel, progress=progress)

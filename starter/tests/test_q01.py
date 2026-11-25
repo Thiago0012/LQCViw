@@ -1,3 +1,4 @@
+from pathlib import Path
 import re
 
 import pytest
@@ -28,3 +29,24 @@ def test_concatenated_gaussian_runs_are_rejected(corpus, tmp_path):
     path.write_bytes(raw + b"\n" + raw)
     with pytest.raises(ValueError, match="concatenados"):
         load(path)
+
+
+def test_select_independent_job_retains_source_and_range(corpus, tmp_path):
+    from lqcviw.io.registry import load as read
+    from lqcviw.project.store import save_project, read_project
+
+    gaussian = (corpus / "Gaussian/basicGaussian16/water_mp2.log").read_bytes()
+    orca = (corpus / "ORCA/basicORCA5.0/water_mp2.out").read_bytes()
+    path = tmp_path / "independent.out"
+    path.write_bytes(gaussian + b"\n" + orca)
+    assert read(path, source_job=1).engine == "Gaussian"
+    calc = read(path, source_job=2)
+    assert calc.engine == "ORCA"
+    assert Path(calc.source) == path
+    start, end = calc.metadata["source_byte_range"]
+    assert path.read_bytes()[start:end].lstrip().startswith(b"* O   R   C   A *")
+    with pytest.raises(ValueError, match="execução 3"):
+        read(path, source_job=3)
+    project = tmp_path / "saved.json"
+    save_project(project, path, 0, source_job=2)
+    assert read_project(project, include_job=True) == (path, 0, 2)

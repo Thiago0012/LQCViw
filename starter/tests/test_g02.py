@@ -42,3 +42,39 @@ def test_window_pick_render_and_export(tmp_path):
     finally:
         window.close()
         app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="usar X11 ou xvfb-run para interação Qt/VTK")
+def test_surface_and_raman_plot_in_desktop(corpus):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+
+    def wait_for_jobs():
+        end = monotonic() + 20
+        while window.jobs and monotonic() < end:
+            QTest.qWait(10)
+        assert not window.jobs, window.statusBar().currentMessage()
+
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    try:
+        path = corpus.parent / "test/method/co.cube"
+        window.show_file(path)
+        wait_for_jobs()
+        assert window.calculation.engine == "CUBE"
+        window.start_job(path, window.calculation, 0, isovalue=0.03)
+        wait_for_jobs()
+        assert window.viewer.scene.surfaces
+        mesh = window.viewer.scene.surfaces[0].GetMapper().GetInput()
+        assert mesh.GetNumberOfPoints() == 10338
+        window.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
+        wait_for_jobs()
+        window.show_spectrum("Raman")
+        curve, = window.analysis_dock.widget().listDataItems()
+        grid, intensity = curve.getData()
+        assert np.all(np.diff(grid) > 0) and intensity.max() > 0
+    finally:
+        window.close()
+        app.processEvents()

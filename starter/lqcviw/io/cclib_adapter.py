@@ -44,7 +44,7 @@ class _ProgressStream:
         self.progress = progress
         self.lines = 0
         self.last = 0.0
-        self.gaussian_starts = 0
+        self.engine_starts = 0
         self.internal_steps = set()
 
     def __getattr__(self, name):
@@ -53,7 +53,7 @@ class _ProgressStream:
     def seek(self, *args):
         pos = self.source.seek(*args)
         if pos == 0:
-            self.gaussian_starts = 0
+            self.engine_starts = 0
             self.internal_steps.clear()
         return pos
 
@@ -64,10 +64,10 @@ class _ProgressStream:
         if self.cancel:
             self.cancel.check()
         line = next(self.source)
-        if "Entering Gaussian System, Link 0=" in line:
-            self.gaussian_starts += 1
-            if self.gaussian_starts > 1:
-                raise ValueError("outputs Gaussian concatenados: abra cada execução separadamente")
+        if line.lstrip().startswith("Entering Gaussian System, Link 0=") or line.strip() == "* O   R   C   A *":
+            self.engine_starts += 1
+            if self.engine_starts > 1:
+                raise ValueError("outputs concatenados: selecione uma execução independente por índice")
         if "Link1:" in line and "Proceeding to internal job step number" in line:
             self.internal_steps.add(line.split()[-1].rstrip("."))
         self.lines += 1
@@ -111,3 +111,52 @@ def read_cclib(path, *, cancel=None, progress=None):
         str(path), metadata.get("package", type(parser).__name__),
         data.atomnos, data.atomcoords, properties, status, metadata,
     )
+
+
+def read_selected_job(path, number, *, cancel=None, progress=None):
+    """Isolate one independently launched Gaussian/ORCA calculation by its startup banner."""
+    from tempfile import TemporaryDirectory
+
+    if number < 1:
+        raise ValueError("o índice da execução começa em 1")
+    path = Path(path)
+    size = path.stat().st_size
+    current = 0
+    start = end = None
+    offset = 0
+    with path.open("rb") as source, TemporaryDirectory() as scratch:
+        for index, line in enumerate(source):
+            if index % 1024 == 0:
+                if cancel:
+                    cancel.check()
+                if progress:
+                    progress(0.25 * offset / max(size, 1))
+            if line.lstrip().startswith(b"Entering Gaussian System, Link 0=") or line.strip() == b"* O   R   C   A *":
+                current += 1
+                if current == number:
+                    start = offset
+                elif current == number + 1:
+                    end = offset
+                    break
+            offset += len(line)
+        if start is None:
+            raise ValueError(f"execução {number} sem cabeçalho independente Gaussian/ORCA")
+        end = size if end is None else end
+        source.seek(start)
+        isolated = Path(scratch) / "calculation.log"
+        with isolated.open("wb") as output:
+            remaining = end - start
+            while remaining:
+                if cancel:
+                    cancel.check()
+                chunk = source.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    raise ValueError("output mudou durante a leitura")
+                output.write(chunk)
+                remaining -= len(chunk)
+        report = (lambda value: progress(0.25 + 0.75 * value)) if progress else None
+        calc = read_cclib(isolated, cancel=cancel, progress=report)
+    calc.source = str(path)
+    calc.metadata["source_job"] = number
+    calc.metadata["source_byte_range"] = [start, end]
+    return calc

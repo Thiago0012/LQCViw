@@ -1,11 +1,16 @@
 """Streaming reader for Cartesian XYZ and multi-XYZ files."""
+from contextlib import nullcontext
 from pathlib import Path
+from tempfile import TemporaryFile
+
+import numpy as np
 
 import periodictable
 
 from ..model.records import Calculation
 
 ELEMENTS = ["X", *(element.symbol for element in periodictable.elements)]
+DISK_BACKED_BYTES = 16 * 1024 * 1024
 _SYMBOLS = {symbol: number for number, symbol in enumerate(ELEMENTS) if number}
 
 
@@ -37,7 +42,8 @@ def read_xyz(path, *, cancel=None, progress=None):
     frames, comments = [], []
     atomic = None
     size = path.stat().st_size
-    with path.open("rb") as source:
+    backing = TemporaryFile() if size >= DISK_BACKED_BYTES else nullcontext()
+    with path.open("rb") as source, backing as cache:
         for header in source:
             if cancel:
                 cancel.check()
@@ -48,8 +54,17 @@ def read_xyz(path, *, cancel=None, progress=None):
                 atomic = numbers
             if numbers != atomic:
                 raise ValueError("ordem ou composição atômica mudou entre quadros")
-            frames.append(coords)
+            if cache is None:
+                frames.append(coords)
+            else:
+                array = np.asarray(coords, dtype=np.float64)
+                if not np.isfinite(array).all():
+                    raise ValueError("coordenadas não finitas")
+                array.tofile(cache)
             comments.append(comment)
+        if cache is not None and comments:
+            cache.flush()
+            frames = np.memmap(cache, dtype=np.float64, mode="r", shape=(len(comments), len(atomic), 3))
     if cancel:
         cancel.check()
     return Calculation(
