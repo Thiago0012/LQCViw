@@ -13,9 +13,10 @@ class ScalarGrid:
     axes_angstrom: np.ndarray
     values: np.ndarray
     comments: tuple[str, str]
+    atoms: tuple = ()
 
 
-def read_cube(path):
+def read_cube(path, *, cancel=None, progress=None):
     with Path(path).open(encoding="ascii") as source:
         comments = (source.readline().rstrip(), source.readline().rstrip())
         header = source.readline().split()
@@ -41,11 +42,35 @@ def read_cube(path):
         if (not np.isfinite(origin).all() or not np.isfinite(axes).all()
                 or np.linalg.matrix_rank(axes) != 3 or size > 16_000_000):
             raise ValueError("grade CUBE inválida ou acima do limite de 16 milhões de pontos")
+        atoms = []
         for _ in range(atom_count):
-            if len(source.readline().split()) != 5:
+            atom = source.readline().split()
+            if len(atom) != 5:
                 raise ValueError("lista de átomos CUBE incompleta")
-        values = (float(token.replace("D", "E")) for line in source for token in line.split())
+            atoms.append((int(atom[0]), np.array(atom[2:], dtype=float) * scale))
+        def scalar_values():
+            for i, line in enumerate(source):
+                if i % 128 == 0:
+                    if cancel:
+                        cancel.check()
+                    if progress:
+                        progress(min(0.99, source.buffer.tell() / file_size))
+                for token in line.split():
+                    yield float(token.replace("D", "E"))
+        file_size = Path(path).stat().st_size
+        values = scalar_values()
         output = np.fromiter(values, dtype=float, count=size)
         if next(values, None) is not None or not np.isfinite(output).all():
             raise ValueError("valores CUBE incompatíveis com a grade")
-    return ScalarGrid(origin * scale, axes * scale, output.reshape(shape), comments)
+    return ScalarGrid(origin * scale, axes * scale, output.reshape(shape), comments, tuple(atoms))
+
+
+def read_cube_calculation(path, *, cancel=None, progress=None):
+    from ..model.records import Calculation
+    grid = read_cube(path, cancel=cancel, progress=progress)
+    if not grid.atoms:
+        raise ValueError("CUBE sem átomos: use --cube-iso para exportar a superfície")
+    numbers, points = zip(*grid.atoms)
+    return Calculation(str(path), "CUBE", numbers, [points],
+                       metadata={"grid_shape": list(grid.values.shape), "comments": grid.comments},
+                       volume=grid)

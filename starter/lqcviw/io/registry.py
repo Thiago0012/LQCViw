@@ -11,6 +11,9 @@ from .xyz import read_xyz
 
 def load(path, *, cancel=None, progress=None):
     path = Path(path)
+    if path.suffix.lower() in {".cube", ".cub"}:
+        from .wavefunction import read_cube_calculation
+        return read_cube_calculation(path, cancel=cancel, progress=progress)
     if path.name.upper() in {"POSCAR", "CONTCAR"} or path.suffix.lower() == ".vasp":
         return read_poscar(path, cancel=cancel, progress=progress)
     if path.suffix.lower() in {".mol", ".sdf"}:

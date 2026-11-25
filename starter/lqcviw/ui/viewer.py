@@ -2,7 +2,9 @@
 from PySide6.QtCore import Qt, Signal
 from vtkmodules.qt.QVTKRenderWindowInteractor import QVTKRenderWindowInteractor
 
-from ..render.scene import Scene, vtkInteractorStyleTrackballCamera
+from vtkmodules.vtkInteractionStyle import vtkInteractorStyleTrackballCamera
+
+from ..render.scene import Scene
 
 
 class Viewer(QVTKRenderWindowInteractor):
@@ -11,7 +13,10 @@ class Viewer(QVTKRenderWindowInteractor):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.scene = Scene(self.GetRenderWindow())
-        self.SetInteractorStyle(vtkInteractorStyleTrackballCamera())
+        style = vtkInteractorStyleTrackballCamera()
+        style.AddObserver("StartInteractionEvent", lambda *_: self.scene.interaction(True))
+        style.AddObserver("EndInteractionEvent", lambda *_: self.scene.interaction(False))
+        self.SetInteractorStyle(style)
         self.press = None
 
     def mousePressEvent(self, event):

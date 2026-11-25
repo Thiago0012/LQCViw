@@ -1,8 +1,11 @@
 """Main desktop window and asynchronous document loading."""
 from concurrent.futures import CancelledError
 from pathlib import Path
+from tempfile import TemporaryDirectory
+import math
+import os
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Qt, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QLabel, QMainWindow, QPlainTextEdit, QProgressBar,
     QInputDialog, QSlider, QTreeWidget, QTreeWidgetItem,
@@ -30,8 +33,9 @@ class LoadSignals(QObject):
 
 
 class LoadJob(QRunnable):
-    def __init__(self, ticket, path, calculation=None, frame=None):
+    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None):
         super().__init__()
+        self.isovalue = isovalue
         self.ticket = ticket
         self.path = path
         self.calculation = calculation
@@ -63,13 +67,23 @@ class LoadJob(QRunnable):
                     calculation.atomic_numbers, calculation.coords_angstrom[frame], cancel=self.cancel,
                     progress=lambda fraction: self.report(65, 34, fraction),
                 )
+            meshes = []
+            if self.isovalue is not None:
+                from ..render.volumes import isosurface
+                for level in (self.isovalue, -self.isovalue):
+                    self.cancel.check()
+                    mesh = isosurface(calculation.volume, level)
+                    if mesh.GetNumberOfPoints():
+                        meshes.append((level, mesh))
+                if not meshes:
+                    raise ValueError("nenhum dos isovalores cruza o campo")
             self.cancel.check()
         except CancelledError:
             self.signals.finished.emit(self.ticket, None, "Operação cancelada")
         except Exception as error:
             self.signals.finished.emit(self.ticket, None, f"Falha ao abrir: {error}")
         else:
-            self.signals.finished.emit(self.ticket, (calculation, frame, bonds), "")
+            self.signals.finished.emit(self.ticket, (calculation, frame, bonds, meshes), "")
 
 
 class Window(QMainWindow):
@@ -108,6 +122,10 @@ class Window(QMainWindow):
         self.undo_state = None
         self.redo_state = None
         self.analysis_dock = None
+        self.mode_timer = QTimer(self)
+        self.mode_timer.setInterval(50)
+        self.mode_timer.timeout.connect(self.advance_mode)
+        self.current_bonds = ()
         self._menus()
         self.viewer.Initialize()
 
@@ -143,6 +161,10 @@ class Window(QMainWindow):
         for style in STYLES:
             styles.addAction(style, lambda checked=False, style=style: self.viewer.scene.set_style(style))
         menus["Análise"].addAction("Medir seleção (2 a 4 átomos)", self.measure)
+        menus["Análise"].addAction("Animar modo vibracional…", self.select_mode)
+        menus["Análise"].addAction("Encerrar animação", self.stop_mode)
+        menus["Análise"].addAction("Perfil de energias", self.show_energies)
+        menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
         menus["Análise"].addAction("Espectro IR", self.show_spectrum)
         menus["Ferramentas"].addAction("Ajustar à janela", self.reset_camera)
         menus["Ajuda"].addAction(
@@ -161,19 +183,29 @@ class Window(QMainWindow):
 
     def open_file(self):
         name, _ = QFileDialog.getOpenFileName(
-            self, "Abrir cálculo", "", "Estruturas e cálculos (*.xyz *.trj *.out *.log *.fchk *.mol *.sdf *.vasp POSCAR CONTCAR);;Todos (*)"
+            self, "Abrir cálculo", "", "Estruturas e cálculos (*.xyz *.trj *.out *.log *.fchk *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)"
         )
         if name:
             self.show_file(name)
 
-    def _save(self, title, filters, writer):
+    def _save(self, title, filters, writer, *, staged=True):
         if self.calculation is None:
             self.statusBar().showMessage("Abra um cálculo primeiro.")
             return
         path, _ = QFileDialog.getSaveFileName(self, title, "", filters)
         if path:
             try:
-                writer(path)
+                target = Path(path)
+                if target.resolve() == Path(self.calculation.source).resolve():
+                    raise ValueError("Escolha um destino diferente do arquivo de cálculo.")
+                if not staged:
+                    writer(target)
+                    self.statusBar().showMessage(f"Projeto salvo: {target.name}")
+                    return
+                with TemporaryDirectory(dir=target.parent) as scratch:
+                    temporary = Path(scratch) / target.name
+                    writer(temporary)
+                    os.replace(temporary, target)
             except (OSError, ValueError) as error:
                 self.statusBar().showMessage(str(error))
             else:
@@ -226,7 +258,7 @@ class Window(QMainWindow):
             self.statusBar().showMessage("Exporte e abra o XYZ editado antes de salvar o projeto.")
             return
         self._save("Salvar projeto", "Projeto LQCViw (*.json)",
-                   lambda path: save_project(path, self.calculation.source, self.frame))
+                   lambda path: save_project(path, self.calculation.source, self.frame), staged=False)
 
     def open_project(self):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir projeto", "", "Projeto LQCViw (*.json)")
@@ -237,6 +269,77 @@ class Window(QMainWindow):
                 self.statusBar().showMessage(str(error))
             else:
                 self.start_job(source, frame=frame)
+
+    def select_mode(self):
+        if not self.calculation:
+            return
+        frequencies = self.calculation.properties.get("vibfreqs", {}).get("value", [])
+        if not frequencies or "vibdisps" not in self.calculation.properties:
+            self.statusBar().showMessage("Vetores e frequências vibracionais indisponíveis.")
+            return
+        labels = [f"{i + 1} · {value} cm⁻¹" for i, value in enumerate(frequencies)]
+        choice, ok = QInputDialog.getItem(self, "Modo vibracional", "Modo no quadro atual", labels, editable=False)
+        if ok:
+            self.mode_index = labels.index(choice)
+            self.mode_tick = 0
+            self.mode_timer.start()
+
+    def advance_mode(self):
+        from ..analysis.vibrations import mode_geometry
+        self.mode_tick += 1
+        calc = self.calculation
+        try:
+            points = mode_geometry(calc, self.mode_index, 0.5, self.mode_tick * math.pi / 10, frame=self.frame)
+            self.viewer.scene.show(calc.atomic_numbers, points, self.current_bonds, calc.atom_ids, reset=False)
+            self.statusBar().showMessage(f"Modo {self.mode_index + 1} · movimento ilustrativo · medidas na geometria original")
+        except (ValueError, IndexError) as error:
+            self.stop_mode()
+            self.statusBar().showMessage(str(error))
+
+    def stop_mode(self):
+        if self.mode_timer.isActive():
+            self.mode_timer.stop()
+            calc = self.calculation
+            self.viewer.scene.show(calc.atomic_numbers, calc.coords_angstrom[self.frame],
+                                   self.current_bonds, calc.atom_ids, reset=False)
+
+    def show_energies(self):
+        import pyqtgraph as pg
+        import numpy as np
+        from ..analysis.thermo import relative_eh
+        if self.calculation is None:
+            return
+        props = self.calculation.properties
+        plot = pg.PlotWidget(background="w")
+        plot.addLegend()
+        if "conformerenergies" in props:
+            energies = props["conformerenergies"]["value"]
+            plot.plot(relative_eh(energies, int(np.argmin(energies))), symbol="o", pen="#2060a0")
+            plot.setLabel("left", "Energia relativa", units="kcal/mol")
+            plot.setLabel("bottom", "Índice do confôrmero (base zero)")
+        elif "scfenergies" in props:
+            plot.plot(props["scfenergies"]["value"], symbol="o", pen="#2060a0", name="SCF")
+            plot.setLabel("left", "Energia SCF", units="eV")
+            plot.setLabel("bottom", "Índice do resultado SCF (base zero)")
+        else:
+            plot.deleteLater()
+            self.statusBar().showMessage("Série de energias indisponível.")
+            return
+        self.set_analysis("Energias", plot)
+
+    def set_analysis(self, name, widget):
+        if self.analysis_dock is not None:
+            self.analysis_dock.deleteLater()
+        self.analysis_dock = self._dock(name, widget, Qt.DockWidgetArea.BottomDockWidgetArea)
+
+    def show_cube(self):
+        if self.calculation is None or self.calculation.volume is None:
+            self.statusBar().showMessage("Abra um arquivo CUBE com um campo escalar.")
+            return
+        level, ok = QInputDialog.getDouble(self, "Isosuperfície", "Magnitude do isovalor ± (unidade do arquivo)",
+                                           0.03, 0.000001, 1e6, 6)
+        if ok:
+            self.start_job(self.calculation.source, self.calculation, self.frame, isovalue=level)
 
     def show_spectrum(self):
         from .docks.spectra import ir_plot
@@ -249,17 +352,16 @@ class Window(QMainWindow):
         except ValueError as error:
             self.statusBar().showMessage(str(error))
             return
-        if self.analysis_dock is not None:
-            self.analysis_dock.deleteLater()
-        self.analysis_dock = self._dock("Espectro IR", plot, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.set_analysis("Espectro IR", plot)
 
     def show_file(self, path):
         self.start_job(path)
 
-    def start_job(self, path, calculation=None, frame=None):
+    def start_job(self, path, calculation=None, frame=None, isovalue=None):
+        self.stop_mode()
         self.cancel_job()
         self.ticket += 1
-        job = LoadJob(self.ticket, path, calculation, frame)
+        job = LoadJob(self.ticket, path, calculation, frame, isovalue)
         job.signals.progress.connect(self.update_progress)
         job.signals.finished.connect(self.finish_job)
         self.jobs[self.ticket] = job
@@ -295,13 +397,15 @@ class Window(QMainWindow):
             self.sync_slider()
             self.statusBar().showMessage(message)
             return
-        calculation, frame, bonds = result
+        calculation, frame, bonds, meshes = result
         is_new = calculation is not self.calculation
         try:
             self.viewer.scene.show(
                 calculation.atomic_numbers, calculation.coords_angstrom[frame], bonds,
                 calculation.atom_ids, reset=is_new,
             )
+            if meshes or self.viewer.scene.surfaces:
+                self.viewer.scene.set_surfaces(meshes)
         except ValueError as error:
             self.sync_slider()
             self.statusBar().showMessage(str(error))
@@ -315,7 +419,7 @@ class Window(QMainWindow):
             self.selected.clear()
             self.tree.clear()
             self.tree.addTopLevelItem(QTreeWidgetItem([Path(calculation.source).name]))
-        self.calculation, self.frame = calculation, frame
+        self.calculation, self.frame, self.current_bonds = calculation, frame, bonds
         self.sync_slider()
         self.describe()
         if calculation.bonds is not None:
@@ -390,6 +494,7 @@ class Window(QMainWindow):
 
     def closeEvent(self, event):
         self.closed = True
+        self.mode_timer.stop()
         for job in self.jobs.values():
             job.cancel.cancel()
         self.pool.clear()

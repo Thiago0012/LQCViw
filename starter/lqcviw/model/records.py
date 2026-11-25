@@ -17,6 +17,7 @@ class Calculation:
     frame_comments: tuple[str, ...] = ()
     id: str = field(default_factory=lambda: str(uuid4()))
     bonds: tuple | None = None
+    volume: object | None = None
     atom_ids: np.ndarray = field(init=False)
 
     def __post_init__(self):

@@ -2,11 +2,12 @@
 import numpy as np
 from vtkmodules.util.numpy_support import numpy_to_vtk
 from vtkmodules.vtkCommonCore import VTK_UNSIGNED_SHORT, vtkIdTypeArray, vtkPoints
-from vtkmodules.vtkCommonDataModel import vtkDataObject, vtkDataSetAttributes, vtkMolecule
+from vtkmodules.vtkCommonDataModel import vtkDataObject, vtkDataSetAttributes, vtkMolecule, vtkPolyData
+from vtkmodules.vtkDomainsChemistry import vtkPeriodicTable
+from vtkmodules.vtkFiltersGeneral import vtkVertexGlyphFilter
 from vtkmodules.vtkDomainsChemistryOpenGL2 import vtkOpenGLMoleculeMapper
-from vtkmodules.vtkRenderingCore import vtkActor, vtkRenderer
+from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkRenderer
 from vtkmodules.vtkRenderingOpenGL2 import vtkOpenGLHardwareSelector
-from vtkmodules.vtkInteractionStyle import vtkInteractorStyleTrackballCamera
 
 from .camera import frame_all
 from .styles import STYLES
@@ -23,6 +24,12 @@ class Scene:
         self.actor = vtkActor()
         self.actor.SetMapper(self.mapper)
         self.renderer.AddActor(self.actor)
+        self.surfaces = []
+        self.fast_actor = vtkActor()
+        self.fast_actor.GetProperty().SetPointSize(3)
+        self.fast_actor.PickableOff()
+        self.fast_actor.VisibilityOff()
+        self.renderer.AddActor(self.fast_actor)
         self.molecule = None
         self.atom_ids = ()
         self.style = next(iter(STYLES))
@@ -45,11 +52,53 @@ class Scene:
             molecule.AppendBond(int(left), int(right), order)
         self.molecule = molecule
         self.atom_ids = tuple(map(int, atom_ids))
+        self.fast_actor.VisibilityOff()
+        self.actor.VisibilityOn()
+        if len(numbers) >= 5000:
+            poly = vtkPolyData()
+            poly.SetPoints(points)
+            table = vtkPeriodicTable()
+            colors = np.zeros((119, 3), dtype=np.uint8)
+            for z in np.unique(numbers):
+                colors[z] = np.rint(np.array(table.GetDefaultRGBTuple(int(z))) * 255)
+            poly.GetPointData().SetScalars(numpy_to_vtk(colors[numbers], deep=True))
+            glyph = vtkVertexGlyphFilter()
+            glyph.SetInputData(poly)
+            mapper = vtkPolyDataMapper()
+            mapper.SetInputConnection(glyph.GetOutputPort())
+            self.fast_actor.SetMapper(mapper)
+        else:
+            self.fast_actor.SetMapper(None)
         self.mapper.SetInputData(self.molecule)
         getattr(self.mapper, STYLES[self.style])()
         if reset:
             frame_all(self.renderer)
         self.window.Render()
+
+    def set_surfaces(self, meshes):
+        for actor in self.surfaces:
+            self.renderer.RemoveActor(actor)
+        self.surfaces.clear()
+        for value, mesh in meshes:
+            mapper = vtkPolyDataMapper()
+            mapper.SetInputData(mesh)
+            mapper.ScalarVisibilityOff()
+            actor = vtkActor()
+            actor.SetMapper(mapper)
+            actor.PickableOff()
+            actor.GetProperty().SetColor(*((0.18, 0.38, 0.83) if value > 0 else (0.83, 0.23, 0.2)))
+            actor.GetProperty().SetOpacity(0.55)
+            self.renderer.AddActor(actor)
+            self.surfaces.append(actor)
+        self.renderer.ResetCameraClippingRange()
+        self.window.Render()
+
+    def interaction(self, active):
+        if self.fast_actor.GetMapper() is not None:
+            self.actor.SetVisibility(not active)
+            self.fast_actor.SetVisibility(active)
+            if not active:
+                self.window.Render()
 
     def set_style(self, style):
         self.style = style

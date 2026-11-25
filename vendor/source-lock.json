@@ -21,12 +21,13 @@
   },
   "AvogadroLibs": {
     "url": "https://github.com/OpenChemistry/avogadrolibs.git",
-    "commit": "b1aa99d06d1677e2a705f6410f4b59e03d27b33b",
+    "commit": "73fbe8ef440e47cb873a339827f2b2fcf11e6de6",
     "license": "BSD-3-Clause",
     "license_sha256": {
       "LICENSE": "3e6a55dc0da9bb56a7f232b1766da524c9d9c1dad61dfeea8424f1df7fb6f2f4"
     },
-    "license_review": "root_files_reviewed"
+    "license_review": "root_files_reviewed",
+    "tag": "2.1.0"
   },
   "VTK": {
     "url": "https://github.com/Kitware/VTK.git",
@@ -40,13 +41,14 @@
   },
   "PySCF": {
     "url": "https://github.com/pyscf/pyscf.git",
-    "commit": "e0ab8634cdc3ef0aa7c04b1cd2e7cd61a933afc0",
+    "commit": "acfb757507f6697074cba1999da5376965d3f2d2",
     "license": "Apache-2.0",
     "license_sha256": {
       "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
-      "NOTICE": "98c712b06f8f7b388ceb2064719b632cc1c2d7604921b1519fc4a64918710f04"
+      "NOTICE": "dfd8ef407ddc19bc3736e0750076144280fe5730e03995c50c53021a696edff7"
     },
-    "license_review": "root_files_reviewed"
+    "license_review": "root_files_reviewed",
+    "tag": "v2.8.0"
   },
   "cclib-data": {
     "url": "https://github.com/cclib/cclib-data.git",

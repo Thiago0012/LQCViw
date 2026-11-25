@@ -27,11 +27,16 @@ def main(argv=None):
     actions.add_argument("--cube-iso", type=float, metavar="ISOVALOR", help="exportar isosuperfície CUBE em VTP")
     actions.add_argument("--nci-density", action="store_true", help="CSV de NCI para densidade CUBE em e/bohr³")
     actions.add_argument("--formchk", metavar="EXECUTÁVEL", help="converter CHK local para FCHK")
+    actions.add_argument("--molden-orbital", type=int, metavar="N", help="orbital Molden a exportar em CUBE (índice a partir de 1)")
+    parser.add_argument("--spin", choices=("alpha", "beta"), help="canal do orbital Molden (padrão alpha)")
+    parser.add_argument("--grid-points", type=int, metavar="N", help="pontos por eixo do CUBE orbital (padrão 64)")
     parser.add_argument("--output", type=Path, help="arquivo de saída para as opções de exportação")
     options = parser.parse_args(argv)
-    export = options.cube_iso is not None or options.nci_density or options.formchk is not None
+    if options.molden_orbital is None and (options.spin is not None or options.grid_points is not None):
+        parser.error("--spin e --grid-points requerem --molden-orbital")
+    export = options.molden_orbital is not None or options.cube_iso is not None or options.nci_density or options.formchk is not None
     if export != (options.output is not None):
-        parser.error("use --output junto com --cube-iso, --nci-density ou --formchk")
+        parser.error("use --output junto com --cube-iso, --nci-density, --molden-orbital ou --formchk")
     try:
         if export:
             return export_file(options)
@@ -72,9 +77,16 @@ def export_file(options):
         from .integrations.process import convert_checkpoint
         convert_checkpoint(options.formchk, options.path, options.output)
         return 0
-    grid = read_cube(options.path)
     with TemporaryDirectory(dir=options.output.parent) as scratch:
         output = Path(scratch) / "result"
+        if options.molden_orbital is not None:
+            from .analysis.electronic import molden_orbital
+            points = 64 if options.grid_points is None else options.grid_points
+            norm = molden_orbital(options.path, output, options.molden_orbital, options.spin or "alpha", points)
+            os.link(output, options.output)
+            print(f"Orbital {options.molden_orbital} ({options.spin or 'alpha'}), CᵀSC = {norm:.8f}")
+            return 0
+        grid = read_cube(options.path)
         if options.nci_density:
             from .analysis.topology import nci_samples
             x, y = nci_samples(grid)
