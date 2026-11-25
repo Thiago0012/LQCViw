@@ -1,0 +1,503 @@
+{
+  "schema": 1,
+  "path_base": "package root",
+  "status_note": "Target paths are a design contract, not existing files. Partial means code or planning exists, not acceptance.",
+  "items": [
+    {
+      "id": "INF01",
+      "phase": "F0",
+      "title": "Governança, licenças, lock e ADR",
+      "current_paths": [
+        "tools/acquire_sources.py",
+        "docs/MANIFESTO_FONTES.json"
+      ],
+      "target_paths": [
+        "docs/decisions/",
+        "vendor/source-lock.json",
+        "THIRD_PARTY_NOTICES"
+      ],
+      "spec_sections": [
+        "05",
+        "12",
+        "13",
+        "15"
+      ],
+      "acceptance": "licença e revisão por componente; benchmark de seleção",
+      "depends_on": [],
+      "test_path": "starter/tests/test_inf01.py",
+      "status": "partial"
+    },
+    {
+      "id": "INF02",
+      "phase": "F1",
+      "title": "Contratos de dados e eventos",
+      "current_paths": [
+        "starter/lqcviw/core.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/model/records.py"
+      ],
+      "spec_sections": [
+        "04"
+      ],
+      "acceptance": "schema, unidades, identidade de átomos e provenance",
+      "depends_on": [
+        "INF01"
+      ],
+      "test_path": "starter/tests/test_inf02.py",
+      "status": "partial"
+    },
+    {
+      "id": "G01",
+      "phase": "F1",
+      "title": "Abertura XYZ, seleção e medidas",
+      "current_paths": [
+        "starter/lqcviw/core.py",
+        "starter/lqcviw/gui.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/io/xyz.py",
+        "starter/lqcviw/render/scene.py",
+        "starter/lqcviw/analysis/geometry.py"
+      ],
+      "spec_sections": [
+        "02",
+        "04",
+        "07",
+        "14"
+      ],
+      "acceptance": "XYZ real, picking, distâncias e ângulos",
+      "depends_on": [
+        "INF02"
+      ],
+      "test_path": "starter/tests/test_g01.py",
+      "status": "partial"
+    },
+    {
+      "id": "G02",
+      "phase": "F1",
+      "title": "Estilos, rótulos e câmera",
+      "current_paths": [
+        "starter/lqcviw/gui.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/render/styles.py",
+        "starter/lqcviw/render/camera.py",
+        "starter/lqcviw/ui/viewer.py"
+      ],
+      "spec_sections": [
+        "02",
+        "03",
+        "07",
+        "14"
+      ],
+      "acceptance": "CPK, wireframe, licorice, perspectiva, PNG",
+      "depends_on": [
+        "G01"
+      ],
+      "test_path": "starter/tests/test_g02.py",
+      "status": "partial"
+    },
+    {
+      "id": "Q01",
+      "phase": "F2",
+      "title": "Importação cclib e auxiliares",
+      "current_paths": [
+        "starter/lqcviw/core.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/io/registry.py",
+        "starter/lqcviw/io/cclib_adapter.py",
+        "starter/lqcviw/io/auxiliary.py"
+      ],
+      "spec_sections": [
+        "04",
+        "06",
+        "07"
+      ],
+      "acceptance": "Gaussian/ORCA/xTB; jobs, unidades, ausência de dado",
+      "depends_on": [
+        "INF02"
+      ],
+      "test_path": "starter/tests/test_q01.py",
+      "status": "partial"
+    },
+    {
+      "id": "Q02",
+      "phase": "F2",
+      "title": "Otimização e convergência",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/analysis/optimization.py",
+        "starter/lqcviw/ui/docks/convergence.py"
+      ],
+      "spec_sections": [
+        "06",
+        "07"
+      ],
+      "acceptance": "frame e energia corretos, status parcial",
+      "depends_on": [
+        "Q01",
+        "G01"
+      ],
+      "test_path": "starter/tests/test_q02.py",
+      "status": "not_started"
+    },
+    {
+      "id": "G03",
+      "phase": "F2",
+      "title": "Editor e construtor",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/editor/commands.py",
+        "starter/lqcviw/editor/builder.py",
+        "starter/lqcviw/io/input_writer.py"
+      ],
+      "spec_sections": [
+        "03",
+        "07",
+        "14"
+      ],
+      "acceptance": "undo/redo, inputs, invalidação de dados",
+      "depends_on": [
+        "G01",
+        "INF02"
+      ],
+      "test_path": "starter/tests/test_g03.py",
+      "status": "not_started"
+    },
+    {
+      "id": "Q03",
+      "phase": "F3",
+      "title": "Vibrações e Hessiana",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/io/hessian.py",
+        "starter/lqcviw/analysis/vibrations.py",
+        "starter/lqcviw/ui/docks/vibrations.py"
+      ],
+      "spec_sections": [
+        "07",
+        "09"
+      ],
+      "acceptance": "modos reais/imaginários, convenção de massa, animação",
+      "depends_on": [
+        "Q01",
+        "G01"
+      ],
+      "test_path": "starter/tests/test_q03.py",
+      "status": "not_started"
+    },
+    {
+      "id": "Q04",
+      "phase": "F3",
+      "title": "IRC, SCAN, NEB",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/io/reaction_paths.py",
+        "starter/lqcviw/analysis/reaction.py",
+        "starter/lqcviw/ui/docks/reaction.py"
+      ],
+      "spec_sections": [
+        "07",
+        "14"
+      ],
+      "acceptance": "forward/backward, frame, coordenada e energia",
+      "depends_on": [
+        "Q01",
+        "Q02"
+      ],
+      "test_path": "starter/tests/test_q04.py",
+      "status": "not_started"
+    },
+    {
+      "id": "Q05",
+      "phase": "F3",
+      "title": "Termodinâmica e perfis",
+      "current_paths": [
+        "starter/lqcviw/core.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/analysis/thermo.py",
+        "starter/lqcviw/ui/docks/thermo.py"
+      ],
+      "spec_sections": [
+        "07",
+        "09",
+        "10"
+      ],
+      "acceptance": "ΔG, ΔH, ΔE, TΔS, referência e estequiometria",
+      "depends_on": [
+        "Q01"
+      ],
+      "test_path": "starter/tests/test_q05.py",
+      "status": "partial"
+    },
+    {
+      "id": "Q06",
+      "phase": "F3",
+      "title": "CREST, docking e conformações",
+      "current_paths": [
+        "starter/lqcviw/core.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/io/crest.py",
+        "starter/lqcviw/analysis/conformers.py"
+      ],
+      "spec_sections": [
+        "06",
+        "07",
+        "09"
+      ],
+      "acceptance": "ranking, RMSD, degenerescência e Boltzmann",
+      "depends_on": [
+        "G01",
+        "Q01"
+      ],
+      "test_path": "starter/tests/test_q06.py",
+      "status": "partial"
+    },
+    {
+      "id": "Q07",
+      "phase": "F4",
+      "title": "Orbitais, densidades e superfícies",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/io/wavefunction.py",
+        "starter/lqcviw/analysis/electronic.py",
+        "starter/lqcviw/render/volumes.py",
+        "starter/lqcviw/ui/docks/orbitals.py"
+      ],
+      "spec_sections": [
+        "08",
+        "14"
+      ],
+      "acceptance": "AO, spin, normalização, cubos e isovalores",
+      "depends_on": [
+        "Q01",
+        "G02"
+      ],
+      "test_path": "starter/tests/test_q07.py",
+      "status": "not_started"
+    },
+    {
+      "id": "Q08",
+      "phase": "F4",
+      "title": "Espectros básicos e avançados",
+      "current_paths": [
+        "starter/lqcviw/core.py"
+      ],
+      "target_paths": [
+        "starter/lqcviw/analysis/spectra.py",
+        "starter/lqcviw/ui/docks/spectra.py"
+      ],
+      "spec_sections": [
+        "09"
+      ],
+      "acceptance": "IR/Raman/UV-Vis/RMN/ECD; intensidade e eixo",
+      "depends_on": [
+        "Q01",
+        "Q03"
+      ],
+      "test_path": "starter/tests/test_q08.py",
+      "status": "partial"
+    },
+    {
+      "id": "A01",
+      "phase": "F4",
+      "title": "Populações e ordens de ligação",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/analysis/populations.py",
+        "starter/lqcviw/ui/docks/populations.py"
+      ],
+      "spec_sections": [
+        "08",
+        "10",
+        "14"
+      ],
+      "acceptance": "Mulliken, Löwdin, Hirshfeld, Mayer, Wiberg",
+      "depends_on": [
+        "Q07"
+      ],
+      "test_path": "starter/tests/test_a01.py",
+      "status": "not_started"
+    },
+    {
+      "id": "A02",
+      "phase": "F5",
+      "title": "QTAIM, NCI, ELF, LOL, IGMH",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/analysis/topology.py",
+        "starter/lqcviw/integrations/wave_analysis.py",
+        "starter/lqcviw/ui/docks/interactions.py"
+      ],
+      "spec_sections": [
+        "10",
+        "14"
+      ],
+      "acceptance": "campo, unidade, bacias, fragmentos, ferramenta versionada",
+      "depends_on": [
+        "Q07",
+        "A01"
+      ],
+      "test_path": "starter/tests/test_a02.py",
+      "status": "not_started"
+    },
+    {
+      "id": "A03",
+      "phase": "F5",
+      "title": "Dinâmica molecular",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/io/trajectories.py",
+        "starter/lqcviw/analysis/dynamics.py",
+        "starter/lqcviw/ui/docks/dynamics.py"
+      ],
+      "spec_sections": [
+        "06",
+        "10",
+        "14"
+      ],
+      "acceptance": "streaming, tempo, PBC, RMSD/RDF/MSD",
+      "depends_on": [
+        "G01",
+        "INF02"
+      ],
+      "test_path": "starter/tests/test_a03.py",
+      "status": "not_started"
+    },
+    {
+      "id": "A04",
+      "phase": "F5",
+      "title": "Cristalografia",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/io/crystals.py",
+        "starter/lqcviw/analysis/crystals.py",
+        "starter/lqcviw/render/crystals.py"
+      ],
+      "spec_sections": [
+        "06",
+        "10",
+        "14"
+      ],
+      "acceptance": "célula triclínica, simetria, planos, poliedros",
+      "depends_on": [
+        "G02",
+        "INF02"
+      ],
+      "test_path": "starter/tests/test_a04.py",
+      "status": "not_started"
+    },
+    {
+      "id": "A05",
+      "phase": "F5",
+      "title": "Exportação de publicação",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/export/images.py",
+        "starter/lqcviw/export/tables.py",
+        "starter/lqcviw/export/animation.py"
+      ],
+      "spec_sections": [
+        "02",
+        "10"
+      ],
+      "acceptance": "PNG alpha, XLSX editável, SVG, unidades",
+      "depends_on": [
+        "G02",
+        "Q05",
+        "Q08"
+      ],
+      "test_path": "starter/tests/test_a05.py",
+      "status": "not_started"
+    },
+    {
+      "id": "A06",
+      "phase": "F5",
+      "title": "NPAD e conversores externos",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/integrations/process.py",
+        "starter/lqcviw/integrations/npad.py"
+      ],
+      "spec_sections": [
+        "06",
+        "10",
+        "11"
+      ],
+      "acceptance": "timeout, cancelamento, autenticação local, opt-in",
+      "depends_on": [
+        "Q01"
+      ],
+      "test_path": "starter/tests/test_a06.py",
+      "status": "not_started"
+    },
+    {
+      "id": "A07",
+      "phase": "F6",
+      "title": "Extensões, projeto e workflows",
+      "current_paths": [],
+      "target_paths": [
+        "starter/lqcviw/project/store.py",
+        "starter/lqcviw/plugins/api.py",
+        "starter/lqcviw/services/workflows.py"
+      ],
+      "spec_sections": [
+        "04",
+        "10",
+        "11"
+      ],
+      "acceptance": "schema e migração, plugin lazy, reabertura reproduzível",
+      "depends_on": [
+        "INF02",
+        "Q01"
+      ],
+      "test_path": "starter/tests/test_a07.py",
+      "status": "not_started"
+    },
+    {
+      "id": "INF03",
+      "phase": "F6",
+      "title": "Desempenho, build, CI, aceitação",
+      "current_paths": [
+        "docs/VALIDACAO.md"
+      ],
+      "target_paths": [
+        "benchmarks/",
+        "packaging/",
+        ".github/workflows/",
+        "docs/COVERAGE.md"
+      ],
+      "spec_sections": [
+        "11",
+        "12"
+      ],
+      "acceptance": "medição p95, instalação limpa, testes reais, LQC",
+      "depends_on": [
+        "G01",
+        "G02",
+        "G03",
+        "Q01",
+        "Q02",
+        "Q03",
+        "Q04",
+        "Q05",
+        "Q06",
+        "Q07",
+        "Q08",
+        "A01",
+        "A02",
+        "A03",
+        "A04",
+        "A05",
+        "A06",
+        "A07"
+      ],
+      "test_path": "starter/tests/test_inf03.py",
+      "status": "partial"
+    }
+  ]
+}
