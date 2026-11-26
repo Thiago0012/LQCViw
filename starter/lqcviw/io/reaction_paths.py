@@ -18,6 +18,7 @@ _CRITERION = re.compile(
     re.I,
 )
 _DIRECTION = re.compile(r"(?:following direction\s*=\s*|in\s+)(FORWARD|BACKWARD|REVERSE)\b", re.I)
+_CORRECTED = re.compile(r"Corrected End Point Energy\s*=\s*(" + _NUMBER + r")")
 _POINT = re.compile(r"Point Number:\s*(\d+)\s+Path Number:\s*(\d+)", re.I)
 
 
@@ -48,21 +49,22 @@ def read_steps(path, data, *, orca, standard, cancel=None):
         else ("Standard orientation:" if standard else "Input orientation:")
     )
     records, current, direction = [], None, None
-    pending_irc = None
+    accepted = {}
+    pending_irc = coords = corrected = None
     with path.open(encoding="utf8", errors="replace") as lines:
         try:
             for i, line in enumerate(lines):
                 if cancel and i % 1024 == 0:
                     cancel.check()
                 if line.strip() == header:
-                    pending_irc = None
+                    pending_irc = coords = corrected = None
                     frame = len(records)
                     if frame >= len(data.atomcoords):
                         # Gaussian sometimes prints the converged orientation again without a new step.
                         current = None
                         continue
                     if not coordinates_match(lines, data.atomnos, data.atomcoords[frame], orca=orca):
-                        return []
+                        return [], data.atomcoords
                     current = {"frame": frame, "criteria": {}}
                     records.append(current)
                     continue
@@ -90,24 +92,75 @@ def read_steps(path, data, *, orca, standard, cancel=None):
                         number(match[3]),
                         match[4].upper() == "YES",
                     ]
-                if "Point Number:" in line:
+                if not orca:
+                    match = _CORRECTED.search(line)
+                    if match:
+                        corrected = number(match[1])
                     match = _POINT.search(line)
                     if match and direction:
-                        pending_irc = {"point": int(match[1]), "path": int(match[2]), "direction": direction}
-                        if pending_irc["point"] == 0:
-                            current["irc"] = pending_irc
-                if pending_irc and line.strip() == "Cartesian Coordinates (Ang):":
-                    if not coordinates_match(
-                        lines, data.atomnos, data.atomcoords[current["frame"]], orca=False
+                        point, branch = map(int, match.groups())
+                        pending_irc = point, branch, direction
+                        coords = None
+                        if point == 0:
+                            accepted.setdefault(pending_irc, (current, None, None, None))
+                    if pending_irc and line.strip() == "Cartesian Coordinates (Ang):":
+                        coords = accepted_coordinates(lines, data.atomnos)
+                    if (
+                        pending_irc
+                        and coords is not None
+                        and "NET REACTION COORDINATE UP TO THIS POINT" in line
                     ):
-                        pending_irc = None
-                if "NET REACTION COORDINATE UP TO THIS POINT" in line and pending_irc:
-                    pending_irc["coordinate_printed"] = number(line.split("=")[-1].strip())
-                    current["irc"] = pending_irc
-                    pending_irc = None
+                        coordinate = number(line.rsplit("=", 1)[1])
+                        if np.isfinite(coordinate):
+                            accepted[pending_irc] = (
+                                current,
+                                coords,
+                                corrected,
+                                coordinate,
+                            )
+                        pending_irc = coords = corrected = None
         except (IndexError, ValueError, StopIteration):
-            return []
-    return records if len(records) == len(data.atomcoords) else []
+            return [], data.atomcoords
+    if len(records) != len(data.atomcoords):
+        return [], data.atomcoords
+    extra = []
+    for (point, branch, direction), (current, coords, corrected, coordinate) in sorted(accepted.items()):
+        matching = coords is None or np.allclose(
+            coords, data.atomcoords[current["frame"]], rtol=0, atol=1.1e-5
+        )
+        if matching and "irc" not in current:
+            record = current
+        elif coords is not None:
+            record = {"frame": len(records), "criteria": {}}
+            records.append(record)
+            extra.append(coords)
+        else:
+            continue
+        record["irc"] = {"point": point, "path": branch, "direction": direction}
+        if coordinate is not None:
+            record["irc"]["coordinate_printed"] = coordinate
+        if matching and current.get("energy_Eh") is not None:
+            record["irc_energy_Eh"] = current["energy_Eh"]
+            record["irc_energy_origin"] = current["energy_origin"]
+        elif corrected is not None and np.isfinite(corrected):
+            record["irc_energy_Eh"] = corrected
+            record["irc_energy_origin"] = "Gaussian: Corrected End Point Energy"
+    frames = np.concatenate((data.atomcoords, extra)) if extra else data.atomcoords
+    return records, frames
+
+
+def accepted_coordinates(lines, numbers):
+    for _ in range(4):
+        next(lines)
+    coords = []
+    for index, element in enumerate(numbers, 1):
+        row = next(lines).split()
+        if len(row) != 5 or int(row[0]) != index or int(row[1]) != element:
+            raise ValueError("a estrutura IRC não corresponde à ordem atômica")
+        coords.append(list(map(number, row[2:])))
+    if not np.isfinite(coords).all():
+        raise ValueError("coordenadas IRC inválidas")
+    return coords
 
 
 def scan_frames(data):
@@ -157,7 +210,11 @@ def read_neb_band(path, nimages, *, cancel=None, progress=None):
             energies.append(float(energy))
             if progress:
                 progress((i + 1) / nimages)
-    meta = {"neb_images": nimages, "band_number": start // nimages + 1, "parser": "ase.io.trajectory"}
+    meta = {
+        "neb_images": nimages,
+        "band_number": start // nimages + 1,
+        "parser": "ase.io.trajectory",
+    }
     if any(first.pbc):
         meta.update(pbc=first.pbc.tolist(), cell_angstrom=first.cell.tolist())
     props = {

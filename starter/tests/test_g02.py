@@ -301,6 +301,44 @@ def test_desktop_molden_field_and_energy_profile(corpus, tmp_path, desktop_setti
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_spin_density_menu_runs_cli_and_reopens_cube(corpus, tmp_path, desktop_settings, monkeypatch):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
+
+    from lqcviw.gui import Window
+    from lqcviw.ui.docks.orbitals import choose_field
+
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    molden = corpus.parent / "test/io/data/molden5.7_dvb_un_sp.molden"
+    output = tmp_path / "spin.cube"
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(molden), ""))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(output), ""))
+    monkeypatch.setattr(QInputDialog, "getInt", lambda *_: (24, True))
+    try:
+        choose_field(window, "Spin")
+        field_job = window.field_job
+        assert field_job is not None
+        end = monotonic() + 20
+        while field_job.cancel_button.isEnabled() and monotonic() < end:
+            QTest.qWait(20)
+        assert "Nα−Nβ = 1" in field_job.message.text()
+        while (window.calculation is None or window.calculation.source != str(output)) and monotonic() < end:
+            QTest.qWait(20)
+        assert window.calculation is not None, window.statusBar().currentMessage()
+        calc = window.calculation
+        assert calc.source == str(output) and calc.volume.values.shape == (24, 24, 24)
+        assert calc.properties["scalar_quantity"]["value"] == "Densidade de spin α−β"
+        assert calc.volume.values.min() < 0 < calc.volume.values.max()
+        choose_field(window, "NCI")
+        assert "NCI requer densidade eletrônica total" in window.statusBar().currentMessage()
+    finally:
+        window.close()
+        app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
 def test_explorer_routes_individual_results_across_documents(corpus, desktop_settings):
     from PySide6.QtCore import Qt
     from PySide6.QtTest import QTest

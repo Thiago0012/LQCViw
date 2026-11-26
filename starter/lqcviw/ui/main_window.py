@@ -472,6 +472,10 @@ class Window(QMainWindow):
             self.show_energies(True)
         elif kind in ("scan", "irc", "energy", "ensemble", "energies"):
             self.show_energies()
+        if kind == "neb_point":
+            self.show_energies()
+            plot = self.results.currentWidget()
+            plot.select_sample(arg)
         if kind in ("frame", "opt", "scan", "irc", "energy", "ensemble") and arg is not None:
             if 0 <= arg < len(calc.coords_angstrom):
                 self.go_frame(arg)

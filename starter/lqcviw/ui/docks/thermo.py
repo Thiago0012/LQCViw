@@ -39,6 +39,13 @@ class Thermochemistry(QWidget):
 
     def show_extracted(self):
         self.table.clear()
+        properties = self.calc.properties
+        neb = (
+            ("neb_barrier", "Barreira direta da banda"),
+            ("neb_reverse_barrier", "Barreira reversa da banda"),
+            ("neb_ts_relative", "TS refinado · energia relativa ao reagente"),
+            ("neb_ts_energy", "TS refinado · energia eletrônica"),
+        )
         for key, name in (
             ("zpve", "ZPE"),
             ("enthalpy", "Entalpia"),
@@ -47,8 +54,8 @@ class Thermochemistry(QWidget):
             ("temperature", "Temperatura"),
             ("pressure", "Pressão"),
             ("totalenergy", "Energia total"),
-        ):
-            record = self.calc.properties.get(key)
+        ) + tuple(entry for entry in neb if entry[0] in properties):
+            record = properties.get(key)
             row = QTreeWidgetItem(
                 [
                     name,

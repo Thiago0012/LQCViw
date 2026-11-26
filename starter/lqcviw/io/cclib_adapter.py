@@ -47,6 +47,7 @@ class _ProgressStream:
         self.engine_starts = 0
         self.standard_orientation = False
         self.irc = False
+        self.orca_neb = False
         self.internal_steps = set()
 
     def __getattr__(self, name):
@@ -68,6 +69,8 @@ class _ProgressStream:
         line = next(self.source)
         if line.strip() == "Standard orientation:":
             self.standard_orientation = True
+        if line.lstrip().startswith("Number of images (incl. end points)"):
+            self.orca_neb = True
         if "Rxn path following direction" in line:
             self.irc = True
         if line.lstrip().startswith("Entering Gaussian System, Link 0=") or line.strip() == "* O   R   C   A *":
@@ -98,7 +101,18 @@ def read_cclib(path, *, cancel=None, progress=None):
         parser = ccopen(stream)
         if parser is None:
             raise ValueError("formato de cálculo não reconhecido pelo cclib")
-        data = parser.parse()
+        try:
+            data = parser.parse()
+        except (IndexError, ValueError, AssertionError):
+            if type(parser).__name__ != "ORCA" or not stream.orca_neb:
+                raise
+        if type(parser).__name__ == "ORCA" and stream.orca_neb:
+            from .orca_neb import read_orca_neb
+
+            try:
+                return read_orca_neb(path, cancel=cancel)
+            except StopIteration as error:
+                raise ValueError("Output ORCA NEB truncado.") from error
     if cancel:
         cancel.check()
     if not (hasattr(data, "atomnos") and hasattr(data, "atomcoords")):
@@ -113,9 +127,10 @@ def read_cclib(path, *, cancel=None, progress=None):
         metadata["gaussian_internal_steps"] = sorted(stream.internal_steps)
         metadata["property_scope"] = "cclib consolidou etapas internas; associação individual requer conferência do output"
     engine = metadata.get("package", type(parser).__name__)
+    frames = data.atomcoords
     if engine in ("ORCA", "Gaussian") and not stream.internal_steps and (hasattr(data, "geovalues") or stream.irc):
         from .reaction_paths import read_steps, scan_frames
-        steps = read_steps(path, data, orca=engine == "ORCA", standard=stream.standard_orientation, cancel=cancel)
+        steps, frames = read_steps(path, data, orca=engine == "ORCA", standard=stream.standard_orientation, cancel=cancel)
         if steps:
             metadata["geometry_steps"] = steps
         if engine == "Gaussian":
@@ -131,7 +146,7 @@ def read_cclib(path, *, cancel=None, progress=None):
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
     return Calculation(
         str(path), metadata.get("package", type(parser).__name__),
-        data.atomnos, data.atomcoords, properties, status, metadata,
+        data.atomnos, frames, properties, status, metadata,
     )
 
 

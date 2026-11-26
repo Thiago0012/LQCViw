@@ -115,18 +115,20 @@ def main(argv=None):
     )
     if export != (options.output is not None):
         parser.error(
-            "use --output junto com --cube-iso, --nci-density, --molden-orbital, --molden-density ou --formchk"
+            "use --output junto com --cube-iso, --nci-density, --molden-orbital, --molden-density, "
+            "--molden-spin-density ou --formchk"
         )
     if options.masses is not None and not options.normal_modes:
         parser.error("--masses requer --normal-modes")
-    if options.normal_modes and (export or options.density_integral or options.job is not None):
+    integral = options.density_integral or options.spin_density_integral
+    if options.normal_modes and (export or integral or options.job is not None):
         parser.error("--normal-modes requer uma Hessiana FCHK")
-    if options.job is not None and (export or options.density_integral):
+    if options.job is not None and (export or integral):
         parser.error("--job aplica-se à leitura de outputs Gaussian/ORCA")
     try:
         if export:
             return export_file(options)
-        if options.density_integral or options.spin_density_integral:
+        if integral:
             from .analysis.electronic import integrate_density
             from .io.wavefunction import read_cube
 

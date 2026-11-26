@@ -96,6 +96,11 @@ def choose_field(window, kind):
         if window.calculation is None or window.calculation.volume is None:
             window.statusBar().showMessage("Abra um CUBE de densidade em e/bohr³.")
             return
+        if "scalar_quantity" in window.calculation.properties:
+            window.statusBar().showMessage(
+                "NCI requer densidade eletrônica total. O CUBE aberto contém densidade de spin."
+            )
+            return
         choice, ok = QInputDialog.getItem(
             window,
             "Densidade para NCI",
