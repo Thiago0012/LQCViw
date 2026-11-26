@@ -62,7 +62,9 @@
         "starter/lqcviw/render/scene.py",
         "starter/lqcviw/analysis/geometry.py",
         "starter/lqcviw/model/connectivity.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/analysis/interactions.py",
+        "starter/lqcviw/ui/docks/workbench.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/xyz.py",
@@ -90,7 +92,11 @@
         "starter/lqcviw/render/styles.py",
         "starter/lqcviw/render/camera.py",
         "starter/lqcviw/ui/viewer.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/render/annotations.py",
+        "starter/lqcviw/ui/preferences.py",
+        "starter/lqcviw/ui/appearance.py",
+        "starter/lqcviw/ui/docks/properties.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -196,7 +202,8 @@
       "title": "Vibrações e Hessiana",
       "current_paths": [
         "starter/lqcviw/analysis/vibrations.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/hessian.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/hessian.py",
@@ -537,7 +544,8 @@
         "packaging/check-wheel.py",
         ".github/workflows/ubuntu.yml",
         "benchmarks/large_xyz.py",
-        "benchmarks/startup.py"
+        "benchmarks/startup.py",
+        "starter/lqcviw/launcher.py"
       ],
       "target_paths": [
         "benchmarks/",

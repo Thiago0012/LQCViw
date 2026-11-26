@@ -47,3 +47,7 @@ F0: fonte/commit/licença + decisão de backend. F1: cena funcional com interaç
 ## Checkpoint de desenvolvimento de 25/11/2026
 
 O código ativo segue em `starter/lqcviw/`. Os 21 IDs têm um arquivo de testes no caminho previsto. Consulte `current_paths` no [mapa JSON](MAPA_MODULOS.json) para localizar as implementações e `target_paths` para o contrato arquitetural. A [matriz de cobertura](COVERAGE.md) registra os subconjuntos científicos demonstrados e as pendências de cada fase. A [decisão de renderer](decisions/0001-renderizador.md), o [protocolo](VALIDACAO.md) e o [estado estruturado](ESTADO_PROJETO.json) permitem retomar o trabalho na revisão ensaiada.
+
+## Checkpoint 0.1.0.dev2
+
+O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.

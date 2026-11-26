@@ -1,4 +1,4 @@
-LQCViw 0.1.0.dev1 — inventário de terceiros, 25/11/2026
+LQCViw 0.1.0.dev2 — inventário de terceiros, 25/11/2026
 
 A wheel lqcviw contém os módulos Python do projeto. O instalador obtém dependências
 separadamente em wheels identificadas por SHA-256 no lock de Python. O SBOM contém

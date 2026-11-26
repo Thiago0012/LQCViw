@@ -1,16 +1,20 @@
 # LQCViw
 
-O LQCViw é um aplicativo de desktop para visualizar estruturas moleculares e analisar resultados de química computacional. A versão de desenvolvimento 0.1.0.dev1 instala uma interface Qt com cena VTK e uma CLI local. Consulte a [cobertura por programa e operação](docs/COVERAGE.md) para escolher um caso de uso que já foi testado.
+O LQCViw é um aplicativo de desktop para visualizar estruturas moleculares e analisar resultados de química computacional. A versão de desenvolvimento 0.1.0.dev2 instala uma interface Qt com cena VTK e uma CLI local. Consulte a [cobertura por programa e operação](docs/COVERAGE.md) para escolher um caso de uso que já foi testado.
+
+A janela abre com tema claro, propriedades por origem e seis categorias científicas. O painel inferior reúne a trajetória e os gráficos calculados. [Relatório e captura da versão 0.1.0.dev2](docs/MELHORIAS-0.1.0.dev2.md)
 
 ## Instalar no Ubuntu 24.04 x86_64
 
 Extraia o ZIP desta revisão ou clone o repositório. Execute os comandos na raiz, dentro de uma sessão gráfica. O instalador verifica os hashes da wheel do LQCViw e das dependências de Python 3.12 e cria um ambiente virtual novo.
 
 ```sh
-sudo apt-get install python3.12-venv libgl1 libopengl0 libegl1 libgl1-mesa-dri libxcb-cursor0 libxcb-shape0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 libglib2.0-0t64 libdbus-1-3 fonts-dejavu-core
+sudo apt-get install xwayland python3.12-venv libgl1 libopengl0 libegl1 libgl1-mesa-dri libxcb-cursor0 libxcb-shape0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 libglib2.0-0t64 libdbus-1-3 fonts-dejavu-core
 bash packaging/instalar-ubuntu.sh "$PWD/.venv-lqcviw"
 .venv-lqcviw/bin/lqcviw starter/examples/water.xyz
 ```
+
+No kit baixável, extraia em uma pasta própria, execute `bash instalar.sh` e abra com `bash abrir.sh`. A inicialização seleciona XCB em X11 e em Wayland com XWayland. O menu **Ajuda → Diagnóstico gráfico** identifica a janela e o driver em uso.
 
 Clique em dois átomos da água para medir a ligação, em três para o ângulo e em quatro para a torção. Na barra de menus, **Análise** reúne espectros IR, Raman e UV-vis, modos vibracionais, perfil de energias e isosuperfícies de arquivos CUBE. **Arquivos** permite salvar a imagem ou as coordenadas. Os valores dependem das propriedades presentes no arquivo aberto.
 

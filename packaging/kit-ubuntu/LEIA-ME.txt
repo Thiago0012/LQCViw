@@ -1,0 +1,22 @@
+LQCViw 0.1.0.dev2 • Ubuntu 24.04 x86_64 (Intel/AMD)
+Visualizador e analisador molecular local, versão de desenvolvimento para testes.
+
+1. Extraia o ZIP em uma pasta permanente do seu usuário. Abra um terminal nessa pasta.
+2. Prepare as bibliotecas de sistema, se ainda forem necessárias.
+
+sudo apt-get update
+sudo apt-get install xwayland python3.12-venv libgl1 libopengl0 libegl1 libgl1-mesa-dri libxcb-cursor0 libxcb-shape0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxkbcommon-x11-0 libglib2.0-0t64 libdbus-1-3 fonts-dejavu-core
+
+3. Instale como usuário comum com acesso à internet. O instalador verifica os hashes e baixa as dependências, incluindo Qt e VTK. Reserve cerca de 3 GB de espaço livre.
+bash instalar.sh
+
+4. Abra em uma sessão gráfica.
+bash abrir.sh
+
+A molécula de água incluída abre como primeiro exemplo. Clique em O e H para medir a distância de 0,9572 Å. Use Arquivos → Abrir para selecionar um cálculo seu. Para abrir um caminho diretamente, execute bash abrir.sh "/caminho/arquivo.xyz". Para a linha de comando, execute .venv-lqcviw/bin/lqcviw-cli --help.
+
+O ambiente virtual é criado na pasta extraída. Para instalar em outro local, extraia o ZIP no novo local e execute instalar.sh ali. Se a instalação for interrompida, use uma nova extração para tentar novamente. Para remover, feche o aplicativo e exclua a pasta extraída após guardar os cálculos que você salvou nela.
+
+Em Wayland, o inicializador usa XWayland automaticamente. Em X11, usa a sessão existente. Ajuda → Diagnóstico gráfico identifica o backend e o driver ativos. Para ler o diagnóstico no terminal, execute bash abrir.sh --diagnostico-grafico.
+
+O relatório de melhorias, os resultados de validação e a captura da nova interface estão na pasta docs.

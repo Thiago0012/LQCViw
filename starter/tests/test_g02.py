@@ -8,7 +8,7 @@ from PIL import Image
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="usar X11 ou xvfb-run para interação Qt/VTK")
-def test_window_pick_render_and_export(tmp_path):
+def test_window_pick_render_and_export(tmp_path, desktop_settings):
     from PySide6.QtCore import QPoint, Qt
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
@@ -48,7 +48,7 @@ def test_window_pick_render_and_export(tmp_path):
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="usar X11 ou xvfb-run para interação Qt/VTK")
-def test_surface_and_raman_plot_in_desktop(corpus):
+def test_surface_and_raman_plot_in_desktop(corpus, desktop_settings):
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
     from lqcviw.gui import Window
@@ -84,7 +84,7 @@ def test_surface_and_raman_plot_in_desktop(corpus):
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
-def test_aluminium_trajectory_desktop(tmp_path):
+def test_aluminium_trajectory_desktop(tmp_path, desktop_settings):
     """Independent synthetic regression for the dimensions and IDs reported on Ubuntu."""
     from PySide6.QtGui import QPalette
     from PySide6.QtTest import QTest

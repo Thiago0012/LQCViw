@@ -1,4 +1,4 @@
-# Cobertura científica da versão 0.1.0.dev1
+# Cobertura científica da versão 0.1.0.dev2
 
 ## O que abrir e o que conferir
 
@@ -25,13 +25,13 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 | INF01 | Nove revisões de fontes, conferência dos arquivos de licença, SBOM das wheels e decisão de backend | Licenças internas dos binários, direitos dos dados e licença do LQC |
 | INF02 | Identidade por registro e por átomo, coordenadas finitas, unidades e origem por propriedade importada | Contratos de eventos completos e IDs persistentes entre sessões |
 | G01 | Leitura XYZ, busca por árvore espacial, picking, distância, ângulo e diedro | Sistemas não convencionais, ligações periódicas e limites sob carga no hardware-alvo |
-| G02 | Quatro estilos, câmera, seleção Qt/VTK, LOD a partir de 5.000 átomos, PNG real | Rótulos avançados, interação sob diferentes GPUs e densidades de tela |
+| G02 | Quatro estilos, câmera, seleção Qt/VTK, rótulos, medida sobre a molécula, contatos geométricos, LOD a partir de 1.000 átomos, PNG ampliado | Rótulos avançados, interação sob diferentes GPUs e densidades de tela |
 | Q01 | cclib por adaptador, xTB e CREST por leitores locais, metadados e valores ausentes | Vincular cada etapa interna Link1 a propriedades e geometria, mais versões e recuperação de arquivos truncados |
 | Q02 | Séries de critérios e limiares de otimização, perfil SCF e estados presentes no output | Dock por critério, convenções e vínculo com cada etapa em todos os motores |
 | G03 | Edição cartesiana, desfazer/refazer uma edição, invalidação de resultados derivados e exportação XYZ | Construtor por fragmentos, histórico completo e escritores de inputs |
-| Q03 | Amostragem de modo cartesiano com amplitude visual e animação na GUI | Hessiana externa, projeção e associação segura a geometria em jobs compostos |
+| Q03 | Hessiana FCHK, projeção de corpo rígido, modo cartesiano e animação na GUI | Hessiana ORCA e associação segura a geometria em jobs compostos |
 | Q04 | Comprimento cartesiano por quadro, variáveis e energias de SCAN Gaussian, gráfico por ponto | Leitura e montagem completa de IRC e NEB, alinhamento e coordenada de reação física |
-| Q05 | Energia relativa em kcal/mol e propriedades termoquímicas fornecidas pelo parser | Reconstrução RRHO/quase-RRHO e perfis entre cálculos com convenções comuns |
+| Q05 | Energia relativa, termoquímica extraída e componente vibracional harmônica na CLI | Reconstrução RRHO/quase-RRHO e perfis entre cálculos com convenções comuns |
 | Q06 | Leitura de ensemble CREST, energias/pesos de Boltzmann e RMSD por Kabsch | Clustering com permutação de átomos, degenerescência e docking |
 | Q07 | Molden → orbital alfa/beta ou densidade total → CUBE, integral em caixa finita, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
 | Q08 | Perfis IR, atividade Raman e força de oscilador UV-vis com largura explícita e área verificada | Conversão de atividade Raman em intensidade experimental, NMR, ECD e outras técnicas |
@@ -39,7 +39,7 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 | A02 | Amostragem NCI por gradiente reduzido e sinal de λ₂ em grade, conferida com função analítica | QTAIM, ELF, LOL, IGMH, comparação NCI em corpus e convergência de grade |
 | A03 | MSD em Å² sobre trajetória já desembrulhada e RDF parcial com normalização por pares elegíveis e célula por quadro | Médias por origem temporal, RDF triclínica, VACF e coeficiente de difusão |
 | A04 | Célula POSCAR, CIF com grupo e expansão de simetria, d(hkl) pela métrica recíproca | Desordem, operações de supercélula e planos desenhados |
-| A05 | Exportação de PNG, CSV de coordenadas, XYZ e VTP de superfície | Vídeo, exportação vetorial e requisitos editoriais de resolução |
+| A05 | Exportação de PNG, CSV de coordenadas, XYZ e VTP de superfície | Vídeo e exportação vetorial |
 | A06 | Conversor formchk local com argumentos separados, timeout e saída em área temporária | Executável Gaussian licenciado, fixture de conversão real, NPAD e acesso remoto |
 | A07 | Projeto JSON com caminho relativo ao arquivo, execução e quadro escolhidos, escrita atômica e reabertura | Projeto com múltiplos cálculos, extensões e workflows |
 | INF03 | Wheel, instalação limpa Ubuntu 24.04, CI configurada, benchmarks repetíveis e comparação de fontes | Aceite no notebook do laboratório, latência nos discos físicos do LQC, Windows e versão candidata |

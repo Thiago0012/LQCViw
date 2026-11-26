@@ -83,3 +83,7 @@ Cada execução abriu a janela real e acompanhou um temporizador Qt de período 
 Reprodução em Linux com display e ambiente da aplicação ativos: `python benchmarks/large_xyz.py 100`, `python benchmarks/large_xyz.py 1000` e `python benchmarks/large_xyz.py 1000 --cancel`. Cada arquivo grande precisa de capacidade para a entrada temporária e para o cache de coordenadas. As medidas de rotação e o protocolo de comparação de backend estão no [ADR](decisions/0001-renderizador.md).
 
 Em dez novos processos Qt, `python benchmarks/startup.py` mediu p50/p95 de 3,65/3,83 s até a janela processar os primeiros eventos, 31,31/53,05 ms para abrir 100 átomos e 266,84/267,46 MiB de RSS em repouso. A inicialização excedeu a meta aspiracional de 3 s neste ensaio. A medição manteve o cache do sistema operacional entre amostras.
+
+## Checkpoint 0.1.0.dev2
+
+O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.

@@ -48,3 +48,7 @@ O lock contém os seis componentes prioritários, mais CREST, RDKit e ASE. cclib
 ## Insumos e portões de fase
 
 Consulte o checkpoint por fase para retomar a execução. A matriz por ID discrimina os testes com outputs reais, os casos analíticos e os critérios científicos ou de plataforma em aberto. [Estado atual](ESTADO_PROJETO.json) · [Cobertura](COVERAGE.md) · [Validação](VALIDACAO.md) · [Especificação §12](ESPECIFICACAO.md#12--plano-de-execução-e-aceitação)
+
+## Checkpoint 0.1.0.dev2
+
+O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.

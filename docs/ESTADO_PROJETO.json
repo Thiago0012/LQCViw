@@ -2,30 +2,31 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev1 instalada em Ubuntu 24.04.5, 46 testes aprovados da distribuição nos 21 IDs, nove fontes fixadas. Qt abriu 1 GB e respondeu ao cancelamento. Distribuição de desenvolvimento.",
+  "checkpoint": "0.1.0.dev2. Comparação direta dev1/dev2 em Wayland e XWayland, regressão 24 átomos/52 quadros e 55 testes de desenvolvimento.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "3d163c2e845061fbf298aca498bc285cd6814b2f",
+  "implementation_commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
     "docs/decisions/0001-renderizador.md",
     "packaging/wheels/SHA256SUMS",
     "packaging/sbom.cdx.json",
-    "docs/AUDITORIA_FONTES.md"
+    "docs/AUDITORIA_FONTES.md",
+    "docs/MELHORIAS-0.1.0.dev2.md"
   ],
-  "next_action": "Concluir auditoria interna das wheels, completar segmentação Link1 e critérios de convergência, validar densidades e convenções de base em outros emissores, medir no hardware-alvo e continuar os itens por ID de docs/COVERAGE.md.",
+  "next_action": "Associar curvas a quadros somente com vínculo demonstrável, expor modos e análises pela GUI, ampliar corpus de Hessianas, IRC/NEB e fechar pendências por ID.",
   "phase_checkpoints": {
     "F0": "Seis fontes prioritárias e três especializadas fixadas. SBOM das wheels, avisos e ADR com benchmark. Auditoria interna das distribuições aberta.",
-    "F1": "GUI com seleção real, medidas, estilos e LOD testada sob X11. Aceite no notebook do laboratório pendente. Ensaio 1 GB com heartbeat p95 de 37,67 ms.",
+    "F1": "Dev1 abriu o arquivo real no Ryzen com XCB. Dev2 reproduziu e corrigiu o BadWindow na nuvem, com trajetória, seleção, medidas e estilos. Validação física da dev2 pendente.",
     "F2": "Gaussian/ORCA independentes selecionáveis por índice, xTB, edição e convergência parcial. Associação de etapas internas e cobertura de falhas em aberto.",
-    "F3": "Modos cartesianos, SCAN Gaussian, ensemble CREST e energias verificadas. IRC/NEB, Hessianas e termoquímica avançada em aberto.",
+    "F3": "Hessiana cartesiana FCHK, projeção dos graus rígidos e termoquímica vibracional harmônica verificadas. IRC bidirecional, NEB e RRHO integral pendentes.",
     "F4": "Molden alfa/beta, densidade com quadratura verificada em água, CUBE, IR/Raman/UV-vis e cargas. Bases adicionais e técnicas avançadas em aberto.",
     "F5": "NCI, MSD, CIF e POSCAR, RDF ortorrômbica, PNG/CSV e fronteira formchk. Cristal real de SiC conferido. Desordem, topologia e validação externa completa pendentes.",
     "F6": "Wheel instalada e ensaiada com Xvfb em Ubuntu limpo, testes por ID e workflow de CI. Aceite de release, Windows e testes do LQC pendentes."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
-    "O ambiente dispõe de OpenGL por software. Notebook/GPU de referência e instalação Gaussian formchk licenciada ainda não foram validados."
+    "GPU e disco do notebook aguardam quantificação. O laboratório confirmou a operação básica da dev1. Conversão com Gaussian formchk licenciado ainda depende do executável."
   ],
   "modules": {
     "INF01": {
@@ -44,13 +45,13 @@
       "status": "partial",
       "evidence": "starter/tests/test_g01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
     },
     "G02": {
       "status": "partial",
       "evidence": "starter/tests/test_g02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
     },
     "Q01": {
       "status": "partial",
@@ -74,7 +75,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_q03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
     },
     "Q04": {
       "status": "partial",
@@ -86,7 +87,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_q05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
     },
     "Q06": {
       "status": "partial",
@@ -134,7 +135,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_a05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
     },
     "A06": {
       "status": "partial",
@@ -152,7 +153,75 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
     }
+  },
+  "audit_dev2": {
+    "revision": "71baca1c50c1e59a8666821dbd07f8df23c5f349",
+    "criterio": "Status por operação e por canal de uso, limitado aos formatos e casos da matriz de cobertura.",
+    "operacoes_verificadas": {
+      "G01/G02": [
+        "XYZ e multiquadro",
+        "seleção de IDs por clique e medidas",
+        "estilos, navegação e reprodução",
+        "PNG RGBA ampliado com DPI"
+      ],
+      "Q01/Q08": [
+        "leituras Gaussian e ORCA nos arquivos de referência",
+        "espectros IR, Raman e UV-vis calculados",
+        "leitores xTB e CREST nos casos documentados"
+      ],
+      "Q03/Q05": [
+        "54 frequências Gaussian e 3 Q-Chem a partir da Hessiana cartesiana FCHK",
+        "componente harmônica vibracional com massas e temperatura explícitas"
+      ],
+      "Q07": [
+        "rasterização de superfícies CUBE e inspeção de malha"
+      ]
+    },
+    "exclusivo_cli_dev2": [
+      "Molden para orbital e densidade, integral CUBE, VTP e CSV de NCI",
+      "RDF, MSD, d(hkl), comprimento cartesiano e cargas por esquema",
+      "percepção de ordens por RDKit com carga informada, formchk e termoquímica vibracional calculada"
+    ],
+    "interface_parcial": [
+      "gráfico SCF e de SCAN sem correspondência clicável por quadro",
+      "escolha e animação de modo com amplitude fixa e sem tabela de vetores",
+      "explorador de múltiplos arquivos em memória e projeto persistente de uma fonte",
+      "categorias resumem as propriedades que o leitor conseguiu extrair"
+    ],
+    "interface_sem_dados": "Espectros, superfícies e trajetória exigem dados adequados. Há controles desabilitados ou mensagens de indisponibilidade, e nenhuma dessas situações conta como ensaio científico.",
+    "integrado": [
+      "VTK (cena, seleção, malhas)",
+      "PySide6 (desktop)",
+      "cclib (parsers)",
+      "PyQtGraph (gráficos)",
+      "PySCF (Molden)",
+      "ASE (CIF, extXYZ, raios)",
+      "RDKit (ordens químicas limitadas)",
+      "NumPy e SciPy (álgebra, busca espacial e modos)"
+    ],
+    "referencias_sem_backend": [
+      "AvogadroLibs (comparação de renderizador)",
+      "Open Babel",
+      "IQmol",
+      "Gabedit",
+      "Jmol",
+      "PyMOL Open Source",
+      "Multiwfn",
+      "Critic2",
+      "OVITO",
+      "MDAnalysis",
+      "pymatgen"
+    ],
+    "pendencias": [
+      "sobreposição visível e alinhamento entre documentos",
+      "pareamento por etapa e gráficos de convergência",
+      "ORCA .hess, vetores e controles modais",
+      "IRC Forward/Backward, NEB e mudanças de conectividade",
+      "comparabilidade termoquímica e barreiras entre cálculos",
+      "potencial eletrostático, densidade de spin validada, RMN, QTAIM, ELF, LOL e IGMH",
+      "trajetórias periódicas avançadas, editor por fragmentos, animações e formatos vetoriais"
+    ]
   }
 }
