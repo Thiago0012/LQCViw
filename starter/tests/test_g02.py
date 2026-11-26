@@ -400,3 +400,38 @@ def test_explorer_routes_individual_results_across_documents(corpus, desktop_set
     finally:
         w.close()
         app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_mep_from_molden_menu_to_rendered_isosurfaces(corpus, tmp_path, desktop_settings, monkeypatch):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
+
+    from lqcviw.gui import Window
+    from lqcviw.ui.docks.orbitals import choose_field
+
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    molden = corpus.parent / "test/io/data/molden5.7_water_mp2.molden"
+    output = tmp_path / "water-mep.cube"
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(molden), ""))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(output), ""))
+    choices = iter([(0, True), (24, True)])
+    monkeypatch.setattr(QInputDialog, "getInt", lambda *_: next(choices))
+    monkeypatch.setattr(QInputDialog, "getDouble", lambda *_: (0.03, True))
+    try:
+        choose_field(window, "MEP")
+        end = monotonic() + 25
+        while (window.calculation is None or not output.exists()) and monotonic() < end:
+            QTest.qWait(20)
+        assert window.calculation is not None, window.statusBar().currentMessage()
+        assert window.calculation.properties["scalar_quantity"]["unit"] == "Eh/e"
+        window.show_cube()
+        end = monotonic() + 10
+        while window.jobs and monotonic() < end:
+            QTest.qWait(20)
+        assert not window.jobs and len(window.viewer.scene.surfaces) == 2
+    finally:
+        window.close()
+        app.processEvents()

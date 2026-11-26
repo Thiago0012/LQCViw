@@ -1,4 +1,4 @@
-LQCViw 0.1.0.dev3 • Ubuntu 24.04 x86_64 (Intel/AMD)
+LQCViw 0.1.0.dev4 • Ubuntu 24.04 x86_64 (Intel/AMD)
 Visualizador e analisador molecular local, versão de desenvolvimento para testes.
 
 1. Extraia o ZIP em uma pasta permanente do seu usuário. Abra um terminal nessa pasta.

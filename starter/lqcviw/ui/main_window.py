@@ -326,6 +326,7 @@ class Window(QMainWindow):
             ("Orbital", "Orbital Molden → CUBE…"),
             ("Densidade", "Densidade total Molden → CUBE…"),
             ("Spin", "Densidade de spin Molden → CUBE…"),
+            ("MEP", "Potencial eletrostático Molden → CUBE…"),
             ("NCI", "Amostras NCI da densidade → CSV…"),
         ):
             fields.addAction(title, lambda checked=False, k=kind: choose_field(self, k))
@@ -928,8 +929,9 @@ class Window(QMainWindow):
         if self.calculation is None or self.calculation.volume is None:
             self.statusBar().showMessage("Abra um arquivo CUBE com um campo escalar.")
             return
+        unit = self.calculation.properties.get("scalar_quantity", {}).get("unit") or "unidade do arquivo"
         level, ok = QInputDialog.getDouble(
-            self, "Isosuperfície", "Magnitude do isovalor ± (unidade do arquivo)", 0.03, 0.000001, 1e6, 6
+            self, "Isosuperfície", f"Magnitude do isovalor ± ({unit})", 0.03, 0.000001, 1e6, 6
         )
         if ok:
             self.start_job(self.calculation.source, self.calculation, self.frame, isovalue=level)
