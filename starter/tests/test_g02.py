@@ -36,8 +36,11 @@ def test_window_pick_render_and_export(tmp_path):
         assert "0.9572" in window.statusBar().currentMessage()
         scene.set_style("Esferas vdW")
         output = tmp_path / "view.png"
-        write_png(output, scene.window)
+        write_png(output, scene.window, scale=2, dpi=450, transparent=True)
         with Image.open(output) as image:
+            assert image.size == tuple(v * 2 for v in scene.window.GetSize())
+            assert image.info["dpi"][0] == pytest.approx(450, abs=.1)
+            assert image.getchannel("A").getextrema() == (0,255)
             assert np.ptp(np.asarray(image.convert("RGB")), axis=(0, 1)).max() > 20
     finally:
         window.close()
@@ -72,9 +75,82 @@ def test_surface_and_raman_plot_in_desktop(corpus):
         window.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
         wait_for_jobs()
         window.show_spectrum("Raman")
-        curve, = window.analysis_dock.widget().listDataItems()
+        curve, = window.results.currentWidget().listDataItems()
         grid, intensity = curve.getData()
         assert np.all(np.diff(grid) > 0) and intensity.max() > 0
     finally:
         window.close()
+        app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_aluminium_trajectory_desktop(tmp_path):
+    """Independent synthetic regression for the dimensions and IDs reported on Ubuntu."""
+    from PySide6.QtGui import QPalette
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    from lqcviw.ui.docks.properties import summaries
+
+    path = tmp_path / "trajetoria.xyz"
+    elements = ["Al" if i in (1, 9, 18) else "O" if i == 20 else "H" for i in range(1, 25)]
+    with path.open("w") as out:
+        for frame in range(52):
+            print(24, f"Coordinates from ORCA-job fixture E {-1-frame*.01:.2f}", sep="\n", file=out)
+            for i, symbol in enumerate(elements):
+                print(symbol, 2*(i%6), 2*(i//6), 0.01*frame*(i%2), file=out)
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    def wait_jobs():
+        limit = monotonic() + 15
+        while w.jobs and monotonic() < limit:
+            QTest.qWait(15)
+        assert not w.jobs, w.statusBar().currentMessage()
+    w.show()
+    try:
+        w.show_file(path)
+        wait_jobs()
+        assert w.frame_info.text() == "Quadro 52/52"
+        assert sum(w.calculation.atomic_numbers == 13) == 3
+        assert len(w.calculation.atom_ids) == 24
+        assert app.palette().color(QPalette.ColorRole.Window).lightness() > 210
+        assert w.viewer.axes.GetEnabled() and w.viewer.scene.renderer.GetUseFXAA()
+        assert w.results.currentWidget() is w.trajectory and len(w.props.trees) == 6
+        assert w.explorer.groups["ORCA"].child(0).child(0).text(0) == "Geometrias · 52"
+        w.pick_atom(20)
+        w.pick_atom(18)
+        scene = w.viewer.scene
+        assert sum(x.IsA("vtkFollower") for x in scene.extras) == 2
+        rows = {key: (value, source) for _,key,value,source in summaries(w.calculation, w.frame, w.selected)["Estrutura"]}
+        assert rows["Formato"][0] == "XYZ" and rows["Programa"][0] == "ORCA"
+        assert rows["Método"][0] == "Indisponível" and "comentário" in rows["Programa"][1]
+        assert rows["Energia do quadro"][0] == "-1.51 (unidade não indicada)"
+        assert rows["Seleção"][0] == "O20 → Al18"
+        w.track_controls[0].click()
+        wait_jobs()
+        assert w.frame == 0
+        w.track_controls[3].click()
+        wait_jobs()
+        assert w.frame == 1
+        w.rate.setValue(20)
+        w.track_controls[2].click()
+        limit = monotonic() + 5
+        while w.frame == 1 and monotonic() < limit:
+            QTest.qWait(20)
+        w.track_controls[2].click()
+        wait_jobs()
+        assert w.frame > 1 and not w.play_timer.isActive()
+        w.track_controls[4].click()
+        wait_jobs()
+        assert w.frame == 51 and w.selected == [20,18]
+        w.show_file(Path(__file__).parents[1] / "examples/water.xyz")
+        wait_jobs()
+        assert len(w.explorer.files) == 2
+        item = w.explorer.groups["ORCA"].child(0)
+        w.explorer.open_item(item, 0)
+        wait_jobs()
+        assert w.calculation.source == str(path) and w.selected == []
+    finally:
+        w.close()
         app.processEvents()

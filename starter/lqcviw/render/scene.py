@@ -1,10 +1,10 @@
 """A VTK scene consuming geometry and topology supplied by the application."""
+
 import numpy as np
-from vtkmodules.util.numpy_support import numpy_to_vtk
+from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
 from vtkmodules.vtkCommonCore import VTK_UNSIGNED_SHORT, vtkIdTypeArray, vtkPoints
-from vtkmodules.vtkCommonDataModel import vtkDataObject, vtkDataSetAttributes, vtkMolecule, vtkPolyData
+from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkDataObject, vtkDataSetAttributes, vtkMolecule, vtkPolyData
 from vtkmodules.vtkDomainsChemistry import vtkPeriodicTable
-from vtkmodules.vtkFiltersGeneral import vtkVertexGlyphFilter
 from vtkmodules.vtkDomainsChemistryOpenGL2 import vtkOpenGLMoleculeMapper
 from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkRenderer
 from vtkmodules.vtkRenderingOpenGL2 import vtkOpenGLHardwareSelector
@@ -17,13 +17,29 @@ class Scene:
     def __init__(self, window):
         self.window = window
         self.window.SetMultiSamples(0)
+        self.window.SetAlphaBitPlanes(1)
         self.renderer = vtkRenderer()
         self.renderer.SetBackground(1, 1, 1)
+        self.renderer.UseFXAAOn()
         window.AddRenderer(self.renderer)
         self.mapper = vtkOpenGLMoleculeMapper()
         self.actor = vtkActor()
         self.actor.SetMapper(self.mapper)
         self.renderer.AddActor(self.actor)
+        material = self.actor.GetProperty()
+        material.SetInterpolationToPhong()
+        material.SetAmbient(0.22)
+        material.SetDiffuse(0.73)
+        material.SetSpecular(0.30)
+        material.SetSpecularPower(32)
+        self.atom_scale = 1.0
+        self.bond_scale = 1.0
+        self.multiple = True
+        self.restore_fxaa = None
+        self.element_colors = {}
+        self.all_labels = False
+        self.extras = []
+        self.positions = self.numbers = None
         self.surfaces = []
         self.fast_actor = vtkActor()
         self.fast_actor.GetProperty().SetPointSize(3)
@@ -34,7 +50,8 @@ class Scene:
         self.atom_ids = ()
         self.style = next(iter(STYLES))
 
-    def show(self, numbers, positions, bonds, atom_ids, *, reset=True):
+    def show(self, numbers, positions, bonds, atom_ids, *, reset=True, render=True):
+        self.positions, self.numbers = np.asarray(positions), np.asarray(numbers)
         points = vtkPoints()
         # Rendering works in float32. Original coordinates remain in the record.
         points.SetData(numpy_to_vtk(np.ascontiguousarray(positions, dtype=np.float32), deep=True))
@@ -54,26 +71,55 @@ class Scene:
         self.atom_ids = tuple(map(int, atom_ids))
         self.fast_actor.VisibilityOff()
         self.actor.VisibilityOn()
-        if len(numbers) >= 5000:
+        if len(numbers) >= 1000:
             poly = vtkPolyData()
             poly.SetPoints(points)
-            table = vtkPeriodicTable()
-            colors = np.zeros((119, 3), dtype=np.uint8)
-            for z in np.unique(numbers):
-                colors[z] = np.rint(np.array(table.GetDefaultRGBTuple(int(z))) * 255)
-            poly.GetPointData().SetScalars(numpy_to_vtk(colors[numbers], deep=True))
-            glyph = vtkVertexGlyphFilter()
-            glyph.SetInputData(poly)
+            poly.GetPointData().SetScalars(number_array)
+            vertices = vtkCellArray()
+            vertices.SetData(1, numpy_to_vtkIdTypeArray(np.arange(len(numbers), dtype=np.int64), deep=True))
+            poly.SetVerts(vertices)
+            if len(numbers) < 5000 and len(bonds):
+                edges = np.asarray(bonds, dtype=np.int64)[:, :2].flatten()
+                lines = vtkCellArray()
+                lines.SetData(2, numpy_to_vtkIdTypeArray(edges, deep=True))
+                poly.SetLines(lines)
             mapper = vtkPolyDataMapper()
-            mapper.SetInputConnection(glyph.GetOutputPort())
+            mapper.SetInputData(poly)
+            mapper.SetLookupTable(self.mapper.GetLookupTable())
+            mapper.SetScalarRange(0, self.mapper.GetLookupTable().GetNumberOfTableValues() - 1)
+            mapper.SetColorModeToMapScalars()
             self.fast_actor.SetMapper(mapper)
         else:
             self.fast_actor.SetMapper(None)
         self.mapper.SetInputData(self.molecule)
-        getattr(self.mapper, STYLES[self.style])()
+        self.apply_style()
         if reset:
-            frame_all(self.renderer)
-        self.window.Render()
+            self.fit()
+        if render:
+            self.window.Render()
+
+    def atom_radius(self, element):
+        table = vtkPeriodicTable()
+        kind = self.mapper.GetAtomicRadiusType()
+        if kind == self.mapper.VDWRadius:
+            radius = table.GetVDWRadius(int(element))
+        elif kind == self.mapper.CovalentRadius:
+            radius = table.GetCovalentRadius(int(element))
+        else:
+            radius = 1.0
+        return max(0.06, radius * self.mapper.GetAtomicRadiusScaleFactor())
+
+    def fit(self):
+        if self.positions is None:
+            return
+        radius = max(self.atom_radius(z) for z in np.unique(self.numbers))
+        lower = self.positions.min(axis=0) - radius
+        upper = self.positions.max(axis=0) + radius
+        for surface in self.surfaces:
+            box = surface.GetBounds()
+            lower = np.minimum(lower, box[::2])
+            upper = np.maximum(upper, box[1::2])
+        frame_all(self.renderer, tuple(np.column_stack((lower, upper)).ravel()))
 
     def set_surfaces(self, meshes):
         for actor in self.surfaces:
@@ -94,16 +140,52 @@ class Scene:
         self.window.Render()
 
     def interaction(self, active):
+        if active and self.restore_fxaa is None:
+            self.restore_fxaa = self.renderer.GetUseFXAA()
+            self.renderer.UseFXAAOff()
+        elif not active and self.restore_fxaa is not None:
+            self.renderer.SetUseFXAA(self.restore_fxaa)
+            self.restore_fxaa = None
         if self.fast_actor.GetMapper() is not None:
             self.actor.SetVisibility(not active)
+            for actor in self.extras:
+                actor.SetVisibility(not active)
             self.fast_actor.SetVisibility(active)
-            if not active:
-                self.window.Render()
+        if not active:
+            self.window.Render()
+
+    def apply_style(self):
+        getattr(self.mapper, STYLES[self.style])()
+        self.mapper.SetAtomicRadiusScaleFactor(self.mapper.GetAtomicRadiusScaleFactor() * self.atom_scale)
+        self.mapper.SetBondRadius(self.mapper.GetBondRadius() * self.bond_scale)
+        self.mapper.SetUseMultiCylindersForBonds(self.multiple)
+
+    def annotate(self, selection, contacts=None):
+        self.last_annotation = (list(selection), contacts)
+        from .annotations import annotations
+
+        for actor in self.extras:
+            self.renderer.RemoveActor(actor)
+        self.extras = []
+        if self.positions is not None:
+            self.extras = annotations(self.numbers, self.positions, selection, self.all_labels, contacts)
+            from .annotations import selection_ring
+
+            for atom in selection:
+                i = atom - 1
+                self.extras.append(
+                    selection_ring(
+                        self.positions[i], self.atom_radius(self.numbers[i]), self.renderer.GetActiveCamera()
+                    )
+                )
+        for actor in self.extras:
+            self.renderer.AddActor(actor)
+        self.window.Render()
 
     def set_style(self, style):
         self.style = style
-        getattr(self.mapper, STYLES[style])()
-        self.window.Render()
+        self.apply_style()
+        self.annotate(*getattr(self, "last_annotation", ([], None)))
 
     def pick(self, x, y):
         if self.molecule is None:

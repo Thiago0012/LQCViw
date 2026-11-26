@@ -5,10 +5,10 @@ from tempfile import TemporaryDirectory
 import math
 import os
 
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, QSettings, Qt, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, QSettings, QSize, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QDockWidget, QFileDialog, QLabel, QMainWindow, QPlainTextEdit, QProgressBar,
-    QInputDialog, QSlider, QTreeWidget, QTreeWidgetItem,
+    QInputDialog, QSlider, QToolBar, QToolButton, QWidget, QVBoxLayout, QHBoxLayout, QSpinBox, QMessageBox,
 )
 from PySide6.QtGui import QAction
 
@@ -21,10 +21,13 @@ from ..io.input_writer import write_xyz
 from ..io.registry import load
 from ..io.xyz import ELEMENTS
 from ..model.connectivity import infer_bonds
-from ..render.camera import frame_all, set_orthographic
+from ..render.camera import set_orthographic
 from ..render.styles import STYLES
 from ..services.tasks import Cancellation
 from .viewer import Viewer
+from .preferences import apply_light_theme, icon
+from .docks.properties import CATEGORIES, Properties, identity
+from .docks.workbench import Explorer, Results
 
 
 class LoadSignals(QObject):
@@ -33,8 +36,9 @@ class LoadSignals(QObject):
 
 
 class LoadJob(QRunnable):
-    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None):
+    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, analyze_contacts=False):
         super().__init__()
+        self.analyze_contacts = analyze_contacts
         self.hessian_masses = hessian_masses
         self.source_job = source_job
         self.isovalue = isovalue
@@ -69,6 +73,15 @@ class LoadJob(QRunnable):
                     calculation.atomic_numbers, calculation.coords_angstrom[frame], cancel=self.cancel,
                     progress=lambda fraction: self.report(65, 34, fraction),
                 )
+            contacts = None
+            contact_warning = ""
+            if self.analyze_contacts and not calculation.metadata.get("pbc"):
+                from ..analysis.interactions import ContactLimitError, geometric_contacts
+                try:
+                    contacts = geometric_contacts(calculation.atomic_numbers, calculation.coords_angstrom[frame],
+                                                  bonds, self.cancel)
+                except ContactLimitError as error:
+                    contact_warning = str(error)
             meshes = []
             if self.isovalue is not None:
                 from ..render.volumes import isosurface
@@ -85,23 +98,40 @@ class LoadJob(QRunnable):
         except Exception as error:
             self.signals.finished.emit(self.ticket, None, f"Falha ao abrir: {error}")
         else:
-            self.signals.finished.emit(self.ticket, (calculation, frame, bonds, meshes), "")
+            self.signals.finished.emit(
+                self.ticket, (calculation, frame, bonds, meshes, contacts, contact_warning), ""
+            )
 
 
 class Window(QMainWindow):
     def __init__(self):
         super().__init__()
+        apply_light_theme()
         self.setWindowTitle("LQCViw")
+        self.setDockNestingEnabled(True)
         self.resize(1180, 740)
         self.viewer = Viewer(self)
         self.setCentralWidget(self.viewer)
         self.viewer.picked.connect(self.pick_atom)
-        self.tree = QTreeWidget()
-        self.tree.setHeaderLabel("Cálculo")
-        self.props = QPlainTextEdit()
-        self.props.setReadOnly(True)
-        self._dock("Arquivos", self.tree, Qt.DockWidgetArea.LeftDockWidgetArea)
-        self._dock("Propriedades", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.explorer = Explorer()
+        self.explorer.activate.connect(self.activate_result)
+        self.props = Properties()
+        self.left = self._dock("Projeto", self.explorer, Qt.DockWidgetArea.LeftDockWidgetArea)
+        self.right = self._dock("Propriedades científicas", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
+        self.results = Results()
+        self.analysis_dock = self._dock("Resultados", self.results, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.trajectory = QWidget()
+        trajectory_layout = QVBoxLayout(self.trajectory)
+        self.track = QHBoxLayout()
+        trajectory_layout.addLayout(self.track)
+        trajectory_layout.addStretch()
+        self.results.add_permanent(self.trajectory, "Trajetória")
+        self.contacts = None
+        self.graphics_report = {}
+        self.play_timer = QTimer(self)
+        self.play_timer.setInterval(160)
+        self.play_timer.timeout.connect(self.play_step)
+        self.composition = None
         self.progress = QProgressBar()
         self.progress.hide()
         self.statusBar().addPermanentWidget(self.progress)
@@ -110,9 +140,31 @@ class Window(QMainWindow):
         self.frame_slider.setEnabled(False)
         self.frame_slider.valueChanged.connect(self.change_frame)
         self.frame_info = QLabel("Quadro —")
-        self.statusBar().addPermanentWidget(self.frame_info)
-        self.statusBar().addPermanentWidget(self.frame_slider)
-
+        self.track_controls = []
+        for key, title, operation in (
+            ("first", "Primeiro quadro", lambda: self.go_frame(0)),
+            ("prev", "Quadro anterior", lambda: self.go_frame(self.frame - 1)),
+            ("play", "Reproduzir ou pausar", self.toggle_play),
+            ("next", "Próximo quadro", lambda: self.go_frame(self.frame + 1)),
+            ("last", "Último quadro", lambda: self.go_frame(len(self.calculation.coords_angstrom) - 1)),
+        ):
+            button = QToolButton()
+            button.setIcon(icon(key))
+            button.setToolTip(title)
+            button.setAccessibleName(title)
+            button.clicked.connect(operation)
+            self.track.addWidget(button)
+            self.track_controls.append(button)
+        self.track.addWidget(self.frame_slider, 1)
+        self.track.addWidget(self.frame_info)
+        self.rate = QSpinBox()
+        self.rate.setRange(1, 30)
+        self.rate.setValue(6)
+        self.rate.setSuffix(" q/s")
+        self.rate.valueChanged.connect(lambda fps: self.play_timer.setInterval(round(1000 / fps)))
+        self.track.addWidget(self.rate)
+        self.file_summary = QLabel("Nenhum arquivo aberto")
+        self.statusBar().addPermanentWidget(self.file_summary)
         self.calculation = None
         self.frame = None
         self.selected = []
@@ -123,15 +175,22 @@ class Window(QMainWindow):
         self.closed = False
         self.undo_state = None
         self.redo_state = None
-        self.analysis_dock = None
         self.mode_timer = QTimer(self)
         self.mode_timer.setInterval(50)
         self.mode_timer.timeout.connect(self.advance_mode)
         self.current_bonds = ()
         self._menus()
+        self._toolbar()
+        self.sync_controls()
         self.settings = QSettings("LQC", "LQCViw")
-        if self.settings.contains("layout"):
-            self.restoreState(self.settings.value("layout"))
+        from .appearance import restore_appearance
+
+        restore_appearance(self.settings, self.viewer)
+        if self.settings.contains("layout-v2"):
+            self.restoreState(self.settings.value("layout-v2"))
+        else:
+            self.resizeDocks([self.left, self.right], [205, 325], Qt.Orientation.Horizontal)
+            self.resizeDocks([self.analysis_dock], [165], Qt.Orientation.Vertical)
         self.viewer.Initialize()
 
     def _dock(self, title, widget, area):
@@ -162,6 +221,7 @@ class Window(QMainWindow):
         view = menus["Visualizador"]
         for dock in self.findChildren(QDockWidget):
             view.addAction(dock.toggleViewAction())
+        view.addAction("Ampliar área 3D", self.toggle_canvas, "F11")
         view.addAction("Enquadrar", self.reset_camera, "Home")
         projection = QAction("Projeção ortográfica", self, checkable=True)
         projection.toggled.connect(self.set_projection)
@@ -169,22 +229,154 @@ class Window(QMainWindow):
         styles = view.addMenu("Representação")
         for style in STYLES:
             styles.addAction(style, lambda checked=False, style=style: self.viewer.scene.set_style(style))
+        self.analysis_menu = menus["Análise"]
+        self.menus = menus
         menus["Análise"].addAction("Medir seleção (2 a 4 átomos)", self.measure)
         menus["Análise"].addAction("Animar modo vibracional…", self.select_mode)
         menus["Análise"].addAction("Encerrar animação", self.stop_mode)
         menus["Análise"].addAction("Perfil de energias", self.show_energies)
         menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
         for kind in ("IR", "Raman", "UV-vis"):
-            menus["Análise"].addAction(f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind))
+            menus["Análise"].addAction(
+                f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind)
+            )
         menus["Ferramentas"].addAction("Ajustar à janela", self.reset_camera)
+        menus["Ferramentas"].addAction("Representação molecular…", self.appearance)
+        menus["Ajuda"].addAction("Diagnóstico gráfico", self.diagnostics)
         menus["Ajuda"].addAction(
-            "Como medir", lambda: self.statusBar().showMessage("Clique em 2, 3 ou 4 átomos na ordem da medida.")
+            "Como medir",
+            lambda: self.statusBar().showMessage("Clique em 2, 3 ou 4 átomos na ordem da medida."),
         )
+
+    def _toolbar(self):
+        bar = QToolBar("Ferramentas moleculares", self)
+        bar.setObjectName("principal")
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+        bar.setIconSize(QSize(24, 24))
+        self.addToolBar(bar)
+        self.toolbar_actions = {}
+        for key, title, tip, callback in (
+            ("open", "Abrir", "Abrir estrutura ou cálculo", self.open_file),
+            ("save", "Salvar", "Salvar projeto e quadro", self.save_current_project),
+            ("distance", "Distância", "Selecionar dois átomos", lambda: self.begin_measure(2)),
+            ("angle", "Ângulo", "Selecionar três átomos", lambda: self.begin_measure(3)),
+            ("fit", "Enquadrar", "Centralizar a molécula", self.reset_camera),
+            ("surface", "Superfície", "Isosuperfície de um campo CUBE", self.show_cube),
+            ("spectrum", "Espectros", "Inspecionar transições e traçar perfil", self.choose_spectrum),
+            ("play", "Trajetória", "Abrir controles de trajetória", self.show_track),
+            ("view", "Aparência", "Ajustar cores, raios, iluminação e rótulos", self.appearance),
+        ):
+            if key in ("distance", "surface", "view"):
+                bar.addSeparator()
+            action = bar.addAction(icon(key), title, callback)
+            action.setToolTip(tip)
+            self.toolbar_actions[key] = action
+        self.contacts_action = QAction("Contatos geométricos", self, checkable=True)
+        self.contacts_action.setToolTip("Exibir candidatos D–H···A e contatos entre átomos pesados")
+        self.contacts_action.toggled.connect(self.change_contacts)
+        self.analysis_menu.addAction(self.contacts_action)
+
+    def sync_controls(self):
+        calc = self.calculation
+        for key in ("save", "distance", "angle", "fit"):
+            self.toolbar_actions[key].setEnabled(calc is not None)
+        self.toolbar_actions["surface"].setEnabled(calc is not None and calc.volume is not None)
+        self.toolbar_actions["spectrum"].setEnabled(
+            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs"))
+        )
+        moving = calc is not None and len(calc.coords_angstrom) > 1
+        self.toolbar_actions["play"].setEnabled(moving)
+        for button in self.track_controls:
+            button.setEnabled(moving)
+        self.contacts_action.setEnabled(calc is not None and not calc.metadata.get("pbc"))
+
+    def appearance(self):
+        from .appearance import edit_appearance
+
+        edit_appearance(self)
+
+    def diagnostics(self):
+        import json
+
+        report = self.graphics_report or {
+            "Qt": self.viewer.window().windowTitle(),
+            "janela": self.viewer.scene.window.GetClassName(),
+        }
+        QMessageBox.information(self, "Diagnóstico gráfico", json.dumps(report, ensure_ascii=False, indent=2))
+
+    def begin_measure(self, count):
+        self.clear_selection()
+        self.statusBar().showMessage(f"Selecione {count} átomos na ordem da medida.")
+
+    def choose_spectrum(self):
+        available = [
+            kind
+            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"))
+            if key in self.calculation.properties
+        ]
+        if len(available) == 1:
+            self.show_spectrum(available[0])
+        elif available:
+            kind, ok = QInputDialog.getItem(
+                self, "Espectros", "Transições disponíveis", available, editable=False
+            )
+            if ok:
+                self.show_spectrum(kind)
+
+    def show_track(self):
+        self.analysis_dock.show()
+        self.results.setCurrentWidget(self.trajectory)
+
+    def go_frame(self, frame):
+        if self.calculation is not None:
+            self.stop_play()
+            self.frame_slider.setValue(max(0, min(frame, len(self.calculation.coords_angstrom) - 1)))
+
+    def toggle_play(self):
+        if self.play_timer.isActive():
+            self.stop_play()
+        elif self.calculation and len(self.calculation.coords_angstrom) > 1:
+            self.stop_mode()
+            self.play_timer.start()
+            self.track_controls[2].setIcon(icon("pause"))
+
+    def stop_play(self):
+        self.play_timer.stop()
+        self.track_controls[2].setIcon(icon("play"))
+
+    def play_step(self):
+        if self.calculation and not self.jobs:
+            self.frame_slider.setValue((self.frame + 1) % len(self.calculation.coords_angstrom))
+
+    def change_contacts(self, enabled):
+        if self.calculation:
+            self.start_job(self.calculation.source, self.calculation, self.frame)
+
+    def activate_result(self, reader, category):
+        source, job, masses = reader
+        self.right.show()
+        self.props.group.button(CATEGORIES.index(category)).click()
+        if self.calculation and (
+            self.calculation.source,
+            self.calculation.metadata.get("source_job"),
+            self.calculation.metadata.get("hessian_masses"),
+        ) == (source, job, masses):
+            return
+        self.start_job(source, source_job=job, hessian_masses=masses)
 
     def reset_camera(self):
         scene = self.viewer.scene
-        frame_all(scene.renderer)
+        scene.fit()
         scene.window.Render()
+
+    def toggle_canvas(self):
+        if getattr(self, "canvas_layout", None) is None:
+            self.canvas_layout = self.saveState()
+            for dock in self.findChildren(QDockWidget):
+                dock.hide()
+        else:
+            self.restoreState(self.canvas_layout)
+            self.canvas_layout = None
 
     def set_projection(self, enabled):
         scene = self.viewer.scene
@@ -193,16 +385,25 @@ class Window(QMainWindow):
 
     def open_file(self):
         name, _ = QFileDialog.getOpenFileName(
-            self, "Abrir cálculo", "", "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)"
+            self,
+            "Abrir cálculo",
+            "",
+            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)",
         )
         if name:
             self.show_file(name)
 
     def open_hessian(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Hessiana cartesiana", "", "FCHK (*.fchk *.fch);;Todos (*)")
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Hessiana cartesiana", "", "FCHK (*.fchk *.fch);;Todos (*)"
+        )
         if not path:
             return
-        value, ok = QInputDialog.getText(self, "Massas isotópicas", "Use o campo vazio para as massas do FCHK ou informe uma massa (u) por átomo.")
+        value, ok = QInputDialog.getText(
+            self,
+            "Massas isotópicas",
+            "Use o campo vazio para as massas do FCHK ou informe uma massa (u) por átomo.",
+        )
         if ok:
             try:
                 masses = [float(x) for x in value.split()]
@@ -280,8 +481,19 @@ class Window(QMainWindow):
                    lambda path: write_coordinates(path, self.calculation, self.frame))
 
     def export_png(self):
+        if self.calculation is None:
+            return
+        scale,ok=QInputDialog.getInt(self,"Exportação PNG","Ampliação da imagem (1–4×)",2,1,4)
+        if not ok:
+            return
+        dpi,ok=QInputDialog.getInt(self,"Exportação PNG","Resolução física (DPI)",300,72,1200)
+        if not ok:
+            return
+        background,ok=QInputDialog.getItem(self,"Exportação PNG","Fundo",["Cor da cena","Transparente"],editable=False)
+        if not ok:
+            return
         self._save("Exportar imagem", "PNG (*.png)",
-                   lambda path: write_png(path, self.viewer.scene.window))
+                   lambda path: write_png(path, self.viewer.scene.window,scale=scale,dpi=dpi,transparent=background=="Transparente"))
 
     def save_current_project(self):
         if self.calculation and self.calculation.metadata.get("edited"):
@@ -318,6 +530,7 @@ class Window(QMainWindow):
         labels = [f"{i + 1} · {value} cm⁻¹" for i, value in enumerate(frequencies)]
         choice, ok = QInputDialog.getItem(self, "Modo vibracional", "Modo no quadro atual", labels, editable=False)
         if ok:
+            self.stop_play()
             self.mode_index = labels.index(choice)
             self.mode_tick = 0
             self.mode_timer.start()
@@ -328,7 +541,8 @@ class Window(QMainWindow):
         calc = self.calculation
         try:
             points = mode_geometry(calc, self.mode_index, 0.5, self.mode_tick * math.pi / 10, frame=self.frame)
-            self.viewer.scene.show(calc.atomic_numbers, points, self.current_bonds, calc.atom_ids, reset=False)
+            self.viewer.scene.show(calc.atomic_numbers, points, self.current_bonds, calc.atom_ids, reset=False, render=False)
+            self.viewer.scene.annotate([], None)
             self.statusBar().showMessage(f"Modo {self.mode_index + 1} · movimento ilustrativo · medidas na geometria original")
         except (ValueError, IndexError) as error:
             self.stop_mode()
@@ -339,7 +553,8 @@ class Window(QMainWindow):
             self.mode_timer.stop()
             calc = self.calculation
             self.viewer.scene.show(calc.atomic_numbers, calc.coords_angstrom[self.frame],
-                                   self.current_bonds, calc.atom_ids, reset=False)
+                                   self.current_bonds, calc.atom_ids, reset=False, render=False)
+            self.viewer.scene.annotate(self.selected, self.contacts)
 
     def show_energies(self):
         import pyqtgraph as pg
@@ -370,9 +585,8 @@ class Window(QMainWindow):
         self.set_analysis("Energias", plot)
 
     def set_analysis(self, name, widget):
-        if self.analysis_dock is not None:
-            self.analysis_dock.deleteLater()
-        self.analysis_dock = self._dock(name, widget, Qt.DockWidgetArea.BottomDockWidgetArea)
+        self.results.put(name, widget)
+        self.analysis_dock.show()
 
     def show_cube(self):
         if self.calculation is None or self.calculation.volume is None:
@@ -401,9 +615,11 @@ class Window(QMainWindow):
 
     def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None):
         self.stop_mode()
+        if calculation is not self.calculation or calculation is None:
+            self.stop_play()
         self.cancel_job()
         self.ticket += 1
-        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job, hessian_masses)
+        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job, hessian_masses, self.contacts_action.isChecked())
         job.signals.progress.connect(self.update_progress)
         job.signals.finished.connect(self.finish_job)
         self.jobs[self.ticket] = job
@@ -436,18 +652,21 @@ class Window(QMainWindow):
             except CancelledError:
                 result, message = None, "Operação cancelada"
         if result is None:
+            self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
             return
-        calculation, frame, bonds, meshes = result
+        calculation, frame, bonds, meshes, contacts, contact_warning = result
         is_new = calculation is not self.calculation
         try:
             self.viewer.scene.show(
                 calculation.atomic_numbers, calculation.coords_angstrom[frame], bonds,
-                calculation.atom_ids, reset=is_new,
+                calculation.atom_ids, reset=is_new, render=False,
             )
             if meshes or self.viewer.scene.surfaces:
                 self.viewer.scene.set_surfaces(meshes)
+                if is_new:
+                    self.viewer.scene.fit()
         except ValueError as error:
             self.sync_slider()
             self.statusBar().showMessage(str(error))
@@ -455,13 +674,15 @@ class Window(QMainWindow):
         if is_new:
             if job and job.calculation is None:
                 self.undo_state = self.redo_state = None
-            if self.analysis_dock is not None:
-                self.analysis_dock.deleteLater()
-                self.analysis_dock = None
+            self.results.clear_plots()
             self.selected.clear()
-            self.tree.clear()
-            self.tree.addTopLevelItem(QTreeWidgetItem([Path(calculation.source).name]))
-        self.calculation, self.frame, self.current_bonds = calculation, frame, bonds
+            from collections import Counter
+            self.composition = Counter(ELEMENTS[n] for n in calculation.atomic_numbers)
+            self.explorer.register(calculation,frame)
+            if len(calculation.coords_angstrom)>1:
+                self.results.setCurrentWidget(self.trajectory)
+        self.calculation, self.frame, self.current_bonds, self.contacts = calculation, frame, bonds, contacts
+        self.sync_controls()
         self.sync_slider()
         self.describe()
         if calculation.bonds is not None:
@@ -470,7 +691,7 @@ class Window(QMainWindow):
             message = "Célula periódica · coordenadas da célula primária"
         else:
             message = f"{len(bonds)} ligações inferidas por distância"
-        self.statusBar().showMessage(message)
+        self.statusBar().showMessage(message + (f" · Busca de contatos interrompida: {contact_warning}" if contact_warning else ""))
 
     def sync_slider(self):
         if self.calculation is None:
@@ -491,25 +712,14 @@ class Window(QMainWindow):
         calculation = self.calculation
         if calculation is None:
             return
-        lines = [
-            f"Motor: {calculation.engine}", f"Átomos: {len(calculation.atom_ids)}",
-            f"Estado da execução: {calculation.status}",
-        ]
-        if calculation.metadata.get("source_job"):
-            lines.append(f"Execução no arquivo: {calculation.metadata['source_job']}")
+        self.props.show_record(calculation,self.frame,self.selected,self.contacts,self.composition)
+        fmt,engine,origin=identity(calculation,self.frame)
+        self.file_summary.setText(f"{len(calculation.atom_ids)} átomos  ·  {fmt}  ·  Quadro {self.frame+1}/{len(calculation.coords_angstrom)}")
+        lines=[Path(calculation.source).name,f"Formato: {fmt}",f"Programa: {engine}",f"Identificação: {origin}"]
         if calculation.metadata.get("property_scope"):
             lines.append(calculation.metadata["property_scope"])
-        if calculation.frame_comments:
-            lines.append(calculation.frame_comments[self.frame])
-        for key, prop in calculation.properties.items():
-            value = prop["value"]
-            if isinstance(value, (dict, list)):
-                value = f"{len(value)} entradas"
-            lines.append(f"{key}: {value} {prop['unit'] or ''} [{prop['origin']}]")
-        if self.selected:
-            labels = [f"{ELEMENTS[calculation.atomic_numbers[i - 1]]}{i}" for i in self.selected]
-            lines.append("Seleção: " + " → ".join(labels))
-        self.props.setPlainText("\n".join(lines))
+        self.results.info.setPlainText("\n".join(lines))
+        self.viewer.scene.annotate(self.selected,self.contacts)
 
     def clear_selection(self):
         self.selected.clear()
@@ -539,7 +749,10 @@ class Window(QMainWindow):
             self.statusBar().showMessage(f"Medida: {value:.4f} {unit}")
 
     def closeEvent(self, event):
-        self.settings.setValue("layout", self.saveState())
+        from .appearance import save_appearance
+        save_appearance(self.settings, self.viewer)
+        self.settings.setValue("layout-v2", getattr(self, "canvas_layout", None) or self.saveState())
+        self.play_timer.stop()
         self.closed = True
         self.mode_timer.stop()
         for job in self.jobs.values():

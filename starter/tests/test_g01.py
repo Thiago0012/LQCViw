@@ -41,3 +41,15 @@ def test_bond_order_and_formal_charge():
     assert perceive_bond_orders(nh4, 0, 1)["formal_charges_e"] == [1, 0, 0, 0, 0]
     with pytest.raises(ValueError, match="camada fechada"):
         perceive_bond_orders(nh4, 0, 0)
+
+
+def test_geometric_contacts_require_explicit_h_and_direction():
+    from lqcviw.analysis.interactions import geometric_contacts
+
+    numbers = np.array([8, 1, 8, 8])
+    coords = np.array([[0., 0., 0.], [.96, 0., 0.], [2.8, 0., 0.], [.96, 2.4, 0.]])
+    result = geometric_contacts(numbers, coords, [(0, 1)])
+    assert result["hydrogen"] == [(1, 2)]
+    assert (0, 2) in result["contact"]
+    assert (0, 1) not in result["contact"]
+    assert not geometric_contacts(numbers[:3], coords[:3], [(0, 1), (0, 2)])["hydrogen"]

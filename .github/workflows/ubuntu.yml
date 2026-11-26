@@ -30,4 +30,5 @@ jobs:
       - name: Testar a distribuição com X11 e OpenGL
         run: |
           cd "$RUNNER_TEMP"
+          xvfb-run -a env -u QT_QPA_PLATFORM ./lqcviw/bin/lqcviw --diagnostico-grafico
           xvfb-run -a -s "-screen 0 1280x800x24" ./lqcviw/bin/python -m pytest --import-mode=importlib -q "$GITHUB_WORKSPACE/starter/tests"
