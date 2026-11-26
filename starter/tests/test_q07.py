@@ -75,3 +75,37 @@ def test_spin_density_of_unrestricted_dvb(tmp_path):
     assert count == 1 and trace == pytest.approx(1, abs=1.0e-5)
     assert grid.values.min() < 0 < grid.values.max() and "Spin density" in grid.comments[0]
     assert integrate_density(grid, signed=True) == pytest.approx(1, abs=0.025)
+
+
+def test_molden_mep_matches_nuclear_and_electronic_integrals(tmp_path, capsys):
+    from pathlib import Path
+
+    from pyscf.tools import molden
+
+    from lqcviw.__main__ import main
+    from lqcviw.io.wavefunction import BOHR_ANGSTROM, read_cube_calculation
+
+    source = Path(__file__).parents[2] / "vendor/cclib/test/io/data/molden5.7_water_mp2.molden"
+    dest = tmp_path / "water-mep.cube"
+    with pytest.raises(SystemExit) as error:
+        main([str(source), "--molden-mep", "1", "--grid-points", "16", "--output", str(dest)])
+    assert error.value.code == 2 and not dest.exists()
+    assert "carga informada" in capsys.readouterr().err
+    assert main([str(source), "--molden-mep", "0", "--grid-points", "16", "--output", str(dest)]) == 0
+    field = read_cube_calculation(dest)
+    assert field.properties["scalar_quantity"]["unit"] == "Eh/e"
+    cube = field.volume
+    assert cube.values.shape == (16, 16, 16)
+    assert cube.values.min() < 0 < cube.values.max()
+    molecule, _, orbitals, occupancies, _, _ = molden.load(str(source), verbose=0)
+    for index in ((0, 0, 0), (7, 7, 7), (10, 3, 11)):
+        point = (cube.origin_angstrom + np.array(index) @ cube.axes_angstrom) / BOHR_ANGSTROM
+        nuclear = np.sum(molecule.atom_charges() / np.linalg.norm(molecule.atom_coords() - point, axis=1))
+        with molecule.with_rinv_origin(point):
+            one_electron = molecule.intor("int1e_rinv")
+        electronic = np.dot(occupancies, np.diag(orbitals.T @ one_electron @ orbitals))
+        # The CUBE stores axes rounded to six decimals and values to five significant digits.
+        assert cube.values[index] == pytest.approx(nuclear - electronic, abs=7e-5)
+    with pytest.raises(SystemExit) as error:
+        main([str(dest), "--nci-density", "--output", str(tmp_path / "invalid.csv")])
+    assert error.value.code == 2 and "densidade eletrônica total" in capsys.readouterr().err

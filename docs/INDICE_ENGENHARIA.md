@@ -56,3 +56,7 @@ O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessi
 ## Checkpoint 0.1.0.dev3
 
 Para investigar um clique na árvore, consulte [workbench](../starter/lqcviw/ui/docks/workbench.py). A correspondência ponto → quadro está em [reaction_paths](../starter/lqcviw/io/reaction_paths.py). Os controles de [vibrações](../starter/lqcviw/ui/docks/vibrations.py), [termoquímica](../starter/lqcviw/ui/docks/thermo.py) e [orbitais](../starter/lqcviw/ui/docks/orbitals.py) usam os módulos Q03, Q05 e Q07. [Evidências e limitações](MELHORIAS-0.1.0.dev3.md)
+
+## Checkpoint 0.1.0.dev4
+
+Consulte o [leitor ORCA NEB](../starter/lqcviw/io/orca_neb.py) e o [parser de pontos IRC Gaussian](../starter/lqcviw/io/reaction_paths.py) para Q04. O cálculo de potencial e densidade de spin está em [estrutura eletrônica](../starter/lqcviw/analysis/electronic.py). [Resultados e limites](MELHORIAS-0.1.0.dev4.md)

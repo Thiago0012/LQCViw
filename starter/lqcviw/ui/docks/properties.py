@@ -35,6 +35,7 @@ def identity(calc, frame):
         "CREST ensemble": "multi-XYZ",
         "xTB": "Output de texto",
         "FCHK · Hessiana": "FCHK",
+        "ORCA NEB": "Output de texto · banda NEB",
         "ORCA .hess": "Hessiana .hess",
         "FChk": "FCHK",
         "CUBE": "Gaussian CUBE",
@@ -84,12 +85,50 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
     add("Estrutura", "Arquivo", "Método", method or None, "metadados do cálculo")
     add("Estrutura", "Arquivo", "Base", meta.get("basis_set"), "metadados do cálculo")
     group = "Geometria"
-    add("Estrutura", group, "Quadro", f"{frame + 1} / {len(calc.coords_angstrom)}", "índice da geometria")
+    add(
+        "Estrutura",
+        group,
+        "Quadro",
+        f"{frame + 1} / {len(calc.coords_angstrom)}",
+        "índice da geometria",
+    )
+    if "orca_neb_profile" in meta:
+        add(
+            "Estrutura",
+            group,
+            "Imagem no output ORCA",
+            meta["geometry_steps"][frame]["neb_image"],
+            origin,
+        )
+        prop("Termodinâmica", "Banda NEB", "Barreira direta discreta", "neb_barrier")
+        prop(
+            "Termodinâmica",
+            "Banda NEB",
+            "Barreira reversa discreta",
+            "neb_reverse_barrier",
+        )
+        prop(
+            "Termodinâmica",
+            "TS refinado",
+            "Energia relativa ao reagente",
+            "neb_ts_relative",
+        )
     if "nebenergies" in props:
         entry = props["nebenergies"]
-        add("Estrutura", group, "Energia da imagem NEB", f"{entry['value'][frame]:.9g} eV", entry["origin"])
+        add(
+            "Estrutura",
+            group,
+            "Energia da imagem NEB",
+            f"{entry['value'][frame]:.9g} eV",
+            entry["origin"],
+        )
         prop("Termodinâmica", "Banda NEB", "Barreira direta discreta", "neb_barrier")
-        prop("Termodinâmica", "Banda NEB", "Barreira reversa discreta", "neb_reverse_barrier")
+        prop(
+            "Termodinâmica",
+            "Banda NEB",
+            "Barreira reversa discreta",
+            "neb_reverse_barrier",
+        )
     steps = meta.get("geometry_steps")
     if steps:
         step = steps[frame]
@@ -107,6 +146,14 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
             )
         if step.get("irc"):
             irc = step["irc"]
+            if step.get("irc_energy_Eh") is not None:
+                add(
+                    "Estrutura",
+                    group,
+                    "Energia IRC",
+                    f"{step['irc_energy_Eh']:.12g} Eh",
+                    step["irc_energy_origin"],
+                )
             add(
                 "Estrutura",
                 group,
@@ -184,10 +231,20 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
         for label, value in (
             ("HOMO", occupied),
             ("LUMO", virtual),
-            ("Gap HOMO–LUMO", virtual - occupied if virtual is not None and occupied is not None else None),
+            (
+                "Gap HOMO–LUMO",
+                virtual - occupied if virtual is not None and occupied is not None else None,
+            ),
         ):
-            add("Orbitais", section, label, f"{value:.5g} eV" if value is not None else None, source)
+            add(
+                "Orbitais",
+                section,
+                label,
+                f"{value:.5g} eV" if value is not None else None,
+                source,
+            )
     if calc.volume is not None:
+        prop("Orbitais", "Campo escalar", "Grandeza", "scalar_quantity")
         add(
             "Orbitais",
             "Campo escalar",

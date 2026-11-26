@@ -1,6 +1,12 @@
 """Evaluate an explicitly selected molecular orbital from stored Molden coefficients."""
 
+from pathlib import Path
+from shutil import copyfileobj
+from tempfile import TemporaryFile
+
 import numpy as np
+
+from ..io.wavefunction import MEP_HEADER, SPIN_DENSITY_HEADER
 
 
 def molden_orbital(source, destination, orbital, spin="alpha", points=64):
@@ -26,11 +32,25 @@ def molden_orbital(source, destination, orbital, spin="alpha", points=64):
 
 
 def molden_density(source, destination, points=96, *, spin_density=False):
-    """Evaluate total electron density from the stored occupations of all spin channels."""
-    from pyscf.tools import cubegen, molden
+    """Evaluate the density from the stored occupations of all spin channels."""
+    from pyscf.tools import cubegen
 
+    _validate_grid(points)
+    molecule, matrix, electrons, trace = _molden_density_matrix(source, spin_density=spin_density)
+    cubegen.density(molecule, str(destination), matrix, nx=points, ny=points, nz=points, margin=6.0)
+    if spin_density:
+        _annotate_cube(destination, SPIN_DENSITY_HEADER)
+    return electrons, trace
+
+
+def _validate_grid(points):
     if not 8 <= points <= 160:
         raise ValueError("use 8 a 160 pontos por eixo")
+
+
+def _molden_density_matrix(source, *, spin_density=False):
+    from pyscf.tools import molden
+
     molecule, _, coefficients, occupations, _, _ = molden.load(str(source), verbose=0)
     blocks = (
         zip(coefficients, occupations) if isinstance(coefficients, tuple) else [(coefficients, occupations)]
@@ -57,21 +77,41 @@ def molden_density(source, destination, points=96, *, spin_density=False):
     trace = float(np.einsum("ij,ji->", matrix, overlap))
     if not np.isfinite(trace) or (not spin_density and electrons <= 0) or abs(trace - electrons) > 0.005:
         raise ValueError("traço da densidade incompatível com as ocupações Molden")
-    cubegen.density(molecule, str(destination), matrix, nx=points, ny=points, nz=points, margin=6.0)
-    if spin_density:
-        from pathlib import Path
-        from shutil import copyfileobj
-        from tempfile import TemporaryFile
+    return molecule, matrix, electrons, trace
 
-        target = Path(destination)
-        with target.open("rb") as original, TemporaryFile(dir=target.parent) as scratch:
-            original.readline()
-            scratch.write(b"Spin density alpha - beta (e/Bohr^3)\n")
-            copyfileobj(original, scratch)
-            scratch.seek(0)
-            with target.open("wb") as out:
-                copyfileobj(scratch, out)
-    return electrons, trace
+
+def _annotate_cube(destination, comment):
+    target = Path(destination)
+    with target.open("rb") as original, TemporaryFile(dir=target.parent) as scratch:
+        original.readline()
+        scratch.write((comment + "\n").encode("ascii"))
+        copyfileobj(original, scratch)
+        scratch.seek(0)
+        with target.open("wb") as out:
+            copyfileobj(scratch, out)
+
+
+def molden_mep(source, destination, charge, *, points=64):
+    """Evaluate nuclear minus electronic electrostatic potential in Eh/e."""
+    from pyscf.tools import cubegen
+
+    _validate_grid(points)
+    molecule, matrix, electrons, _ = _molden_density_matrix(source)
+    nuclear_charge = molecule.atom_charges().sum()
+    if molecule.has_ecp() or molecule.pseudo or abs(nuclear_charge - electrons - charge) > 1e-3:
+        raise ValueError("para o potencial, a carga informada deve corresponder a uma base de todos os elétrons")
+    if np.any(molecule.atom_charges() <= 0):
+        raise ValueError("potencial com centros fantasma ainda indisponível")
+    grid = cubegen.Cube(molecule, points, points, points, resolution=None, margin=6.0)
+    fractional = np.linalg.solve(grid.box.T, (molecule.atom_coords() - grid.boxorig).T).T
+    indexes = np.rint(fractional * (points - 1)) / (points - 1)
+    if np.any(np.linalg.norm((fractional - indexes) @ grid.box, axis=1) < 1e-9):
+        raise ValueError("um nó da grade coincide com um núcleo; escolha outro número de pontos")
+    values = cubegen.mep(molecule, str(destination), matrix, nx=points, ny=points, nz=points,
+                         resolution=None, margin=6.0)
+    if not np.isfinite(values).all():
+        raise ValueError("valores não finitos no potencial eletrostático")
+    _annotate_cube(destination, MEP_HEADER)
 
 
 def integrate_density(grid, *, signed=False):

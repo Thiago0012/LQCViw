@@ -83,6 +83,10 @@ def main(argv=None):
         "--molden-density", action="store_true", help="exportar densidade total a partir das ocupações Molden"
     )
     actions.add_argument(
+        "--molden-mep", type=int, metavar="CARGA",
+        help="exportar o potencial eletrostático de um Molden de todos os elétrons em Eh/e",
+    )
+    actions.add_argument(
         "--molden-orbital",
         type=int,
         metavar="N",
@@ -104,29 +108,31 @@ def main(argv=None):
     if options.molden_orbital is None and options.spin is not None:
         parser.error("--spin requer --molden-orbital")
     density = options.molden_density or options.molden_spin_density
-    if options.grid_points is not None and options.molden_orbital is None and not density:
+    molden = density or options.molden_orbital is not None or options.molden_mep is not None
+    if options.grid_points is not None and not molden:
         parser.error("--grid-points requer exportação Molden")
     export = (
-        density
-        or options.molden_orbital is not None
+        molden
         or options.cube_iso is not None
         or options.nci_density
         or options.formchk is not None
     )
     if export != (options.output is not None):
         parser.error(
-            "use --output junto com --cube-iso, --nci-density, --molden-orbital, --molden-density ou --formchk"
+            "use --output junto com --cube-iso, --nci-density, --molden-orbital, --molden-density, "
+            "--molden-spin-density, --molden-mep ou --formchk"
         )
     if options.masses is not None and not options.normal_modes:
         parser.error("--masses requer --normal-modes")
-    if options.normal_modes and (export or options.density_integral or options.job is not None):
+    integral = options.density_integral or options.spin_density_integral
+    if options.normal_modes and (export or integral or options.job is not None):
         parser.error("--normal-modes requer uma Hessiana FCHK")
-    if options.job is not None and (export or options.density_integral):
+    if options.job is not None and (export or integral):
         parser.error("--job aplica-se à leitura de outputs Gaussian/ORCA")
     try:
         if export:
             return export_file(options)
-        if options.density_integral or options.spin_density_integral:
+        if integral:
             from .analysis.electronic import integrate_density
             from .io.wavefunction import read_cube
 
@@ -231,6 +237,14 @@ def export_file(options):
             label = "Nα−Nβ" if options.molden_spin_density else "Nα+Nβ"
             print(f"{label} = {count:g}, tr(PS) = {trace:.8f}")
             return 0
+        if options.molden_mep is not None:
+            from .analysis.electronic import molden_mep
+
+            points = 64 if options.grid_points is None else options.grid_points
+            molden_mep(options.path, output, options.molden_mep, points=points)
+            os.link(output, options.output)
+            print("Potencial eletrostático molecular em Eh/e")
+            return 0
         if options.molden_orbital is not None:
             from .analysis.electronic import molden_orbital
 
@@ -244,7 +258,10 @@ def export_file(options):
         grid = read_cube(options.path)
         if options.nci_density:
             from .analysis.topology import nci_samples
+            from .io.wavefunction import FIELD_QUANTITIES
 
+            if grid.comments[0] in FIELD_QUANTITIES:
+                raise ValueError("NCI requer um CUBE de densidade eletrônica total")
             x, y = nci_samples(grid)
             np.savetxt(
                 output,

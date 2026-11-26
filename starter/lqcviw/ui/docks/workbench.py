@@ -123,15 +123,38 @@ class Explorer(QWidget):
         elif "scfenergies" in props:
             tool("Resultados SCF", "energies")
         if calc.metadata.get("scan_frames"):
-            branch("Caminho SCAN", "scan", calc.metadata["scan_frames"], action=("energies", None))
+            branch(
+                "Caminho SCAN",
+                "scan",
+                calc.metadata["scan_frames"],
+                action=("energies", None),
+            )
+        if "orca_neb_profile" in calc.metadata:
+            node = tool("Perfil NEB · ORCA", "energies")
+            for row in calc.metadata["orca_neb_profile"]:
+                suffix = f"quadro {row['frame'] + 1}" if row["frame"] is not None else "sem geometria"
+                tool(
+                    f"Imagem {row['image']} · {row['relative_kcal_mol']:g} kcal/mol · {suffix}",
+                    "neb_point",
+                    row["image"],
+                    node,
+                )
+            if "neb_ts_relative" in props:
+                tool("TS refinado · energia", "thermo", "neb_ts_relative", node)
         paths = {}
         for row in rows:
             if "irc" in row:
                 irc = row["irc"]
                 paths.setdefault((irc["direction"], irc["path"]), []).append((row["frame"], irc["point"]))
         for (direction, path), points in paths.items():
-            ids, labels = zip(*points)
-            branch(f"IRC {direction} · caminho {path}", "irc", ids, labels, action=("energies", None))
+            ids, labels = zip(*sorted(points, key=lambda pair: pair[1]))
+            branch(
+                f"IRC {direction} · caminho {path}",
+                "irc",
+                ids,
+                labels,
+                action=("energies", None),
+            )
         if "nebenergies" in props or "conformerenergies" in props:
             branch(
                 "Banda NEB" if "nebenergies" in props else "Confôrmeros CREST",

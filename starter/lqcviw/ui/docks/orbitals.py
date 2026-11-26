@@ -96,6 +96,12 @@ def choose_field(window, kind):
         if window.calculation is None or window.calculation.volume is None:
             window.statusBar().showMessage("Abra um CUBE de densidade em e/bohr³.")
             return
+        quantity = window.calculation.properties.get("scalar_quantity")
+        if quantity:
+            window.statusBar().showMessage(
+                f"NCI requer densidade eletrônica total. Campo aberto: {quantity['value']}."
+            )
+            return
         choice, ok = QInputDialog.getItem(
             window,
             "Densidade para NCI",
@@ -124,6 +130,13 @@ def choose_field(window, kind):
             if not ok:
                 return
             args = ["--molden-orbital", str(n), "--spin", spin]
+        elif kind == "MEP":
+            charge, ok = QInputDialog.getInt(
+                window, "Potencial eletrostático", "Carga do cálculo com todos os elétrons (e)", 0, -100, 100
+            )
+            if not ok:
+                return
+            args = ["--molden-mep", str(charge)]
         else:
             args = ["--molden-spin-density" if kind == "Spin" else "--molden-density"]
         n, ok = QInputDialog.getInt(window, "Grade do campo", "Pontos por eixo", 64, 8, 128)

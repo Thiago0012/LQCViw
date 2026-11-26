@@ -5,6 +5,12 @@ from pathlib import Path
 import numpy as np
 
 BOHR_ANGSTROM = 0.529177210903
+SPIN_DENSITY_HEADER = "Spin density alpha - beta (e/Bohr^3)"
+MEP_HEADER = "Molecular electrostatic potential (Eh/e; all-electron)"
+FIELD_QUANTITIES = {
+    SPIN_DENSITY_HEADER: ("Densidade de spin α−β", "e/bohr³"),
+    MEP_HEADER: ("Potencial eletrostático molecular", "Eh/e"),
+}
 
 
 @dataclass(frozen=True)
@@ -67,10 +73,25 @@ def read_cube(path, *, cancel=None, progress=None):
 
 def read_cube_calculation(path, *, cancel=None, progress=None):
     from ..model.records import Calculation
+
     grid = read_cube(path, cancel=cancel, progress=progress)
     if not grid.atoms:
         raise ValueError("CUBE sem átomos: use --cube-iso para exportar a superfície")
     numbers, points = zip(*grid.atoms)
-    return Calculation(str(path), "CUBE", numbers, [points],
-                       metadata={"grid_shape": list(grid.values.shape), "comments": grid.comments},
-                       volume=grid)
+    properties = {}
+    quantity = FIELD_QUANTITIES.get(grid.comments[0])
+    if quantity:
+        properties["scalar_quantity"] = {
+            "value": quantity[0],
+            "unit": quantity[1],
+            "origin": "identificação no cabeçalho CUBE",
+        }
+    return Calculation(
+        str(path),
+        "CUBE",
+        numbers,
+        [points],
+        properties,
+        metadata={"grid_shape": list(grid.values.shape), "comments": grid.comments},
+        volume=grid,
+    )

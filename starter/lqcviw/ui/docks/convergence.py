@@ -6,7 +6,15 @@ from pathlib import Path
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QComboBox, QFileDialog, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from ...analysis.thermo import relative_eh
 
@@ -21,6 +29,17 @@ def curves(calc, convergence=False):
                 if limit > 0:
                     series.setdefault(name, []).append((row["frame"] + 1, abs(value) / limit, row["frame"]))
         return series, "|valor| / limite", "", "Quadro"
+    if "orca_neb_profile" in calc.metadata:
+        points = [
+            (row["image"], row["relative_kcal_mol"], row["frame"])
+            for row in calc.metadata["orca_neb_profile"]
+        ]
+        return (
+            {"NEB · ORCA": points},
+            "Energia relativa ao reagente",
+            "kcal/mol",
+            "Imagem NEB (ORCA)",
+        )
     if "nebenergies" in props:
         values = props["nebenergies"]["value"]
         return (
@@ -49,17 +68,23 @@ def curves(calc, convergence=False):
         )
     has_irc = any("irc" in row for row in rows)
     for row in rows:
-        if row.get("energy_Eh") is None:
-            continue
         irc = row.get("irc")
         if irc:
             label = f"IRC {irc['direction']} · caminho {irc['path']}"
-            x = irc["point"]
+            x, energy = irc["point"], row.get("irc_energy_Eh")
         elif has_irc:
             continue
         else:
-            label, x = row["energy_origin"], row["frame"] + 1
-        series.setdefault(label, []).append((x, row["energy_Eh"], row["frame"]))
+            label, x, energy = (
+                row.get("energy_origin"),
+                row["frame"] + 1,
+                row.get("energy_Eh"),
+            )
+        if energy is not None:
+            series.setdefault(label, []).append((x, energy, row["frame"]))
+    if has_irc:
+        for points in series.values():
+            points.sort()
     if series:
         return (
             series,
@@ -126,12 +151,28 @@ class FramePlot(QWidget):
         )
         self.sync_frame(self.frame)
 
+    def select_sample(self, index):
+        self.point_clicked(self.scatter, [self.scatter.points()[index]])
+
     def point_clicked(self, _item, points, _event=None):
-        if points and points[0].data() is not None:
-            self.frame_requested.emit(int(points[0].data()))
+        if not points:
+            return
+        frame = points[0].data()
+        if frame is None:
+            pos = points[0].pos()
+            self.note.setText(f"{self.xlabel} {pos.x():g} · {pos.y():g} {self.unit} · geometria indisponível")
+            self.marker.setData([pos.x()], [pos.y()])
+        else:
+            self.note.setText("Geometria correspondente selecionada.")
+            self.frame_requested.emit(int(frame))
 
     def sync_frame(self, frame):
         self.frame = frame
+        if not any(f == frame for _, _, f in self.points):
+            for name, points in self.series.items():
+                if any(f == frame for _, _, f in points):
+                    self.choose.setCurrentText(name)
+                    break
         matches = [(x, y) for x, y, f in self.points if f == frame]
         self.marker.setData([p[0] for p in matches], [p[1] for p in matches])
 
@@ -141,7 +182,13 @@ class FramePlot(QWidget):
             with Path(target).open("w", newline="", encoding="utf8") as out:
                 writer = csv.writer(out)
                 writer.writerow(
-                    ["série", self.xlabel, self.ylabel, self.unit or "adimensional", "quadro (base 1)"]
+                    [
+                        "série",
+                        self.xlabel,
+                        self.ylabel,
+                        self.unit or "adimensional",
+                        "quadro (base 1)",
+                    ]
                 )
                 for name, points in self.series.items():
                     for x, y, f in points:
