@@ -86,6 +86,11 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
     add("Estrutura", "Arquivo", "Base", meta.get("basis_set"), "metadados do cálculo")
     group = "Geometria"
     add("Estrutura", group, "Quadro", f"{frame + 1} / {len(calc.coords_angstrom)}", "índice da geometria")
+    if "nebenergies" in props:
+        entry = props["nebenergies"]
+        add("Estrutura", group, "Energia da imagem NEB", f'{entry["value"][frame]:.9g} eV', entry["origin"])
+        prop("Termodinâmica","Banda NEB","Barreira direta discreta","neb_barrier")
+        prop("Termodinâmica","Banda NEB","Barreira reversa discreta","neb_reverse_barrier")
     steps = meta.get("geometry_steps")
     if steps:
         step = steps[frame]

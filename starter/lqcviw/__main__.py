@@ -39,6 +39,7 @@ def main(argv=None):
     actions.add_argument("--molden-orbital", type=int, metavar="N", help="orbital Molden a exportar em CUBE (índice a partir de 1)")
     parser.add_argument("--spin", choices=("alpha", "beta"), help="canal do orbital Molden (padrão alpha)")
     parser.add_argument("--grid-points", type=int, metavar="N", help="pontos por eixo do CUBE orbital (padrão 64)")
+    parser.add_argument("--neb-images", type=int, help="ler a última banda ASE .traj com este número de imagens, incluindo extremos")
     parser.add_argument("--output", type=Path, help="arquivo de saída para as opções de exportação")
     options = parser.parse_args(argv)
     if options.bins is not None and options.rdf is None:
@@ -66,7 +67,7 @@ def main(argv=None):
             print(json.dumps({"source": str(options.path), "integrated_electrons": electrons, "method": "finite-box trapezoidal integration"}))
             return 0
         masses = (options.masses or []) if options.normal_modes else None
-        calculation = load(options.path, source_job=options.job, hessian_masses=masses)
+        calculation = load(options.path, source_job=options.job, hessian_masses=masses, neb_images=options.neb_images)
         result = {
             "source": calculation.source, "engine": calculation.engine,
             "atoms": len(calculation.atomic_numbers), "frames": len(calculation.coords_angstrom),

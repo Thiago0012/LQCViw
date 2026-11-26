@@ -212,3 +212,42 @@ def test_graph_to_geometry_and_vibration_controls(corpus, tmp_path, desktop_sett
     finally:
         window.close()
         app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_desktop_comparison_charges_and_thermo(corpus,desktop_settings,monkeypatch):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication,QInputDialog
+    from lqcviw.gui import Window
+    app=QApplication.instance() or QApplication([])
+    w=Window()
+    def wait_jobs():
+        end=monotonic()+20
+        while w.jobs and monotonic()<end:
+            QTest.qWait(10)
+        assert not w.jobs
+    w.show()
+    try:
+        w.show_file(corpus/"ORCA/basicORCA5.0/dvb_gopt.out")
+        wait_jobs()
+        w.start_job(w.calculation.source, w.calculation, 0, compare=True)
+        wait_jobs()
+        assert w.overlay_actor and "RMSD" in w.overlay_panel.toPlainText()
+        assert w.frame==3 and w.calculation.engine=="ORCA"
+        w.go_frame(0)
+        wait_jobs()
+        assert w.overlay_actor is None
+        w.show_file(corpus/"Gaussian/basicGaussian09/dvb_raman.out")
+        wait_jobs()
+        w.show_thermo()
+        panel=w.results.currentWidget()
+        panel.compute.click()
+        assert "modos positivos" in panel.note.text()
+        schemes=w.calculation.properties["atomcharges"]["value"]
+        scheme=next(iter(schemes))
+        monkeypatch.setattr(QInputDialog,"getItem",lambda *a,**kw:(scheme,True))
+        w.show_charges()
+        assert str(schemes[scheme][0]) in w.results.currentWidget().toPlainText()
+    finally:
+        w.close()
+        app.processEvents()

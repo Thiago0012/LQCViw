@@ -9,8 +9,13 @@ from .crystals import read_poscar
 from .xyz import read_xyz
 
 
-def load(path, *, cancel=None, progress=None, source_job=None, hessian_masses=None):
+def load(path, *, cancel=None, progress=None, source_job=None, hessian_masses=None, neb_images=None):
     path = Path(path)
+    if neb_images is not None:
+        if hessian_masses is not None or source_job is not None:
+            raise ValueError("opções de leitores incompatíveis")
+        from .reaction_paths import read_neb_band
+        return read_neb_band(path, neb_images, cancel=cancel, progress=progress)
     if path.suffix.lower() == ".hess" and hessian_masses is None:
         hessian_masses = []
     if hessian_masses is not None:

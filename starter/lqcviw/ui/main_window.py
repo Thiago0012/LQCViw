@@ -36,8 +36,10 @@ class LoadSignals(QObject):
 
 
 class LoadJob(QRunnable):
-    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, analyze_contacts=False):
+    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, analyze_contacts=False, neb_images=None):
         super().__init__()
+        self.compare_with = None
+        self.neb_images = neb_images
         self.analyze_contacts = analyze_contacts
         self.hessian_masses = hessian_masses
         self.source_job = source_job
@@ -57,7 +59,7 @@ class LoadJob(QRunnable):
             calculation = self.calculation
             if calculation is None:
                 calculation = load(
-                    self.path, cancel=self.cancel, source_job=self.source_job, hessian_masses=self.hessian_masses,
+                    self.path, cancel=self.cancel, source_job=self.source_job, hessian_masses=self.hessian_masses, neb_images=self.neb_images,
                     progress=lambda fraction: self.report(0, 65, fraction),
                 )
             self.cancel.check()
@@ -73,6 +75,14 @@ class LoadJob(QRunnable):
                     calculation.atomic_numbers, calculation.coords_angstrom[frame], cancel=self.cancel,
                     progress=lambda fraction: self.report(65, 34, fraction),
                 )
+            if self.compare_with is not None:
+                from ..analysis.geometry import compare_structures
+                reference, ref_frame, ref_bonds = self.compare_with
+                aligned, rmsd, added, removed = compare_structures(reference, ref_frame, ref_bonds,
+                                                                  calculation, frame, bonds)
+                self.cancel.check()
+                self.signals.finished.emit(self.ticket, (aligned, bonds, rmsd, added, removed, frame, calculation), "")
+                return
             contacts = None
             contact_warning = ""
             if self.analyze_contacts and not calculation.metadata.get("pbc"):
@@ -119,6 +129,8 @@ class Window(QMainWindow):
         self.left = self._dock("Projeto", self.explorer, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.right = self._dock("Propriedades científicas", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
         self.results = Results()
+        self.overlay_actor = None
+        self.overlay_panel = None
         self.mode_panel = None
         self.vector_actor = None
         self.results.closing.connect(self.result_closing)
@@ -214,6 +226,7 @@ class Window(QMainWindow):
         menus["Arquivos"].addAction("Abrir…", self.open_file, "Ctrl+O")
         menus["Arquivos"].addAction("Abrir Hessiana FCHK ou ORCA…", self.open_hessian)
         menus["Arquivos"].addAction("Abrir execução Gaussian/ORCA…", self.open_selected_job)
+        menus["Arquivos"].addAction("Abrir banda NEB do ASE…", self.open_neb)
         menus["Arquivos"].addAction("Abrir projeto…", self.open_project)
         menus["Arquivos"].addAction("Salvar projeto…", self.save_current_project)
         menus["Arquivos"].addAction("Exportar coordenadas CSV…", self.export_csv)
@@ -238,6 +251,10 @@ class Window(QMainWindow):
         menus["Análise"].addAction("Frequências e modos normais", self.select_mode)
         menus["Análise"].addAction("Encerrar animação", self.stop_mode)
         menus["Análise"].addAction("Perfil de energias", self.show_energies)
+        menus["Análise"].addAction("Comparar com outro quadro…", self.compare_frame)
+        menus["Análise"].addAction("Comparar com outro arquivo…", self.compare_file)
+        menus["Análise"].addAction("Termoquímica", self.show_thermo)
+        menus["Análise"].addAction("Cargas atômicas…", self.show_charges)
         menus["Análise"].addAction("Convergência da otimização", lambda: self.show_energies(True))
         menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
         for kind in ("IR", "Raman", "UV-vis"):
@@ -357,16 +374,16 @@ class Window(QMainWindow):
             self.start_job(self.calculation.source, self.calculation, self.frame)
 
     def activate_result(self, reader, category):
-        source, job, masses = reader
+        source, job, masses, neb = reader
         self.right.show()
         self.props.group.button(CATEGORIES.index(category)).click()
         if self.calculation and (
             self.calculation.source,
             self.calculation.metadata.get("source_job"),
-            self.calculation.metadata.get("hessian_masses"),
-        ) == (source, job, masses):
+            self.calculation.metadata.get("hessian_masses"), self.calculation.metadata.get("neb_images"),
+        ) == (source, job, masses, neb):
             return
-        self.start_job(source, source_job=job, hessian_masses=masses)
+        self.start_job(source, source_job=job, hessian_masses=masses, neb_images=neb)
 
     def reset_camera(self):
         scene = self.viewer.scene
@@ -415,6 +432,13 @@ class Window(QMainWindow):
                 self.statusBar().showMessage("Use valores numéricos separados por espaços.")
                 return
             self.start_job(path, hessian_masses=masses)
+
+    def open_neb(self):
+        path, _ = QFileDialog.getOpenFileName(self,"Banda NEB do ASE","","Trajetória ASE (*.traj)")
+        if path:
+            n, ok = QInputDialog.getInt(self,"Banda NEB","Imagens por banda, incluindo os extremos", 5,3,100000)
+            if ok:
+                self.start_job(path, neb_images=n)
 
     def open_selected_job(self):
         path, _ = QFileDialog.getOpenFileName(self, "Arquivo composto", "", "Outputs (*.log *.out);;Todos (*)")
@@ -506,7 +530,7 @@ class Window(QMainWindow):
         self._save("Salvar projeto", "Projeto LQCViw (*.json)",
                    lambda path: save_project(path, self.calculation.source, self.frame,
                                              source_job=self.calculation.metadata.get("source_job"),
-                                             hessian_masses=self.calculation.metadata.get("hessian_masses")), staged=False)
+                                             hessian_masses=self.calculation.metadata.get("hessian_masses"), neb_images=self.calculation.metadata.get("neb_images")), staged=False)
 
     def open_project(self):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir projeto", "", "Projeto LQCViw (*.json)")
@@ -518,7 +542,53 @@ class Window(QMainWindow):
             else:
                 self.start_job(source, frame=frame, **reader)
 
+    def show_thermo(self):
+        if self.calculation is not None:
+            from .docks.thermo import Thermochemistry
+            self.set_analysis("Termoquímica", Thermochemistry(self.calculation))
+
+    def show_charges(self):
+        if self.calculation is None:
+            return
+        from ..analysis.populations import atomic_charges
+        schemes = list(self.calculation.properties.get("atomcharges",{}).get("value",{}))
+        if not schemes:
+            self.statusBar().showMessage("O arquivo não contém cargas por esquema.")
+            return
+        scheme,ok = QInputDialog.getItem(self,"Cargas atômicas","Esquema extraído",schemes,editable=False)
+        if ok:
+            values = atomic_charges(self.calculation,scheme)
+            text = QPlainTextEdit()
+            text.setReadOnly(True)
+            text.setPlainText("Átomo   Carga (e) · cclib:" + scheme + "\n" +
+                              "\n".join(f"{ELEMENTS[n]}{i}   {values[i] if values[i] is not None else 'Indisponível'}" for i,n in enumerate(self.calculation.atomic_numbers,1)))
+            self.set_analysis("Cargas", text)
+
+    def compare_frame(self):
+        if self.calculation is None or len(self.calculation.coords_angstrom)<2:
+            self.statusBar().showMessage("Abra um arquivo com duas ou mais geometrias.")
+            return
+        number,ok=QInputDialog.getInt(self,"Comparar geometrias","Quadro a sobrepor ao quadro atual",1,1,len(self.calculation.coords_angstrom))
+        if ok:
+            self.start_job(self.calculation.source,self.calculation,number-1,compare=True)
+
+    def compare_file(self):
+        if self.calculation is None:
+            return
+        path,_=QFileDialog.getOpenFileName(self,"Sobrepor a última geometria de um arquivo com a mesma ordem atômica")
+        if path:
+            self.start_job(path,compare=True)
+
+    def clear_overlay(self):
+        if self.overlay_actor is not None:
+            self.viewer.scene.renderer.RemoveActor(self.overlay_actor)
+            self.overlay_actor=None
+            self.viewer.scene.window.Render()
+
     def result_closing(self, widget):
+        if widget is self.overlay_panel:
+            self.clear_overlay()
+            self.overlay_panel = None
         if widget is self.mode_panel:
             self.stop_mode()
             self.mode_panel = None
@@ -648,13 +718,16 @@ class Window(QMainWindow):
     def show_file(self, path):
         self.start_job(path)
 
-    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None):
+    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, neb_images=None, compare=False):
         self.stop_mode()
         if calculation is not self.calculation or calculation is None:
             self.stop_play()
         self.cancel_job()
         self.ticket += 1
-        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job, hessian_masses, self.contacts_action.isChecked())
+        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job, hessian_masses, self.contacts_action.isChecked(), neb_images)
+        if compare:
+            self.stop_play()
+            job.compare_with = (self.calculation, self.frame, self.current_bonds)
         job.signals.progress.connect(self.update_progress)
         job.signals.finished.connect(self.finish_job)
         self.jobs[self.ticket] = job
@@ -691,6 +764,30 @@ class Window(QMainWindow):
             self.sync_slider()
             self.statusBar().showMessage(message)
             return
+        if job and job.compare_with is not None:
+            from ..render.annotations import comparison_actor
+            aligned, bonds, rmsd, added, removed, n, other = result
+            if self.overlay_panel is not None:
+                self.results.remove_result(self.results.indexOf(self.overlay_panel))
+            self.overlay_actor = comparison_actor(aligned,bonds)
+            self.viewer.scene.renderer.AddActor(self.overlay_actor)
+            self.viewer.scene.window.Render()
+            text = QPlainTextEdit()
+            text.setReadOnly(True)
+            def pairs(items):
+                return ", ".join(f"{i}–{j}" for i,j in items[:100]) or "nenhum"
+            text.setPlainText(f"Referência: {Path(self.calculation.source).name} · quadro {self.frame+1}\n"
+                              f"Sobreposição: {Path(other.source).name} · quadro {n+1} (verde)\n"
+                              f"RMSD cartesiano sem pesos: {rmsd:.6f} Å · alinhamento de Kabsch por ordem atômica\n"
+                              f"Pares exclusivos da sobreposição ({len(added)}): {pairs(added)}\n"
+                              f"Pares exclusivos da referência ({len(removed)}): {pairs(removed)}\n"
+                              "Pares da conectividade explícita ou inferida por distância. Lista limitada a 100 por grupo.")
+            self.overlay_panel=text
+            self.set_analysis("Sobreposição",text)
+            self.statusBar().showMessage(f"Sobreposição · RMSD {rmsd:.6f} Å")
+            return
+        if self.overlay_panel is not None:
+            self.results.remove_result(self.results.indexOf(self.overlay_panel))
         calculation, frame, bonds, meshes, contacts, contact_warning = result
         is_new = calculation is not self.calculation
         try:

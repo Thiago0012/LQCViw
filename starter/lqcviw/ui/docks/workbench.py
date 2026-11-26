@@ -45,7 +45,8 @@ class Explorer(QWidget):
         group = engine if engine != "Indisponível" else fmt
         job = calc.metadata.get("source_job")
         masses = calc.metadata.get("hessian_masses")
-        key = (str(Path(calc.source).resolve()), job, tuple(masses) if masses is not None else None)
+        neb = calc.metadata.get("neb_images")
+        key = (str(Path(calc.source).resolve()), job, neb, tuple(masses) if masses is not None else None)
         old = self.files.get(key)
         if old is not None:
             old.parent().removeChild(old)
@@ -54,7 +55,7 @@ class Explorer(QWidget):
         parent = self.groups[group]
         item = QTreeWidgetItem(parent, [Path(calc.source).name + (f" · execução {job}" if job else "")])
         self.files[key] = item
-        reader = (calc.source, job, masses)
+        reader = (calc.source, job, masses, neb)
         item.setData(0, Qt.ItemDataRole.UserRole, (reader, "Estrutura"))
         item.setToolTip(0, str(calc.source))
         sections = [("Geometrias · " + str(len(calc.coords_angstrom)), "Estrutura")]

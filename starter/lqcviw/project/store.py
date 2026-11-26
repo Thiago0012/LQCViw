@@ -12,10 +12,14 @@ def _validate_masses(masses):
         raise ValueError("massas inválidas no projeto")
 
 
-def save_project(path, source, frame, *, source_job=None, hessian_masses=None):
+def save_project(path, source, frame, *, source_job=None, hessian_masses=None, neb_images=None):
     path = Path(path)
     reference = os.path.relpath(Path(source).resolve(), path.resolve().parent)
     data = {"schema": 1, "source": reference, "frame": frame}
+    if neb_images is not None:
+        if type(neb_images) is not int or neb_images < 3 or source_job is not None or hessian_masses is not None:
+            raise ValueError("leitor NEB incompatível no projeto")
+        data["neb_images"] = neb_images
     if source_job is not None:
         if type(source_job) is not int or source_job < 1:
             raise ValueError("índice de execução inválido")
@@ -56,6 +60,9 @@ def read_project(path, *, include_job=False, include_reader=False):
         _validate_masses(masses)
         if job is not None:
             raise ValueError("leitores de arquivo incompatíveis")
+    neb = data.get("neb_images")
+    if neb is not None and (type(neb) is not int or neb < 3 or job is not None or masses is not None):
+        raise ValueError("leitor NEB inválido no projeto")
     if include_reader:
-        return source, data["frame"], {"source_job": job, "hessian_masses": masses}
+        return source, data["frame"], {"source_job": job, "hessian_masses": masses, **({"neb_images": neb} if neb is not None else {})}
     return (source, data["frame"], job) if include_job else (source, data["frame"])

@@ -94,3 +94,38 @@ def scan_frames(data):
     if not np.allclose(data.atomcoords[indexes], data.scancoords, rtol=0, atol=1e-6):
         return []
     return indexes.tolist()
+
+
+def read_neb_band(path, nimages, *, cancel=None, progress=None):
+    """Read the last complete ASE band, using only energies stored with each image."""
+    from ase.io.trajectory import Trajectory
+    from ..model.records import Calculation
+    if type(nimages) is not int or nimages < 3:
+        raise ValueError("informe pelo menos três imagens, incluindo as duas extremidades")
+    positions, energies = [], []
+    with Trajectory(str(path), "r") as traj:
+        if len(traj) < nimages or len(traj) % nimages:
+            raise ValueError("trajetória incompleta para a contagem de imagens informada")
+        start = len(traj)-nimages
+        first = traj[start]
+        for i in range(nimages):
+            if cancel:
+                cancel.check()
+            atoms = traj[start+i]
+            if (not np.array_equal(first.numbers, atoms.numbers) or not np.array_equal(first.pbc, atoms.pbc)
+                    or not np.allclose(first.cell, atoms.cell, rtol=0,atol=1e-7)):
+                raise ValueError("ordem, composição ou célula incompatível na banda")
+            energy = atoms.calc.results.get("energy") if atoms.calc else None
+            if energy is None or not np.isfinite(energy):
+                raise ValueError(f"imagem {i+1} sem energia armazenada em eV")
+            positions.append(atoms.positions.copy())
+            energies.append(float(energy))
+            if progress:
+                progress((i+1)/nimages)
+    meta = {"neb_images":nimages, "band_number":start//nimages+1, "parser":"ase.io.trajectory"}
+    if any(first.pbc):
+        meta.update(pbc=first.pbc.tolist(),cell_angstrom=first.cell.tolist())
+    props = {"nebenergies":{"value":energies,"unit":"eV","origin":"ASE .traj: energia armazenada por imagem"},
+             "neb_barrier":{"value":max(energies)-energies[0],"unit":"eV","origin":"LQCViw: máximo discreto menos a imagem inicial"},
+             "neb_reverse_barrier":{"value":max(energies)-energies[-1],"unit":"eV","origin":"LQCViw: máximo discreto menos a imagem final"}}
+    return Calculation(str(path),"ASE .traj",first.numbers,positions,props,metadata=meta)

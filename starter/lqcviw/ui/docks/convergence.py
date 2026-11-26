@@ -20,6 +20,9 @@ def curves(calc, convergence=False):
                 if limit > 0:
                     series.setdefault(name, []).append((row["frame"]+1, abs(value)/limit, row["frame"]))
         return series, "|valor| / limite", "", "Quadro"
+    if "nebenergies" in props:
+        values = props["nebenergies"]["value"]
+        return {"NEB · última banda": [(i+1,e-values[0],i) for i,e in enumerate(values)]}, "Energia relativa à imagem inicial", "eV", "Imagem NEB"
     if "conformerenergies" in props:
         values = props["conformerenergies"]["value"]
         energies = relative_eh(values, int(np.argmin(values)))
@@ -28,6 +31,7 @@ def curves(calc, convergence=False):
         values = props["scanenergies"]["value"]
         indexes = calc.metadata.get("scan_frames", [None]*len(values))
         return {"SCAN": [(i+1,e,indexes[i]) for i,e in enumerate(values) if e is not None]}, "Energia do SCAN", "eV", "Ponto do SCAN"
+    has_irc = any("irc" in row for row in rows)
     for row in rows:
         if row.get("energy_Eh") is None:
             continue
@@ -35,7 +39,7 @@ def curves(calc, convergence=False):
         if irc:
             label = f"IRC {irc['direction']} · caminho {irc['path']}"
             x = irc["point"]
-        elif any("irc" in item for item in rows[:1]):
+        elif has_irc:
             continue
         else:
             label, x = row["energy_origin"], row["frame"]+1
