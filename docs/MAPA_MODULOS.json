@@ -1,15 +1,20 @@
 {
   "schema": 1,
   "path_base": "package root",
-  "status_note": "Target paths are a design contract, not existing files. Partial means code or planning exists, not acceptance.",
+  "status_note": "current_paths identifica código ou evidência existente. target_paths preserva a arquitetura prevista. partial indica que parte dos critérios de aceite continua aberta. Consulte docs/COVERAGE.md.",
   "items": [
     {
       "id": "INF01",
       "phase": "F0",
       "title": "Governança, licenças, lock e ADR",
       "current_paths": [
+        "docs/decisions/",
+        "vendor/source-lock.json",
+        "THIRD_PARTY_NOTICES",
         "tools/acquire_sources.py",
-        "docs/MANIFESTO_FONTES.json"
+        "docs/MANIFESTO_FONTES.json",
+        "packaging/sbom.cdx.json",
+        "docs/AUDITORIA_FONTES.md"
       ],
       "target_paths": [
         "docs/decisions/",
@@ -32,7 +37,8 @@
       "phase": "F1",
       "title": "Contratos de dados e eventos",
       "current_paths": [
-        "starter/lqcviw/core.py"
+        "starter/lqcviw/model/records.py",
+        "starter/lqcviw/services/tasks.py"
       ],
       "target_paths": [
         "starter/lqcviw/model/records.py"
@@ -52,8 +58,13 @@
       "phase": "F1",
       "title": "Abertura XYZ, seleção e medidas",
       "current_paths": [
-        "starter/lqcviw/core.py",
-        "starter/lqcviw/gui.py"
+        "starter/lqcviw/io/xyz.py",
+        "starter/lqcviw/render/scene.py",
+        "starter/lqcviw/analysis/geometry.py",
+        "starter/lqcviw/model/connectivity.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/analysis/interactions.py",
+        "starter/lqcviw/ui/docks/workbench.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/xyz.py",
@@ -78,7 +89,15 @@
       "phase": "F1",
       "title": "Estilos, rótulos e câmera",
       "current_paths": [
-        "starter/lqcviw/gui.py"
+        "starter/lqcviw/render/styles.py",
+        "starter/lqcviw/render/camera.py",
+        "starter/lqcviw/ui/viewer.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/render/annotations.py",
+        "starter/lqcviw/ui/preferences.py",
+        "starter/lqcviw/ui/appearance.py",
+        "starter/lqcviw/ui/docks/properties.py",
+        "starter/lqcviw/ui/docks/workbench.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -103,7 +122,13 @@
       "phase": "F2",
       "title": "Importação cclib e auxiliares",
       "current_paths": [
-        "starter/lqcviw/core.py"
+        "starter/lqcviw/io/registry.py",
+        "starter/lqcviw/io/cclib_adapter.py",
+        "starter/lqcviw/io/auxiliary.py",
+        "starter/lqcviw/io/mol.py",
+        "tools/validate_corpus.py",
+        "starter/lqcviw/io/trajectories.py",
+        "starter/lqcviw/io/reaction_paths.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/registry.py",
@@ -126,7 +151,12 @@
       "id": "Q02",
       "phase": "F2",
       "title": "Otimização e convergência",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/analysis/optimization.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/reaction_paths.py",
+        "starter/lqcviw/ui/docks/convergence.py"
+      ],
       "target_paths": [
         "starter/lqcviw/analysis/optimization.py",
         "starter/lqcviw/ui/docks/convergence.py"
@@ -141,13 +171,17 @@
         "G01"
       ],
       "test_path": "starter/tests/test_q02.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "G03",
       "phase": "F2",
       "title": "Editor e construtor",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/editor/commands.py",
+        "starter/lqcviw/io/input_writer.py",
+        "starter/lqcviw/ui/main_window.py"
+      ],
       "target_paths": [
         "starter/lqcviw/editor/commands.py",
         "starter/lqcviw/editor/builder.py",
@@ -164,13 +198,18 @@
         "INF02"
       ],
       "test_path": "starter/tests/test_g03.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "Q03",
       "phase": "F3",
       "title": "Vibrações e Hessiana",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/analysis/vibrations.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/hessian.py",
+        "starter/lqcviw/ui/docks/vibrations.py"
+      ],
       "target_paths": [
         "starter/lqcviw/io/hessian.py",
         "starter/lqcviw/analysis/vibrations.py",
@@ -186,13 +225,19 @@
         "G01"
       ],
       "test_path": "starter/tests/test_q03.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "Q04",
       "phase": "F3",
       "title": "IRC, SCAN, NEB",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/analysis/reaction.py",
+        "starter/lqcviw/io/cclib_adapter.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/reaction_paths.py",
+        "starter/lqcviw/io/trajectories.py"
+      ],
       "target_paths": [
         "starter/lqcviw/io/reaction_paths.py",
         "starter/lqcviw/analysis/reaction.py",
@@ -208,14 +253,16 @@
         "Q02"
       ],
       "test_path": "starter/tests/test_q04.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "Q05",
       "phase": "F3",
       "title": "Termodinâmica e perfis",
       "current_paths": [
-        "starter/lqcviw/core.py"
+        "starter/lqcviw/analysis/thermo.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/ui/docks/thermo.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/thermo.py",
@@ -238,7 +285,9 @@
       "phase": "F3",
       "title": "CREST, docking e conformações",
       "current_paths": [
-        "starter/lqcviw/core.py"
+        "starter/lqcviw/io/crest.py",
+        "starter/lqcviw/analysis/conformers.py",
+        "tools/validate_corpus.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/crest.py",
@@ -261,7 +310,14 @@
       "id": "Q07",
       "phase": "F4",
       "title": "Orbitais, densidades e superfícies",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/io/wavefunction.py",
+        "starter/lqcviw/analysis/electronic.py",
+        "starter/lqcviw/render/volumes.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/ui/docks/orbitals.py"
+      ],
       "target_paths": [
         "starter/lqcviw/io/wavefunction.py",
         "starter/lqcviw/analysis/electronic.py",
@@ -278,14 +334,16 @@
         "G02"
       ],
       "test_path": "starter/tests/test_q07.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "Q08",
       "phase": "F4",
       "title": "Espectros básicos e avançados",
       "current_paths": [
-        "starter/lqcviw/core.py"
+        "starter/lqcviw/analysis/spectra.py",
+        "starter/lqcviw/ui/docks/spectra.py",
+        "starter/lqcviw/ui/docks/vibrations.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/spectra.py",
@@ -306,7 +364,11 @@
       "id": "A01",
       "phase": "F4",
       "title": "Populações e ordens de ligação",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/analysis/populations.py",
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/ui/main_window.py"
+      ],
       "target_paths": [
         "starter/lqcviw/analysis/populations.py",
         "starter/lqcviw/ui/docks/populations.py"
@@ -321,13 +383,17 @@
         "Q07"
       ],
       "test_path": "starter/tests/test_a01.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "A02",
       "phase": "F5",
       "title": "QTAIM, NCI, ELF, LOL, IGMH",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/analysis/topology.py",
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/ui/docks/orbitals.py"
+      ],
       "target_paths": [
         "starter/lqcviw/analysis/topology.py",
         "starter/lqcviw/integrations/wave_analysis.py",
@@ -343,13 +409,18 @@
         "A01"
       ],
       "test_path": "starter/tests/test_a02.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "A03",
       "phase": "F5",
       "title": "Dinâmica molecular",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/analysis/dynamics.py",
+        "starter/lqcviw/io/xyz.py",
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/io/trajectories.py"
+      ],
       "target_paths": [
         "starter/lqcviw/io/trajectories.py",
         "starter/lqcviw/analysis/dynamics.py",
@@ -366,13 +437,18 @@
         "INF02"
       ],
       "test_path": "starter/tests/test_a03.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "A04",
       "phase": "F5",
       "title": "Cristalografia",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/io/crystals.py",
+        "starter/lqcviw/analysis/crystals.py",
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/io/trajectories.py"
+      ],
       "target_paths": [
         "starter/lqcviw/io/crystals.py",
         "starter/lqcviw/analysis/crystals.py",
@@ -389,13 +465,18 @@
         "INF02"
       ],
       "test_path": "starter/tests/test_a04.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "A05",
       "phase": "F5",
       "title": "Exportação de publicação",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/export/images.py",
+        "starter/lqcviw/export/tables.py",
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/ui/docks/thermo.py"
+      ],
       "target_paths": [
         "starter/lqcviw/export/images.py",
         "starter/lqcviw/export/tables.py",
@@ -412,13 +493,16 @@
         "Q08"
       ],
       "test_path": "starter/tests/test_a05.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "A06",
       "phase": "F5",
       "title": "NPAD e conversores externos",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/integrations/process.py",
+        "starter/lqcviw/__main__.py"
+      ],
       "target_paths": [
         "starter/lqcviw/integrations/process.py",
         "starter/lqcviw/integrations/npad.py"
@@ -433,13 +517,16 @@
         "Q01"
       ],
       "test_path": "starter/tests/test_a06.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "A07",
       "phase": "F6",
       "title": "Extensões, projeto e workflows",
-      "current_paths": [],
+      "current_paths": [
+        "starter/lqcviw/project/store.py",
+        "starter/lqcviw/ui/main_window.py"
+      ],
       "target_paths": [
         "starter/lqcviw/project/store.py",
         "starter/lqcviw/plugins/api.py",
@@ -456,14 +543,23 @@
         "Q01"
       ],
       "test_path": "starter/tests/test_a07.py",
-      "status": "not_started"
+      "status": "partial"
     },
     {
       "id": "INF03",
       "phase": "F6",
       "title": "Desempenho, build, CI, aceitação",
       "current_paths": [
-        "docs/VALIDACAO.md"
+        "benchmarks/",
+        "packaging/",
+        ".github/workflows/",
+        "docs/COVERAGE.md",
+        "packaging/check-wheel.py",
+        ".github/workflows/ubuntu.yml",
+        "benchmarks/large_xyz.py",
+        "benchmarks/startup.py",
+        "starter/lqcviw/launcher.py",
+        "docs/MELHORIAS-0.1.0.dev3.md"
       ],
       "target_paths": [
         "benchmarks/",

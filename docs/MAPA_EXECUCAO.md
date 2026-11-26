@@ -43,3 +43,15 @@ Arquivo bruto → `io/registry.py` (detecção) → adaptador do motor → `mode
 
 ## Portões de entrega
 F0: fonte/commit/licença + decisão de backend. F1: cena funcional com interação. F2: corpus de outputs e editor. F3: análise ligada a frames e comparação numérica. F4: campos eletrônicos e espectros validados. F5: integrações e performance. F6: instalação reproduzível e aceite no laboratório. Nenhum botão inerte conta como funcional. Registro por ID: not_started → implemented → tested → lab_validated; partial/blocked com motivo. Somente release se requisitos obrigatórios aprovados, documentação e avisos completos. Critérios em ESPECIFICACAO §12 e VALIDACAO.
+
+## Checkpoint de desenvolvimento de 25/11/2026
+
+O código ativo segue em `starter/lqcviw/`. Os 21 IDs têm um arquivo de testes no caminho previsto. Consulte `current_paths` no [mapa JSON](MAPA_MODULOS.json) para localizar as implementações e `target_paths` para o contrato arquitetural. A [matriz de cobertura](COVERAGE.md) registra os subconjuntos científicos demonstrados e as pendências de cada fase. A [decisão de renderer](decisions/0001-renderizador.md), o [protocolo](VALIDACAO.md) e o [estado estruturado](ESTADO_PROJETO.json) permitem retomar o trabalho na revisão ensaiada.
+
+## Checkpoint 0.1.0.dev2
+
+O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.
+
+## Checkpoint 0.1.0.dev3
+
+Q02/Q04 usam a associação explícita de pontos a quadros, Q03 confere a geometria dos modos, Q05 e Q07 expõem perfis e campos. O próximo passo de Q04 é validar arquivos nativos adicionais de IRC e NEB. [Evidências e limitações](MELHORIAS-0.1.0.dev3.md)

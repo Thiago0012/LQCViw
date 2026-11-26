@@ -1,5 +1,6 @@
 # Ambientes Python e caches locais
 .venv/
+.venv-lqcviw/
 venv/
 __pycache__/
 *.py[cod]

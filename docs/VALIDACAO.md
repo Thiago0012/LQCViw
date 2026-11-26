@@ -1,4 +1,8 @@
-# Estado real da entrega — 25/11/2026
+# Validação do LQCViw
+
+A [distribuição de desenvolvimento](#checkpoint-de-desenvolvimento-de-25112026) tem resultados de instalação, interface e testes científicos. As seções iniciais preservam a verificação histórica do pacote original e do PR de preparação.
+
+## Validação do pacote original
 
 Executados no ambiente de preparação: `PYTHONPATH=. python -m pytest -q` em starter: **9 testes aprovados** (XYZ, medida, energia relativa, Boltzmann, espectro, arquivo truncado, elemento inválido, ângulo indefinido, temperatura inválida). Um aviso de depreciação de np.trapz na integração numérica do teste. `python -m lqcviw examples/water.xyz`: 3 átomos, 1 frame, sem propriedades inventadas. `compileall`: sem erro de sintaxe. `tools/acquire_sources.py --list`: execução bem-sucedida. `git ls-remote https://github.com/cclib/cclib.git HEAD`: falha de DNS; nenhum repositório externo clonado. PySide6 e cclib não instalados, GUI e adaptador cclib não executados. VTK disponível, mas sem teste de janela. O código é experimental, não validação científica de produção.
 
@@ -38,3 +42,52 @@ Verificação feita em 25/11/2026 no ambiente de nuvem, Debian 13.7 x86_64, Pyth
 | `python tools/acquire_sources.py --list --tier 1` e `--list --tier 3` | Listagem concluída |
 
 A correção aplica a mesma integração trapezoidal em NumPy 1.x e 2.x e mantém a asserção do teste. O código do núcleo, da GUI, da CLI e da aquisição foi preservado. VTK 9.3.1 estava disponível no runtime compartilhado. PySide6 e cclib não estavam instalados no ambiente de testes. O pacote ainda precisa de corpus científico real, validação do parser e da janela, benchmark de renderizadores, complementação do lock, SBOM, avisos de terceiros, licença final, builds nas plataformas-alvo e aceite do LQC. Os portões F0–F6 estão descritos no [índice de engenharia](INDICE_ENGENHARIA.md#insumos-e-portões-de-fase).
+
+## Checkpoint de desenvolvimento de 25/11/2026
+
+A instalação limpa do pacote 0.1.0.dev1 foi executada em Ubuntu 24.04.5 LTS x86_64, Python 3.12.3. O instalador conferiu o SHA-256 e instalou as wheels do lock a partir de um cache local. `pip check` confirmou a consistência das dependências. A suíte foi iniciada em `/tmp`, usando o pacote de `site-packages`, com Xvfb, OpenGL por software e um único thread OpenMP. Foram **46 testes aprovados**, incluindo os nove iniciais e casos nos 21 arquivos de módulo. Nenhum teste foi pulado nesse ensaio. Em Debian, o ambiente de desenvolvimento também passou nos 46 testes.
+
+A interação Qt abriu a água do exemplo de forma assíncrona, clicou em dois átomos projetados na tela, mediu 0,9572 Å e exportou uma imagem com conteúdo. Durante a preparação do sistema mínimo foi identificada a dependência nativa `libxcb-shape0`, agora listada na instalação. O lock e o SBOM cobrem as 26 wheels de runtime selecionadas para CPython 3.12 x86_64. O arquivo de verificação de distribuição compara o código empacotado byte a byte com o checkout.
+
+| Conferência independente | Resultado observado |
+|---|---|
+| Última energia SCF no Gaussian 16, água | −76,3406656990 Eh |
+| Frequências do mesmo output | 1668,2293, 3866,1598 e 3976,5311 cm⁻¹ |
+| Última energia MP2 no ORCA 4.2, água | −74,9993738140 Eh |
+| Última energia total xTB, 21 átomos | −39,6290795722 Eh |
+| CREST 3.0.2, `-cregen`, janela de 100 kcal/mol | 50 confôrmeros com energias relativas compatíveis com a precisão da tabela impressa, tolerância absoluta de 0,00051 kcal/mol |
+| SCAN Gaussian 09 | 13 pontos, primeiro −382,30827 e último −382,30826 Eh |
+| CUBE real de CO, isovalor +0,03 | 10.338 vértices e 20.672 células |
+| Molden 5.7, orbital 5 da água e orbital beta 1 irrestrito | Normas CᵀSC próximas de 1. O teste verifica lóbulos de sinais opostos da água e intervalo do campo beta. |
+
+Para reproduzir os testes de corpus externo, materialize cclib-data e CREST com `tools/acquire_sources.py`. Em diretório temporário, copie `struc.xyz` e `xtb.trj` de `vendor/CREST/examples/expl-3/`. Execute `crest struc.xyz -cregen xtb.trj -ewin 100` com o binário oficial 3.0.2. Na raiz da cópia Git e com o ambiente da aplicação ativo, execute `python tools/validate_corpus.py vendor/cclib-data /caminho/da/execucao-cregen`. O programa compara cada energia com o número impresso pelo motor. Os arquivos de terceiros usados nessa execução permanecem nas origens. As rotinas de NCI, MSD, RDF e cristalografia têm testes com resultados analíticos, cuja abrangência está especificada na matriz.
+
+Para reproduzir a suíte no Ubuntu, adicione `xvfb xauth` aos pacotes de sistema do README, inicialize os submódulos e instale `pytest==8.3.5` no ambiente da distribuição. Execute `OMP_NUM_THREADS=1 xvfb-run -a .venv-lqcviw/bin/python -m pytest --import-mode=importlib -q starter/tests`. Use `.venv-lqcviw/bin/python packaging/check-wheel.py` para conferir o artefato. [Desempenho e método](decisions/0001-renderizador.md) · [Cobertura e limites por ID](COVERAGE.md)
+
+### Densidade, espectros e simetria
+
+A densidade total da água MP2 foi avaliada diretamente dos coeficientes e ocupações Molden. O traço tr(PS) reproduziu os 10 elétrons. A quadratura trapezoidal em caixa finita com margem de 6 bohr deu 9,9133 elétrons em grade 80³ e 10,0112 em 96³. A diferença expõe a dependência de resolução. Nos outputs Gaussian 09 do DVB, a suíte verificou todas as atividades Raman e forças de oscilador TD impressas e a área dos perfis. A janela também desenhou o perfil Raman e a malha de CO durante o teste de interação.
+
+O CIF do carbeto de silício cúbico da COD 1010995 forneceu 4 C e 4 Si após expansão, grupo espacial 216 e d(111) = 2,51031897 Å. Para a aresta experimental de 4,348 Å, o primeiro pico C–Si caiu no intervalo 1,8–1,9 Å da RDF. A comparação usa a distância da estrutura blenda, a√3/4. Acrescente `--ase vendor/ASE` ao comando do corpus para repetir. O arquivo vem dos dados de H. Braekken, *Zur Kristallstruktur des kubischen Karborunds* (1930), reproduzidos no acervo de teste do ASE. [Registro COD 1010995](https://www.crystallography.net/cod/1010995.html)
+
+### Responsividade e tamanho de entrada
+
+Cada execução abriu a janela real e acompanhou um temporizador Qt de período nominal 30 ms. As trajetórias de teste, geradas para o benchmark, contêm 1.000 átomos por quadro. A origem do XYZ foi um arquivo anônimo em memória no Linux. O leitor gravou as coordenadas em armazenamento temporário mapeado, em blocos por quadro. O tempo medido inclui leitura, análise, busca de vizinhos para o quadro exibido e apresentação. O disco e a GPU do laboratório podem alterar os resultados.
+
+| Operação | Volume | Tempo | Intervalo Qt p95 / máximo |
+|---|---:|---:|---:|
+| Abrir 2.570 quadros | 100.011.550 bytes | 3,01 s | 37,03 / 93,80 ms |
+| Abrir 25.698 quadros | 1.000.037.670 bytes | 28,67 s | 37,67 / 81,13 ms |
+| Cancelar leitura após o primeiro progresso | 1.000.037.670 bytes | 6,36 ms entre pedido e confirmação | 34,66 / 35,27 ms |
+
+Reprodução em Linux com display e ambiente da aplicação ativos: `python benchmarks/large_xyz.py 100`, `python benchmarks/large_xyz.py 1000` e `python benchmarks/large_xyz.py 1000 --cancel`. Cada arquivo grande precisa de capacidade para a entrada temporária e para o cache de coordenadas. As medidas de rotação e o protocolo de comparação de backend estão no [ADR](decisions/0001-renderizador.md).
+
+Em dez novos processos Qt, `python benchmarks/startup.py` mediu p50/p95 de 3,65/3,83 s até a janela processar os primeiros eventos, 31,31/53,05 ms para abrir 100 átomos e 266,84/267,46 MiB de RSS em repouso. A inicialização excedeu a meta aspiracional de 3 s neste ensaio. A medição manteve o cache do sistema operacional entre amostras.
+
+## Checkpoint 0.1.0.dev2
+
+O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.
+
+## Checkpoint 0.1.0.dev3
+
+65 testes passaram no checkout e na wheel instalada no Ubuntu 24.04.5 com display virtual. Para repetir a suíte da wheel, use um diretório fora do checkout e execute o Python do ambiente instalado com `-m pytest --import-mode=importlib -q /caminho/LQCViw/starter/tests`, sob Xvfb e com os submódulos inicializados. Os ensaios adicionais de Gaussian Opt+Freq, dois pontos estacionários, ORCA HESS, IRC com 103 estruturas, xTB e CREST foram executados na janela Qt/VTK. A aceitação física da dev3 continua aberta. [Dados e resultados](MELHORIAS-0.1.0.dev3.md)

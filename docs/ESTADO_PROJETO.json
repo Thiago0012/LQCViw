@@ -1,118 +1,247 @@
 {
   "schema": 1,
   "phase": "F0",
-  "checkpoint": "Organização da base concluída para revisão. 18 arquivos originais importados, 21 IDs conferidos e 9 testes sintéticos aprovados com NumPy 1.26.4 e 2.5.5. Acervos cclib e PyQtGraph fixados. Execução integral de F0 aguarda autorização.",
-  "next_action": "Quando autorizada a execução de F0, completar a revisão e a fixação de fontes tier 1, auditar licenças e dependências, registrar SBOM e comparar VTK e AvogadroLibs segundo os portões da especificação.",
+  "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
+  "checkpoint": "0.1.0.dev3 para testes no Ubuntu. 65 testes aprovados no checkout e na instalação da wheel, navegação científica Qt/VTK verificada.",
+  "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
+  "implementation_commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567",
+  "evidence": [
+    "docs/COVERAGE.md",
+    "docs/VALIDACAO.md",
+    "docs/decisions/0001-renderizador.md",
+    "packaging/wheels/SHA256SUMS",
+    "packaging/sbom.cdx.json",
+    "docs/AUDITORIA_FONTES.md",
+    "docs/MELHORIAS-0.1.0.dev2.md",
+    "docs/MELHORIAS-0.1.0.dev3.md"
+  ],
+  "next_action": "Validar pares IRC e formatos NEB nativos, ampliar convenções de função de onda e construir comparação QTAIM externa. Medir a dev3 no hardware do LQC.",
+  "phase_checkpoints": {
+    "F0": "Dez revisões de fontes fixadas, incluindo Critic2 1.7, e SBOM da distribuição. Licenças internas e decisão do LQC abertas.",
+    "F1": "Árvore de resultados individuais, iluminação persistente, sobreposição Kabsch e regressões de seleção e trajetória. Medições no notebook abertas.",
+    "F2": "Convergência, energias e SCAN sincronizados com geometrias verificadas. Mais versões e cálculos compostos abertos.",
+    "F3": "Opt+Freq e vetores, Hessianas ORCA, IRC Gaussian, banda NEB ASE e perfis H/G/SCF pela GUI. RRHO integral e formatos nativos adicionais abertos.",
+    "F4": "Molden e CUBE pela GUI, diagrama de níveis, densidade total e spin com integral conferida. Mais bases, MEP e RMN abertos.",
+    "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos.",
+    "F6": "65 testes no Ubuntu com wheel instalada e renderização em display virtual. Aceite do laboratório e Windows abertos."
+  },
   "blockers": [
-    "Demais fontes tier 1, corpus, auditoria transitiva, SBOM e ADR de backend pendentes em F0",
-    "PySide6 e cclib fora do ambiente de testes inicial. GUI e parser aguardam validação com dados reais",
-    "Licença final, validação nas plataformas-alvo e aceite do laboratório pendentes"
+    "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
+    "GPU e disco do notebook aguardam quantificação. O laboratório confirmou a operação básica da dev1. Conversão com Gaussian formchk licenciado ainda depende do executável."
   ],
   "modules": {
     "INF01": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_inf01.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "INF02": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_inf02.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "G01": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_g01.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "G02": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_g02.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q01": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_q01.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q02": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_q02.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "G03": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_g03.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q03": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_q03.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q04": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_q04.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q05": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_q05.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q06": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_q06.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "Q07": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_q07.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q08": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_q08.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A01": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a01.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A02": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a02.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A03": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a03.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A04": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a04.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A05": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a05.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A06": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a06.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "A07": {
-      "status": "not_started",
-      "evidence": null,
-      "commit": null
+      "status": "partial",
+      "evidence": "starter/tests/test_a07.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
     },
     "INF03": {
       "status": "partial",
-      "evidence": "docs/VALIDACAO.md",
-      "commit": null
+      "evidence": "starter/tests/test_inf03.py",
+      "coverage": "docs/COVERAGE.md",
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     }
+  },
+  "audit_dev2": {
+    "revision": "71baca1c50c1e59a8666821dbd07f8df23c5f349",
+    "criterio": "Status por operação e por canal de uso, limitado aos formatos e casos da matriz de cobertura.",
+    "operacoes_verificadas": {
+      "G01/G02": [
+        "XYZ e multiquadro",
+        "seleção de IDs por clique e medidas",
+        "estilos, navegação e reprodução",
+        "PNG RGBA ampliado com DPI"
+      ],
+      "Q01/Q08": [
+        "leituras Gaussian e ORCA nos arquivos de referência",
+        "espectros IR, Raman e UV-vis calculados",
+        "leitores xTB e CREST nos casos documentados"
+      ],
+      "Q03/Q05": [
+        "54 frequências Gaussian e 3 Q-Chem a partir da Hessiana cartesiana FCHK",
+        "componente harmônica vibracional com massas e temperatura explícitas"
+      ],
+      "Q07": [
+        "rasterização de superfícies CUBE e inspeção de malha"
+      ]
+    },
+    "exclusivo_cli_dev2": [
+      "Molden para orbital e densidade, integral CUBE, VTP e CSV de NCI",
+      "RDF, MSD, d(hkl), comprimento cartesiano e cargas por esquema",
+      "percepção de ordens por RDKit com carga informada, formchk e termoquímica vibracional calculada"
+    ],
+    "interface_parcial": [
+      "gráfico SCF e de SCAN sem correspondência clicável por quadro",
+      "escolha e animação de modo com amplitude fixa e sem tabela de vetores",
+      "explorador de múltiplos arquivos em memória e projeto persistente de uma fonte",
+      "categorias resumem as propriedades que o leitor conseguiu extrair"
+    ],
+    "interface_sem_dados": "Espectros, superfícies e trajetória exigem dados adequados. Há controles desabilitados ou mensagens de indisponibilidade, e nenhuma dessas situações conta como ensaio científico.",
+    "integrado": [
+      "VTK (cena, seleção, malhas)",
+      "PySide6 (desktop)",
+      "cclib (parsers)",
+      "PyQtGraph (gráficos)",
+      "PySCF (Molden)",
+      "ASE (CIF, extXYZ, raios)",
+      "RDKit (ordens químicas limitadas)",
+      "NumPy e SciPy (álgebra, busca espacial e modos)"
+    ],
+    "referencias_sem_backend": [
+      "AvogadroLibs (comparação de renderizador)",
+      "Open Babel",
+      "IQmol",
+      "Gabedit",
+      "Jmol",
+      "PyMOL Open Source",
+      "Multiwfn",
+      "Critic2",
+      "OVITO",
+      "MDAnalysis",
+      "pymatgen"
+    ],
+    "pendencias": [
+      "sobreposição visível e alinhamento entre documentos",
+      "pareamento por etapa e gráficos de convergência",
+      "ORCA .hess, vetores e controles modais",
+      "IRC Forward/Backward, NEB e mudanças de conectividade",
+      "comparabilidade termoquímica e barreiras entre cálculos",
+      "potencial eletrostático, densidade de spin validada, RMN, QTAIM, ELF, LOL e IGMH",
+      "trajetórias periódicas avançadas, editor por fragmentos, animações e formatos vetoriais"
+    ]
+  },
+  "audit_dev3": {
+    "baseline": "a755f9e23898bd0b5f86710d23f7f71371d22a36",
+    "fonte_e_wheel_ubuntu": 65,
+    "gui_verificada": [
+      "árvore individual entre documentos e sincronização com gráfico e geometria",
+      "Opt+Freq, deslocamentos, vetores e espectros",
+      "seleção de orbital por spin, avaliação Molden no processo filho e reabertura CUBE",
+      "comparações termoquímicas, exportações, barreiras discretas e sobreposição"
+    ],
+    "cli_especializada": [
+      "RDF, MSD e d(hkl)",
+      "ordens por RDKit com carga informada",
+      "conversão externa formchk e exportação VTP"
+    ],
+    "acoes_condicionais": "Sem critérios de convergência, coeficientes, intensidades ou correspondência de geometria, o painel indica a falta de dados.",
+    "validacao_fisica": "Pendente para dev3. O relato de 24 átomos/52 quadros é da dev1.",
+    "alcance": "docs/COVERAGE.md",
+    "relatorio": "docs/MELHORIAS-0.1.0.dev3.md"
   }
 }

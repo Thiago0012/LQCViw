@@ -1,0 +1,85 @@
+"""Infer contacts for display from Cordero covalent radii and Cartesian distances.
+
+This does not establish bond orders, metal coordination chemistry, or PBC links.
+"""
+import numpy as np
+import periodictable
+from scipy.spatial import cKDTree
+
+
+def infer_bonds(atomic_numbers, positions, *, cancel=None, progress=None):
+    radii = np.array([
+        periodictable.elements[int(number)].covalent_radius or 0
+        for number in atomic_numbers
+    ])
+    positions = np.asarray(positions, dtype=float)
+    known = np.flatnonzero(radii > 0)
+    if len(known) < 2:
+        return np.empty((0, 2), dtype=np.intp)
+    points, usable = positions[known], radii[known]
+    if cancel:
+        cancel.check()
+    tree = cKDTree(points)
+    result = []
+    candidates = 0
+    max_radius = usable.max()
+    for start in range(0, len(known), 256):
+        if cancel:
+            cancel.check()
+        stop = min(start + 256, len(known))
+        search = 1.20 * (usable[start:stop] + max_radius)
+        counts = tree.query_ball_point(points[start:stop], search, return_length=True)
+        candidates += int(counts.sum())
+        if candidates > 4_000_000:
+            raise ValueError("geometria densa demais para inferência segura de ligações")
+        hits = tree.query_ball_point(points[start:stop], search, return_sorted=True)
+        left = np.repeat(np.arange(start, stop), counts)
+        right = np.concatenate(hits, dtype=np.intp)
+        forward = left < right
+        left, right = left[forward], right[forward]
+        separation = np.linalg.norm(points[left] - points[right], axis=1)
+        keep = (separation > 0.3) & (separation <= 1.20 * (usable[left] + usable[right]))
+        result.append(np.column_stack((known[left[keep]], known[right[keep]])))
+        if progress:
+            progress(stop / len(known))
+    return np.concatenate(result)
+
+
+def perceive_bond_orders(calculation, frame, total_charge):
+    """Closed-shell, nonperiodic main-group XYZ with explicit hydrogens. IDs are one-based."""
+    from rdkit import Chem, rdBase
+    from rdkit.Chem import rdDetermineBonds
+
+    if calculation.bonds is not None:
+        raise ValueError("arquivo com tabela de ligações explícita")
+    if calculation.metadata.get("pbc") or len(calculation.atom_ids) > 256:
+        raise ValueError("percepção de valência restrita a moléculas isoladas até 256 átomos")
+    if not set(calculation.atomic_numbers) <= {1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 35, 53}:
+        raise ValueError("elemento fora da cobertura de percepção de valência")
+    known_charge = calculation.properties.get("charge", {}).get("value")
+    mult = calculation.properties.get("mult", {}).get("value")
+    if known_charge is not None and known_charge != total_charge:
+        raise ValueError("carga solicitada diverge do cálculo")
+    if (mult is not None and mult != 1) or (sum(map(int, calculation.atomic_numbers)) - total_charge) % 2:
+        raise ValueError("percepção de valência requer camada fechada")
+    coords = calculation.coords_angstrom[frame]
+    graph = Chem.RWMol()
+    conformer = Chem.Conformer(len(coords))
+    for index, (number, point) in enumerate(zip(calculation.atomic_numbers, coords)):
+        atom = Chem.Atom(int(number))
+        atom.SetNoImplicit(True)
+        graph.AddAtom(atom)
+        conformer.SetAtomPosition(index, tuple(point))
+    graph.AddConformer(conformer)
+    for a, b in infer_bonds(calculation.atomic_numbers, coords):
+        graph.AddBond(int(a), int(b), Chem.BondType.SINGLE)
+    try:
+        rdDetermineBonds.DetermineBondOrders(graph, charge=total_charge, maxIterations=10000)
+    except RuntimeError as exc:
+        raise ValueError(f"atribuição de valência falhou: {exc}") from exc
+    return {
+        "origin": f"RDKit {rdBase.rdkitVersion} DetermineBondOrders",
+        "frame": frame + 1, "charge_e": total_charge,
+        "formal_charges_e": [atom.GetFormalCharge() for atom in graph.GetAtoms()],
+        "bonds": [[b.GetBeginAtomIdx() + 1, b.GetEndAtomIdx() + 1, b.GetBondTypeAsDouble()] for b in graph.GetBonds()],
+    }

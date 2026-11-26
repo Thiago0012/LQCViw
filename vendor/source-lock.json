@@ -18,5 +18,87 @@
       "LICENSE.txt": "b4ed24d468da61df9028a52abe9283a592e63f315943a1c86cd96a9ea5b62079"
     },
     "license_review": "root_license_verified"
+  },
+  "AvogadroLibs": {
+    "url": "https://github.com/OpenChemistry/avogadrolibs.git",
+    "commit": "73fbe8ef440e47cb873a339827f2b2fcf11e6de6",
+    "license": "BSD-3-Clause",
+    "license_sha256": {
+      "LICENSE": "3e6a55dc0da9bb56a7f232b1766da524c9d9c1dad61dfeea8424f1df7fb6f2f4"
+    },
+    "license_review": "root_files_reviewed",
+    "tag": "2.1.0"
+  },
+  "VTK": {
+    "url": "https://github.com/Kitware/VTK.git",
+    "commit": "13acb1a5dd0ad7f7635f2511f44e599733643d06",
+    "license": "BSD-3-Clause",
+    "license_sha256": {
+      "Copyright.txt": "11232448be82e0ea2c2c66219c2e36389f42249894070ee10c549ff182fc08b6"
+    },
+    "license_review": "root_files_reviewed",
+    "tag": "v9.4.2"
+  },
+  "PySCF": {
+    "url": "https://github.com/pyscf/pyscf.git",
+    "commit": "acfb757507f6697074cba1999da5376965d3f2d2",
+    "license": "Apache-2.0",
+    "license_sha256": {
+      "LICENSE": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "NOTICE": "dfd8ef407ddc19bc3736e0750076144280fe5730e03995c50c53021a696edff7"
+    },
+    "license_review": "root_files_reviewed",
+    "tag": "v2.8.0"
+  },
+  "cclib-data": {
+    "url": "https://github.com/cclib/cclib-data.git",
+    "commit": "0103b6867ce7d6a3f719fe2e757ee3eb95cd5268",
+    "license": "NOASSERTION",
+    "license_sha256": {},
+    "license_review": "data_rights_unconfirmed"
+  },
+  "CREST": {
+    "url": "https://github.com/crest-lab/crest.git",
+    "commit": "af7eb9927e2b36e24b14055f9eba3bea5be0014e",
+    "license": "LGPL-3.0-or-later",
+    "license_sha256": {
+      "COPYING": "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986",
+      "COPYING.LESSER": "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    },
+    "license_review": "root_files_reviewed",
+    "tag": "v3.0.2"
+  },
+  "RDKit": {
+    "url": "https://github.com/rdkit/rdkit.git",
+    "commit": "2351e36e8c3afd1edeead05601a3bef88a7ad637",
+    "tag": "Release_2025_03_5",
+    "license": "BSD-3-Clause",
+    "license_sha256": {
+      "license.txt": "daeb8d194502cbcf34c05c39541a0d02be65bc9bada5b891c1974cd24e9fca30"
+    },
+    "license_review": "root_files_reviewed"
+  },
+  "ASE": {
+    "url": "https://gitlab.com/ase/ase.git",
+    "commit": "6c965f46a9449cbea275a6cc11fefb82da7df4bf",
+    "tag": "3.26.0",
+    "license": "LGPL-2.1-or-later",
+    "license_sha256": {
+      "COPYING": "8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643",
+      "COPYING.LESSER": "dc626520dcd53a22f727af3ee42c770e56c97a64fe3adb063799d8ab032fe551",
+      "LICENSE": "21d7520250857d24adf0fbf80e01c966d8bae2a2d797f14cc038baf237cfe599"
+    },
+    "license_review": "root_files_reviewed"
+  },
+  "Critic2": {
+    "url": "https://github.com/aoterodelaroza/critic2.git",
+    "commit": "1f8a6056a2cb22232aae1a1e4555ccdb64213596",
+    "tag": "1.7",
+    "license": "GPL-3.0-or-later (autocp)",
+    "license_sha256": {
+      "COPYING": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "LICENSE": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    "license_review": "root_license_verified"
   }
 }

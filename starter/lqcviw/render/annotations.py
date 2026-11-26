@@ -1,0 +1,157 @@
+"""Non-pickable labels, distance guides and geometric contact lines."""
+
+import numpy as np
+from vtkmodules.vtkCommonCore import vtkPoints
+from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkPolyData
+from vtkmodules.vtkRenderingCore import vtkActor, vtkCoordinate, vtkPolyDataMapper, vtkTextActor
+
+from ..analysis.geometry import angle, dihedral, distance
+from ..io.xyz import ELEMENTS
+
+
+def segments(pairs, color, dashed=False):
+    points, lines = vtkPoints(), vtkCellArray()
+    for a, b in pairs:
+        count = min(80, max(2, round(np.linalg.norm(b - a) / 0.2))) if dashed else 1
+        for step in range(count):
+            i = points.InsertNextPoint(*(a + (b - a) * step / count))
+            j = points.InsertNextPoint(*(a + (b - a) * (step + (0.55 if dashed else 1)) / count))
+            lines.InsertNextCell(2)
+            lines.InsertCellPoint(i)
+            lines.InsertCellPoint(j)
+    data = vtkPolyData()
+    data.SetPoints(points)
+    data.SetLines(lines)
+    mapper = vtkPolyDataMapper()
+    mapper.SetInputData(data)
+    actor = vtkActor()
+    actor.SetMapper(mapper)
+    actor.GetProperty().SetColor(*color)
+    actor.GetProperty().SetLineWidth(2.0)
+    actor.PickableOff()
+    actor.UseBoundsOff()
+    return actor
+
+
+def label(point, text, selected=False, offset=(10, 16)):
+    anchor = vtkCoordinate()
+    anchor.SetCoordinateSystemToWorld()
+    anchor.SetValue(*point)
+    actor = vtkTextActor()
+    position = actor.GetPositionCoordinate()
+    position.SetCoordinateSystemToDisplay()
+    position.SetReferenceCoordinate(anchor)
+    position.SetValue(*offset, 0)
+    actor.SetInput(text)
+    prop = actor.GetTextProperty()
+    prop.SetFontSize(16 if selected else 13)
+    prop.SetBold(selected)
+    prop.SetColor(0.09, 0.23, 0.45)
+    prop.SetBackgroundColor(1, 1, 1)
+    prop.SetBackgroundOpacity(0.86)
+    actor.PickableOff()
+    actor.UseBoundsOff()
+    return actor
+
+
+def annotations(numbers, points, selected, all_labels, contacts):
+    actors = []
+    selection = {i - 1 for i in selected}
+    indices = range(len(points)) if all_labels and len(points) <= 300 else sorted(selection)
+    for i in indices:
+        actors.append(label(points[i], f"{ELEMENTS[numbers[i]]}{i + 1}", i in selection))
+    if len(selected) >= 2:
+        anchors = points[np.array(selected) - 1]
+        actors.append(segments(zip(anchors, anchors[1:]), (0.12, 0.35, 0.85), True))
+        fn, unit = {2: (distance, "Å"), 3: (angle, "°"), 4: (dihedral, "°")}[len(selected)]
+        try:
+            actors.append(label(anchors.mean(axis=0), f"{fn(*anchors):.3f} {unit}", True, offset=(-12, -27)))
+        except ValueError:
+            pass
+    if contacts:
+        from ..analysis.interactions import DISPLAY_LIMIT
+
+        for key, color in (("hydrogen", (0.05, 0.48, 0.64)), ("contact", (0.62, 0.34, 0.71))):
+            if contacts[key]:
+                actors.append(
+                    segments(((points[i], points[j]) for i, j in contacts[key][:DISPLAY_LIMIT]), color, True)
+                )
+    return actors
+
+
+def selection_ring(point, radius, camera):
+    from vtkmodules.vtkFiltersSources import vtkRegularPolygonSource
+    from vtkmodules.vtkRenderingCore import vtkFollower
+
+    circle = vtkRegularPolygonSource()
+    circle.SetNumberOfSides(80)
+    circle.SetRadius(max(0.08, radius) * 1.12)
+    circle.GeneratePolygonOff()
+    mapper = vtkPolyDataMapper()
+    mapper.SetInputConnection(circle.GetOutputPort())
+    ring = vtkFollower()
+    ring.SetMapper(mapper)
+    ring.SetCamera(camera)
+    ring.SetPosition(*point)
+    ring.GetProperty().SetColor(0.05, 0.38, 0.86)
+    ring.GetProperty().SetLineWidth(2.5)
+    ring.GetProperty().LightingOff()
+    ring.PickableOff()
+    ring.UseBoundsOff()
+    return ring
+
+
+def displacement_arrows(points, vectors):
+    from vtkmodules.util.numpy_support import numpy_to_vtk
+    from vtkmodules.vtkFiltersSources import vtkArrowSource
+    from vtkmodules.vtkRenderingCore import vtkGlyph3DMapper
+
+    anchors = vtkPoints()
+    anchors.SetData(numpy_to_vtk(np.ascontiguousarray(points), deep=True))
+    data = vtkPolyData()
+    data.SetPoints(anchors)
+    array = numpy_to_vtk(np.ascontiguousarray(vectors), deep=True)
+    array.SetName("displacement")
+    data.GetPointData().SetVectors(array)
+    arrow = vtkArrowSource()
+    mapper = vtkGlyph3DMapper()
+    mapper.SetInputData(data)
+    mapper.SetSourceConnection(arrow.GetOutputPort())
+    mapper.SetOrientationArray("displacement")
+    mapper.SetScaleArray("displacement")
+    mapper.SetScaleModeToScaleByMagnitude()
+    mapper.ScalarVisibilityOff()
+    actor = vtkActor()
+    actor.SetMapper(mapper)
+    actor.GetProperty().SetColor(0.12, 0.42, 0.77)
+    actor.PickableOff()
+    actor.UseBoundsOff()
+    return actor
+
+
+def comparison_actor(positions, bonds):
+    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+
+    pts = vtkPoints()
+    pts.SetData(numpy_to_vtk(np.ascontiguousarray(positions), deep=True))
+    mesh = vtkPolyData()
+    mesh.SetPoints(pts)
+    vertices = vtkCellArray()
+    vertices.SetData(1, numpy_to_vtkIdTypeArray(np.arange(len(positions), dtype=np.int64), deep=True))
+    mesh.SetVerts(vertices)
+    if len(bonds):
+        lines = vtkCellArray()
+        lines.SetData(
+            2, numpy_to_vtkIdTypeArray(np.asarray(bonds, dtype=np.int64)[:, :2].flatten(), deep=True)
+        )
+        mesh.SetLines(lines)
+    mapper = vtkPolyDataMapper()
+    mapper.SetInputData(mesh)
+    actor = vtkActor()
+    actor.SetMapper(mapper)
+    actor.GetProperty().SetColor(0.04, 0.61, 0.59)
+    actor.GetProperty().SetLineWidth(3)
+    actor.GetProperty().SetPointSize(6)
+    actor.GetProperty().LightingOff()
+    actor.PickableOff()
+    return actor
