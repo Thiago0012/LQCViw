@@ -1,0 +1,1 @@
+A Hessiana da água é a fixture ORCA do projeto ARC sob a licença MIT, incluída nesta pasta. O arquivo é idêntico ao blob Git `c3e8c48d39eecc1a5c36d56c44d237d5d6ee7e6d`. [Fonte na revisão d8db06f](https://github.com/ReactionMechanismGenerator/ARC/blob/d8db06f7c84dcf9ebb9444e86b071c0b4586a8f8/arc/testing/freq/orca_hessian_h2o/input.hess)

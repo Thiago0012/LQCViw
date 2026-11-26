@@ -99,3 +99,31 @@ def selection_ring(point, radius, camera):
     ring.PickableOff()
     ring.UseBoundsOff()
     return ring
+
+
+def displacement_arrows(points, vectors):
+    from vtkmodules.util.numpy_support import numpy_to_vtk
+    from vtkmodules.vtkFiltersSources import vtkArrowSource
+    from vtkmodules.vtkRenderingCore import vtkGlyph3DMapper
+
+    anchors = vtkPoints()
+    anchors.SetData(numpy_to_vtk(np.ascontiguousarray(points), deep=True))
+    data = vtkPolyData()
+    data.SetPoints(anchors)
+    array = numpy_to_vtk(np.ascontiguousarray(vectors), deep=True)
+    array.SetName("displacement")
+    data.GetPointData().SetVectors(array)
+    arrow = vtkArrowSource()
+    mapper = vtkGlyph3DMapper()
+    mapper.SetInputData(data)
+    mapper.SetSourceConnection(arrow.GetOutputPort())
+    mapper.SetOrientationArray("displacement")
+    mapper.SetScaleArray("displacement")
+    mapper.SetScaleModeToScaleByMagnitude()
+    mapper.ScalarVisibilityOff()
+    actor = vtkActor()
+    actor.SetMapper(mapper)
+    actor.GetProperty().SetColor(.12,.42,.77)
+    actor.PickableOff()
+    actor.UseBoundsOff()
+    return actor

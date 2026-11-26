@@ -94,6 +94,8 @@ class Explorer(QWidget):
 
 
 class Results(QTabWidget):
+    closing = Signal(object)
+
     def __init__(self):
         super().__init__()
         self.setDocumentMode(True)
@@ -115,6 +117,7 @@ class Results(QTabWidget):
         widget = self.widget(i)
         if widget is self.info or widget.property("permanent"):
             return
+        self.closing.emit(widget)
         self.removeTab(i)
         widget.deleteLater()
 

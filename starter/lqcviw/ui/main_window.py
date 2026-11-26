@@ -119,6 +119,9 @@ class Window(QMainWindow):
         self.left = self._dock("Projeto", self.explorer, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.right = self._dock("Propriedades científicas", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
         self.results = Results()
+        self.mode_panel = None
+        self.vector_actor = None
+        self.results.closing.connect(self.result_closing)
         self.analysis_dock = self._dock("Resultados", self.results, Qt.DockWidgetArea.BottomDockWidgetArea)
         self.trajectory = QWidget()
         trajectory_layout = QVBoxLayout(self.trajectory)
@@ -209,7 +212,7 @@ class Window(QMainWindow):
         menus["Editor"].addAction("Refazer edição", self.redo_edit, "Ctrl+Shift+Z")
         menus["Arquivos"].addAction("Exportar estrutura XYZ…", self.export_xyz)
         menus["Arquivos"].addAction("Abrir…", self.open_file, "Ctrl+O")
-        menus["Arquivos"].addAction("Abrir Hessiana FCHK…", self.open_hessian)
+        menus["Arquivos"].addAction("Abrir Hessiana FCHK ou ORCA…", self.open_hessian)
         menus["Arquivos"].addAction("Abrir execução Gaussian/ORCA…", self.open_selected_job)
         menus["Arquivos"].addAction("Abrir projeto…", self.open_project)
         menus["Arquivos"].addAction("Salvar projeto…", self.save_current_project)
@@ -232,9 +235,10 @@ class Window(QMainWindow):
         self.analysis_menu = menus["Análise"]
         self.menus = menus
         menus["Análise"].addAction("Medir seleção (2 a 4 átomos)", self.measure)
-        menus["Análise"].addAction("Animar modo vibracional…", self.select_mode)
+        menus["Análise"].addAction("Frequências e modos normais", self.select_mode)
         menus["Análise"].addAction("Encerrar animação", self.stop_mode)
         menus["Análise"].addAction("Perfil de energias", self.show_energies)
+        menus["Análise"].addAction("Convergência da otimização", lambda: self.show_energies(True))
         menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
         for kind in ("IR", "Raman", "UV-vis"):
             menus["Análise"].addAction(
@@ -388,21 +392,21 @@ class Window(QMainWindow):
             self,
             "Abrir cálculo",
             "",
-            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)",
+            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)",
         )
         if name:
             self.show_file(name)
 
     def open_hessian(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, "Hessiana cartesiana", "", "FCHK (*.fchk *.fch);;Todos (*)"
+            self, "Hessiana cartesiana", "", "Hessiana (*.fchk *.fch *.hess);;Todos (*)"
         )
         if not path:
             return
         value, ok = QInputDialog.getText(
             self,
             "Massas isotópicas",
-            "Use o campo vazio para as massas do FCHK ou informe uma massa (u) por átomo.",
+            "Use o campo vazio para as massas do arquivo ou informe uma massa (u) por átomo.",
         )
         if ok:
             try:
@@ -514,75 +518,106 @@ class Window(QMainWindow):
             else:
                 self.start_job(source, frame=frame, **reader)
 
+    def result_closing(self, widget):
+        if widget is self.mode_panel:
+            self.stop_mode()
+            self.mode_panel = None
+
     def select_mode(self):
-        if not self.calculation:
+        if self.calculation is None or not self.calculation.properties.get("vibfreqs", {}).get("value"):
+            self.statusBar().showMessage("Frequências vibracionais indisponíveis.")
             return
-        frequencies = self.calculation.properties.get("vibfreqs", {}).get("value", [])
-        if not frequencies or "vibdisps" not in self.calculation.properties:
-            self.statusBar().showMessage("Vetores e frequências vibracionais indisponíveis.")
+        if self.mode_panel is None:
+            from .docks.vibrations import Vibrations
+            self.mode_panel = Vibrations(self)
+            self.set_analysis("Modos normais", self.mode_panel)
+        else:
+            self.analysis_dock.show()
+            self.results.setCurrentWidget(self.mode_panel)
+
+    def mode_ready(self):
+        calc = self.calculation
+        return (calc is not None and "vibdisps" in calc.properties
+                and self.frame == len(calc.coords_angstrom)-1 and not calc.metadata.get("gaussian_internal_steps"))
+
+    def start_mode(self, row):
+        from time import monotonic
+        if row < 0 or not self.mode_ready():
+            self.mode_panel.note.setText("Abra a etapa vibracional isolada e selecione sua geometria final com vetores.")
             return
-        if len(self.calculation.coords_angstrom) > 1 and self.frame != len(self.calculation.coords_angstrom) - 1:
-            self.statusBar().showMessage("Selecione a geometria final para visualizar os modos reportados.")
-            return
-        if self.calculation.metadata.get("gaussian_internal_steps"):
-            self.statusBar().showMessage("Abra a etapa vibracional isolada para associar os vetores à geometria.")
-            return
-        labels = [f"{i + 1} · {value} cm⁻¹" for i, value in enumerate(frequencies)]
-        choice, ok = QInputDialog.getItem(self, "Modo vibracional", "Modo no quadro atual", labels, editable=False)
-        if ok:
-            self.stop_play()
-            self.mode_index = labels.index(choice)
-            self.mode_tick = 0
-            self.mode_timer.start()
+        self.stop_play()
+        self.mode_index = row
+        self.mode_start = monotonic()
+        self.mode_panel.play.setText("Pausar")
+        self.mode_timer.start()
+
+    def visual_displacement(self, panel):
+        import numpy as np
+        raw = self.calculation.properties["vibdisps"]["value"][panel.table.currentRow()]
+        vectors = np.asarray(raw, dtype=float)
+        peak = np.max(np.linalg.norm(vectors, axis=1))
+        if vectors.shape != (len(self.calculation.atom_ids),3) or not np.isfinite(peak) or peak == 0:
+            raise ValueError("vetor de deslocamento ausente ou inválido")
+        return vectors * (panel.amplitude.value()/peak)
+
+    def clear_vectors(self):
+        if self.vector_actor is not None:
+            self.viewer.scene.renderer.RemoveActor(self.vector_actor)
+            self.vector_actor = None
+
+    def mode_vectors(self, panel):
+        from ..render.annotations import displacement_arrows
+        self.clear_vectors()
+        if panel.arrows.isChecked() and self.mode_ready():
+            try:
+                vectors = self.visual_displacement(panel)
+            except ValueError as error:
+                panel.note.setText(str(error))
+            else:
+                self.vector_actor = displacement_arrows(self.calculation.coords_angstrom[self.frame], vectors)
+                self.viewer.scene.renderer.AddActor(self.vector_actor)
+        self.viewer.scene.window.Render()
 
     def advance_mode(self):
-        from ..analysis.vibrations import mode_geometry
-        self.mode_tick += 1
+        from time import monotonic
         calc = self.calculation
+        panel = self.mode_panel
         try:
-            points = mode_geometry(calc, self.mode_index, 0.5, self.mode_tick * math.pi / 10, frame=self.frame)
+            displacement = self.visual_displacement(panel)
+            phase = 2 * math.pi * (monotonic()-self.mode_start) * panel.rate.value()
+            points = calc.coords_angstrom[self.frame] + displacement * math.sin(phase)
             self.viewer.scene.show(calc.atomic_numbers, points, self.current_bonds, calc.atom_ids, reset=False, render=False)
             self.viewer.scene.annotate([], None)
-            self.statusBar().showMessage(f"Modo {self.mode_index + 1} · movimento ilustrativo · medidas na geometria original")
+            self.statusBar().showMessage(f"Modo {self.mode_index+1} · amplitude visual · medidas na geometria de equilíbrio")
         except (ValueError, IndexError) as error:
             self.stop_mode()
             self.statusBar().showMessage(str(error))
 
     def stop_mode(self):
+        self.clear_vectors()
+        if self.mode_panel is not None:
+            self.mode_panel.play.setText("Animar")
+            self.mode_panel.arrows.blockSignals(True)
+            self.mode_panel.arrows.setChecked(False)
+            self.mode_panel.arrows.blockSignals(False)
         if self.mode_timer.isActive():
             self.mode_timer.stop()
             calc = self.calculation
             self.viewer.scene.show(calc.atomic_numbers, calc.coords_angstrom[self.frame],
                                    self.current_bonds, calc.atom_ids, reset=False, render=False)
-            self.viewer.scene.annotate(self.selected, self.contacts)
+            self.viewer.scene.annotate(self.selected,self.contacts)
 
-    def show_energies(self):
-        import pyqtgraph as pg
-        import numpy as np
-        from ..analysis.thermo import relative_eh
+    def show_energies(self, convergence=False):
+        from .docks.convergence import FramePlot
         if self.calculation is None:
             return
-        props = self.calculation.properties
-        plot = pg.PlotWidget(background="w")
-        plot.addLegend()
-        if "conformerenergies" in props:
-            energies = props["conformerenergies"]["value"]
-            plot.plot(relative_eh(energies, int(np.argmin(energies))), symbol="o", pen="#2060a0")
-            plot.setLabel("left", "Energia relativa", units="kcal/mol")
-            plot.setLabel("bottom", "Índice do confôrmero (base zero)")
-        elif "scanenergies" in props:
-            plot.plot(props["scanenergies"]["value"], symbol="o", pen="#2060a0", name="SCAN")
-            plot.setLabel("left", "Energia do SCAN", units="eV")
-            plot.setLabel("bottom", "Ponto do SCAN (base zero)")
-        elif "scfenergies" in props:
-            plot.plot(props["scfenergies"]["value"], symbol="o", pen="#2060a0", name="SCF")
-            plot.setLabel("left", "Energia SCF", units="eV")
-            plot.setLabel("bottom", "Índice do resultado SCF (base zero)")
-        else:
-            plot.deleteLater()
-            self.statusBar().showMessage("Série de energias indisponível.")
+        try:
+            plot = FramePlot(self.calculation, self.frame, convergence)
+        except ValueError as error:
+            self.statusBar().showMessage(str(error))
             return
-        self.set_analysis("Energias", plot)
+        plot.frame_requested.connect(self.go_frame)
+        self.set_analysis("Convergência" if convergence else "Energias", plot)
 
     def set_analysis(self, name, widget):
         self.results.put(name, widget)
@@ -703,6 +738,10 @@ class Window(QMainWindow):
         self.frame_slider.blockSignals(False)
         self.frame_slider.setEnabled(count > 1)
         self.frame_info.setText(f"Quadro {self.frame + 1}/{count}")
+        for i in range(self.results.count()):
+            tab = self.results.widget(i)
+            if hasattr(tab, "sync_frame"):
+                tab.sync_frame(self.frame)
 
     def change_frame(self, frame):
         if self.calculation is not None and (frame != self.frame or self.ticket in self.jobs):

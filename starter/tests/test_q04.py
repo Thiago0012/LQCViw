@@ -20,3 +20,13 @@ def test_gaussian_scan_profile(corpus):
     assert len(energies) == 13
     np.testing.assert_allclose(energies[[0, -1]], [-382.30827, -382.30826], atol=1e-6, rtol=0)
     assert len(calc.properties["scanparm"]["value"][0]) == len(energies)
+
+
+def test_scan_links_converged_geometries_only(corpus):
+    from lqcviw.io.registry import load
+    from cclib.parser import ccData
+    c=load(corpus/"Gaussian/basicGaussian09/dvb_scan.log")
+    frames=c.metadata["scan_frames"]
+    assert len(frames)==13 and len(c.coords_angstrom)==61
+    assert frames[:3] == [0,5,10] and frames[-1] == 60
+    assert all(c.properties["optstatus"]["value"][i] & ccData.OPT_DONE for i in frames)

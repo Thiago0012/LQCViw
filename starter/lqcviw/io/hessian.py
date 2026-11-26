@@ -74,7 +74,12 @@ def read_harmonic_calculation(path, supplied_masses, *, cancel=None, progress=No
     from ..analysis.vibrations import harmonic_modes
     from ..model.records import Calculation
 
-    field = read_fchk_hessian(path, cancel)
+    orca = Path(path).suffix.lower() == ".hess"
+    reported = None
+    if orca:
+        field, reported = read_orca_hessian(path, cancel)
+    else:
+        field = read_fchk_hessian(path, cancel)
     supplied = list(supplied_masses)
     masses = np.asarray(supplied) if supplied else field.masses_u
     origin = "massas fornecidas pelo usuário" if supplied else field.mass_source
@@ -84,15 +89,92 @@ def read_harmonic_calculation(path, supplied_masses, *, cancel=None, progress=No
         cancel.check()
     if progress:
         progress(0.55)
-    nu, modes, rigid = harmonic_modes(field.matrix, field.geometry_angstrom, masses)
+    matrix = field.matrix
+    skew = float(np.linalg.norm(matrix - matrix.T) / max(np.linalg.norm(matrix), 1.e-30))
+    if orca:
+        if skew > 1.e-3:
+            raise ValueError("Hessiana ORCA excede a tolerância de assimetria relativa de 0,001")
+        matrix = (matrix + matrix.T) / 2
+    nu, modes, rigid = harmonic_modes(matrix, field.geometry_angstrom, masses)
     if cancel:
         cancel.check()
-    formula = "FCHK:Cartesian Force Constants; projeção translação/rotação e diagonalização"
+    formula = ("ORCA:$hessian" if orca else "FCHK:Cartesian Force Constants") + " · projeção de corpo rígido e diagonalização"
     props = {
         "vibfreqs": {"value": nu.tolist(), "unit": "cm^-1", "origin": formula},
         "vibdisps": {"value": modes.tolist(), "unit": "1", "origin": "direções cartesianas normalizadas por modo"},
         "atommasses": {"value": masses.tolist(), "unit": "u", "origin": origin},
     }
-    return Calculation(str(path), "FCHK · Hessiana", field.numbers, [field.geometry_angstrom], props,
+    if reported is not None:
+        props["reported_frequencies"] = {"value": reported, "unit":"cm^-1", "origin":"ORCA:$vibrational_frequencies (inclui modos rígidos)"}
+    return Calculation(str(path), "ORCA .hess" if orca else "FCHK · Hessiana", field.numbers, [field.geometry_angstrom], props,
                        metadata={"hessian_masses": supplied, "projected_rigid_modes": rigid,
-                                 "force_constant_unit": "Eh/bohr²", "frequency_scale": 1.0})
+                                 "force_constant_unit": "Eh/bohr²", "frequency_scale": 1.0, "relative_hessian_asymmetry": skew})
+
+
+def read_orca_hessian(path, cancel=None):
+    """ORCA $hessian in Eh/bohr², $atoms in u and bohr, column-block matrices."""
+    from .xyz import ELEMENTS
+
+    matrix = atoms = masses = points = reported = None
+    signature = False
+    with Path(path).open(encoding="ascii", errors="replace") as stream:
+        def fields():
+            for line in stream:
+                if cancel:
+                    cancel.check()
+                if line.strip() and not line.lstrip().startswith("#"):
+                    return line.split()
+            raise ValueError("bloco ORCA .hess truncado")
+
+        def dimension():
+            size, = fields()
+            size = int(size)
+            if not 1 <= size <= MAX_CARTESIAN:
+                raise ValueError("dimensão ORCA .hess fora do limite")
+            return size
+
+        for line in stream:
+            if cancel:
+                cancel.check()
+            tag = line.strip().lower()
+            if tag == "$orca_hessian_file":
+                signature = True
+            elif tag == "$hessian":
+                if matrix is not None:
+                    raise ValueError("Hessiana ORCA repetida")
+                n = dimension()
+                matrix = np.empty((n, n))
+                start = 0
+                while start < n:
+                    columns = list(map(int, fields()))
+                    if columns != list(range(start, start + len(columns))) or columns[-1] >= n:
+                        raise ValueError("colunas fora de ordem na Hessiana ORCA")
+                    for row in range(n):
+                        index, *values = fields()
+                        if int(index) != row or len(values) != len(columns):
+                            raise ValueError("linha inválida na Hessiana ORCA")
+                        matrix[row, start:start + len(columns)] = [float(x.replace("D","E")) for x in values]
+                    start += len(columns)
+            elif tag == "$atoms":
+                if atoms is not None:
+                    raise ValueError("bloco ORCA $atoms repetido")
+                n = dimension()
+                atoms, masses, points = [], [], []
+                for _ in range(n):
+                    element, mass, x, y, z = fields()
+                    atoms.append(ELEMENTS.index(element.capitalize()))
+                    masses.append(float(mass))
+                    points.append([float(x),float(y),float(z)])
+            elif tag == "$vibrational_frequencies":
+                n = dimension()
+                reported = []
+                for i in range(n):
+                    index, value = fields()
+                    if int(index) != i:
+                        raise ValueError("índice de frequência ORCA inconsistente")
+                    reported.append(float(value))
+    if not signature or atoms is None or matrix is None or matrix.shape != (3*len(atoms),)*2:
+        raise ValueError("geometria, massas ou Hessiana ORCA ausentes ou incompatíveis")
+    field = ForceConstants(np.asarray(atoms), np.asarray(points)*BOHR_ANGSTROM, matrix,
+                           np.asarray(masses), "ORCA:$atoms")
+    return field, reported

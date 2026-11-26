@@ -154,3 +154,61 @@ def test_aluminium_trajectory_desktop(tmp_path, desktop_settings):
     finally:
         w.close()
         app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_graph_to_geometry_and_vibration_controls(corpus, tmp_path, desktop_settings):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+
+    def wait_jobs():
+        end = monotonic()+20
+        while window.jobs and monotonic()<end:
+            QTest.qWait(20)
+        assert not window.jobs and window.calculation is not None, window.statusBar().currentMessage()
+
+    window.show()
+    try:
+        window.show_file(corpus/"Gaussian/basicGaussian09/dvb_scan.log")
+        wait_jobs()
+        window.show_energies()
+        graph = window.results.currentWidget()
+        app.processEvents()
+        graph.plot.autoRange()
+        spot=graph.scatter.points()[1]
+        pos=graph.plot.mapFromScene(graph.scatter.mapToScene(spot.pos()))
+        QTest.mouseClick(graph.plot.viewport(), Qt.MouseButton.LeftButton, pos=pos)
+        wait_jobs()
+        assert window.frame == 5 and graph.marker.points()[0].pos().x()==2
+        graph.export_to(tmp_path/'scan.csv')
+        assert len((tmp_path/'scan.csv').read_text().splitlines())==14
+        graph.export_to(tmp_path/'scan.svg')
+        assert "<svg" in (tmp_path/'scan.svg').read_text()
+        window.show_energies(True)
+        assert window.results.currentWidget().convergence
+        window.show_file(corpus/"ORCA/basicORCA5.0/dvb_ir.out")
+        wait_jobs()
+        window.select_mode()
+        panel=window.mode_panel
+        assert panel.table.rowCount()==len(window.calculation.properties["vibfreqs"]["value"])
+        panel.table.selectRow(2)
+        panel.amplitude.setValue(.6)
+        panel.arrows.setChecked(True)
+        assert window.vector_actor is not None
+        assert np.max(np.linalg.norm(window.visual_displacement(panel),axis=1))==pytest.approx(.6)
+        panel.play.click()
+        QTest.qWait(130)
+        assert window.mode_timer.isActive()
+        assert np.max(np.abs(window.viewer.scene.positions-window.calculation.coords_angstrom[window.frame]))>0
+        panel.play.click()
+        assert not window.mode_timer.isActive()
+        np.testing.assert_allclose(window.viewer.scene.positions,window.calculation.coords_angstrom[window.frame])
+        panel.open_spectrum("IR")
+        assert window.results.currentWidget().listDataItems()
+    finally:
+        window.close()
+        app.processEvents()

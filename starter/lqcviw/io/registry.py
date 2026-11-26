@@ -11,6 +11,8 @@ from .xyz import read_xyz
 
 def load(path, *, cancel=None, progress=None, source_job=None, hessian_masses=None):
     path = Path(path)
+    if path.suffix.lower() == ".hess" and hessian_masses is None:
+        hessian_masses = []
     if hessian_masses is not None:
         if source_job is not None:
             raise ValueError("a Hessiana FCHK corresponde a uma única geometria")

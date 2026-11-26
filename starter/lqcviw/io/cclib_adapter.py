@@ -45,6 +45,8 @@ class _ProgressStream:
         self.lines = 0
         self.last = 0.0
         self.engine_starts = 0
+        self.standard_orientation = False
+        self.irc = False
         self.internal_steps = set()
 
     def __getattr__(self, name):
@@ -64,6 +66,10 @@ class _ProgressStream:
         if self.cancel:
             self.cancel.check()
         line = next(self.source)
+        if line.strip() == "Standard orientation:":
+            self.standard_orientation = True
+        if "Rxn path following direction" in line:
+            self.irc = True
         if line.lstrip().startswith("Entering Gaussian System, Link 0=") or line.strip() == "* O   R   C   A *":
             self.engine_starts += 1
             if self.engine_starts > 1:
@@ -106,6 +112,16 @@ def read_cclib(path, *, cancel=None, progress=None):
     if stream.internal_steps:
         metadata["gaussian_internal_steps"] = sorted(stream.internal_steps)
         metadata["property_scope"] = "cclib consolidou etapas internas; associação individual requer conferência do output"
+    engine = metadata.get("package", type(parser).__name__)
+    if engine in ("ORCA", "Gaussian") and not stream.internal_steps and (hasattr(data, "geovalues") or stream.irc):
+        from .reaction_paths import read_steps, scan_frames
+        steps = read_steps(path, data, orca=engine == "ORCA", standard=stream.standard_orientation, cancel=cancel)
+        if steps:
+            metadata["geometry_steps"] = steps
+        if engine == "Gaussian":
+            mapping = scan_frames(data)
+            if mapping:
+                metadata["scan_frames"] = mapping
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
     return Calculation(
         str(path), metadata.get("package", type(parser).__name__),

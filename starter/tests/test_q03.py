@@ -51,3 +51,13 @@ def test_linear_imaginary_mode_and_isotope_shift():
     assert rank == 5 and len(nu) == 1 and nu[0] < 0
     np.testing.assert_allclose(nu / doubled, np.sqrt(2))
     np.testing.assert_allclose(vectors[0, 0], -vectors[0, 1])
+
+
+def test_water_orca_hessian_matches_native_frequencies():
+    from pathlib import Path
+    p=Path(__file__).parent / "data/arc/water.hess"
+    c=load(p)
+    assert c.metadata["projected_rigid_modes"] == 6
+    np.testing.assert_allclose(c.properties["vibfreqs"]["value"],
+                               c.properties["reported_frequencies"]["value"][6:], atol=.011, rtol=0)
+    assert c.properties["atommasses"]["origin"] == "ORCA:$atoms"
