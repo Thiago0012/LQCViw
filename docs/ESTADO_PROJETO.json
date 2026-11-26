@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev3 para testes no Ubuntu. 65 testes aprovados no checkout e na instalação da wheel, navegação científica Qt/VTK verificada.",
+  "checkpoint": "0.1.0.dev4. IRC Gaussian com geometrias aceitas, ORCA 6 NEB-TS, potencial eletrostático Molden e 70 testes aprovados.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567",
+  "implementation_commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -13,17 +13,18 @@
     "packaging/sbom.cdx.json",
     "docs/AUDITORIA_FONTES.md",
     "docs/MELHORIAS-0.1.0.dev2.md",
-    "docs/MELHORIAS-0.1.0.dev3.md"
+    "docs/MELHORIAS-0.1.0.dev3.md",
+    "docs/MELHORIAS-0.1.0.dev4.md"
   ],
-  "next_action": "Validar pares IRC e formatos NEB nativos, ampliar convenções de função de onda e construir comparação QTAIM externa. Medir a dev3 no hardware do LQC.",
+  "next_action": "Parear ramos IRC em um perfil com verificação de geometria e método, e conferir geometrias NEB com os arquivos auxiliares do ORCA. Expandir Q07 e QTAIM com corpus externo e validar a licença e o hardware do LQC.",
   "phase_checkpoints": {
     "F0": "Dez revisões de fontes fixadas, incluindo Critic2 1.7, e SBOM da distribuição. Licenças internas e decisão do LQC abertas.",
     "F1": "Árvore de resultados individuais, iluminação persistente, sobreposição Kabsch e regressões de seleção e trajetória. Medições no notebook abertas.",
     "F2": "Convergência, energias e SCAN sincronizados com geometrias verificadas. Mais versões e cálculos compostos abertos.",
-    "F3": "Opt+Freq e vetores, Hessianas ORCA, IRC Gaussian, banda NEB ASE e perfis H/G/SCF pela GUI. RRHO integral e formatos nativos adicionais abertos.",
-    "F4": "Molden e CUBE pela GUI, diagrama de níveis, densidade total e spin com integral conferida. Mais bases, MEP e RMN abertos.",
+    "F3": "IRC Gaussian Forward e Reverse em arquivos reais, perfil nativo ORCA 6 NEB-TS, ASE e SCAN pela GUI. Perfil IRC unificado, geometrias NEB auxiliares e RRHO integral abertos.",
+    "F4": "Potencial eletrostático Molden de todos os elétrons com carga explícita e referência numérica. Geração e reabertura CUBE de spin verificadas. MEP com ECP, novas bases e RMN abertos.",
     "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos.",
-    "F6": "65 testes no Ubuntu com wheel instalada e renderização em display virtual. Aceite do laboratório e Windows abertos."
+    "F6": "70 testes na distribuição dev4 com wheel instalada em display virtual no Ubuntu 24.04.5. Aceite no notebook e Windows abertos."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
@@ -52,13 +53,13 @@
       "status": "partial",
       "evidence": "starter/tests/test_g02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
     },
     "Q01": {
       "status": "partial",
       "evidence": "starter/tests/test_q01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
     },
     "Q02": {
       "status": "partial",
@@ -82,13 +83,13 @@
       "status": "partial",
       "evidence": "starter/tests/test_q04.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "1d0b106b6c6da81ea08b3c4390504cd04bff121d"
     },
     "Q05": {
       "status": "partial",
       "evidence": "starter/tests/test_q05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
     },
     "Q06": {
       "status": "partial",
@@ -100,7 +101,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_q07.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
     },
     "Q08": {
       "status": "partial",
@@ -118,7 +119,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_a02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
     },
     "A03": {
       "status": "partial",
@@ -154,7 +155,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
     }
   },
   "audit_dev2": {
@@ -243,5 +244,18 @@
     "validacao_fisica": "Pendente para dev3. O relato de 24 átomos/52 quadros é da dev1.",
     "alcance": "docs/COVERAGE.md",
     "relatorio": "docs/MELHORIAS-0.1.0.dev3.md"
+  },
+  "audit_dev4": {
+    "baseline": "77b85dd82c73022ef03886c6fe5900d827336cf3",
+    "testes_focados": 21,
+    "testes_wheel_ubuntu": 70,
+    "regressoes": [
+      "IRC usa a geometria aceita do corretor",
+      "ORCA NEB-TS navega só para geometrias comprovadas",
+      "Molden spin percorre GUI, CLI e CUBE",
+      "potencial eletrostático validado numericamente e renderizado"
+    ],
+    "relatorio": "docs/MELHORIAS-0.1.0.dev4.md",
+    "validacao_fisica": "pendente"
   }
 }

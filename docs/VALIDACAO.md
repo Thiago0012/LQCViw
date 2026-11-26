@@ -91,3 +91,7 @@ O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessi
 ## Checkpoint 0.1.0.dev3
 
 65 testes passaram no checkout e na wheel instalada no Ubuntu 24.04.5 com display virtual. Para repetir a suíte da wheel, use um diretório fora do checkout e execute o Python do ambiente instalado com `-m pytest --import-mode=importlib -q /caminho/LQCViw/starter/tests`, sob Xvfb e com os submódulos inicializados. Os ensaios adicionais de Gaussian Opt+Freq, dois pontos estacionários, ORCA HESS, IRC com 103 estruturas, xTB e CREST foram executados na janela Qt/VTK. A aceitação física da dev3 continua aberta. [Dados e resultados](MELHORIAS-0.1.0.dev3.md)
+
+## Checkpoint 0.1.0.dev4
+
+21 testes focados e 70 na suíte da wheel instalada passaram no Ubuntu 24.04.5 sob Xvfb. O ensaio adicional comparou 102 registros IRC dos dois ramos do Gaussian e verificou pela janela a seleção de estruturas, o painel ORCA 6 NEB-TS, o CUBE de spin e as superfícies do potencial da água. [Evidências e critérios numéricos](MELHORIAS-0.1.0.dev4.md)

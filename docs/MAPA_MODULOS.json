@@ -128,7 +128,8 @@
         "starter/lqcviw/io/mol.py",
         "tools/validate_corpus.py",
         "starter/lqcviw/io/trajectories.py",
-        "starter/lqcviw/io/reaction_paths.py"
+        "starter/lqcviw/io/reaction_paths.py",
+        "starter/lqcviw/io/orca_neb.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/registry.py",
@@ -236,7 +237,10 @@
         "starter/lqcviw/io/cclib_adapter.py",
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/io/reaction_paths.py",
-        "starter/lqcviw/io/trajectories.py"
+        "starter/lqcviw/io/trajectories.py",
+        "starter/lqcviw/io/orca_neb.py",
+        "starter/lqcviw/ui/docks/convergence.py",
+        "starter/tests/data/arc/ORIGEM.md"
       ],
       "target_paths": [
         "starter/lqcviw/io/reaction_paths.py",
@@ -559,7 +563,8 @@
         "benchmarks/large_xyz.py",
         "benchmarks/startup.py",
         "starter/lqcviw/launcher.py",
-        "docs/MELHORIAS-0.1.0.dev3.md"
+        "docs/MELHORIAS-0.1.0.dev3.md",
+        "docs/MELHORIAS-0.1.0.dev4.md"
       ],
       "target_paths": [
         "benchmarks/",

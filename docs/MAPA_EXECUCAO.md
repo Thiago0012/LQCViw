@@ -55,3 +55,7 @@ O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessi
 ## Checkpoint 0.1.0.dev3
 
 Q02/Q04 usam a associação explícita de pontos a quadros, Q03 confere a geometria dos modos, Q05 e Q07 expõem perfis e campos. O próximo passo de Q04 é validar arquivos nativos adicionais de IRC e NEB. [Evidências e limitações](MELHORIAS-0.1.0.dev3.md)
+
+## Checkpoint 0.1.0.dev4
+
+Q04 associa a geometria corrigida ao ponto aceito em Gaussian e expõe o resumo ORCA NEB-TS. Q07 usa processos isolados para gerar CUBE de spin e potencial eletrostático. O próximo passo usa os arquivos auxiliares de ORCA para ampliar a associação de geometrias. [Resultados e limites](MELHORIAS-0.1.0.dev4.md)

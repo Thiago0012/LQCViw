@@ -1,10 +1,10 @@
-# Cobertura científica da versão 0.1.0.dev3
+# Cobertura científica da versão 0.1.0.dev4
 
 ## O que abrir e o que conferir
 
 | Programa ou formato | Evidência nesta revisão | Alcance e limitações |
 |---|---|---|
-| Gaussian 09 | 13 energias e coordenada de um SCAN otimizado de divinilbenzeno | A primeira e a última energia reproduzem o resumo do Gaussian dentro de 10⁻⁶ Eh. IRC bidirecional e pareamento de etapas distintas seguem abertos. |
+| Gaussian 09 | 13 energias e coordenada de um SCAN otimizado de divinilbenzeno | A primeira e a última energia reproduzem o resumo do Gaussian dentro de 10⁻⁶ Eh. Os ramos IRC Forward e Reverse foram verificados separadamente. |
 | Gaussian 09, espectros | Outputs DVB de TD e Raman | Forças de oscilador e atividades Raman comparadas linha a linha à impressão do Gaussian, perfil normalizado por número de onda. |
 | Gaussian 16 | Água MP2 do submódulo e `Gaussian16/water.log` do corpus externo | Geometria, energias e frequências. Etapas internas Link1 são sinalizadas. A CLI e a janela separam execuções Gaussian/ORCA concatenadas pelo cabeçalho e registram o intervalo de bytes selecionado. |
 | ORCA 4.2 e 5.0 | Outputs de água MP2 de duas coleções | Última energia MP2 conferida com `FINAL SINGLE POINT ENERGY`. Outros métodos e arquivos auxiliares precisam de referências por versão. |
@@ -30,10 +30,10 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 | Q02 | Séries e limiares de otimização, gráfico e seleção interativa dos passos com correspondência confirmada | Convenções e vínculo com cada etapa em mais motores |
 | G03 | Edição cartesiana, desfazer/refazer uma edição, invalidação de resultados derivados e exportação XYZ | Construtor por fragmentos, histórico completo e escritores de inputs |
 | Q03 | Hessianas FCHK/ORCA, modos cartesianos, vetores e animação Opt+Freq na GUI | Mais emissores, isótopos e jobs compostos com múltiplos blocos harmônicos |
-| Q04 | SCAN e IRC Gaussian por geometria aceita, NEB ASE .traj e barreiras discretas | Combinação de ramos IRC e formatos nativos adicionais de NEB |
+| Q04 | SCAN e IRC Gaussian por geometria aceita, NEB ASE .traj, perfil ORCA 6 NEB-TS e barreiras discretas | Combinação de ramos IRC e trajetórias auxiliares do ORCA |
 | Q05 | Perfis SCF/H/G entre cálculos compatíveis, componente vibracional harmônica pela GUI | Reconstrução RRHO/quase-RRHO, misturas e estados padrão adicionais |
 | Q06 | Leitura de ensemble CREST, energias/pesos de Boltzmann e RMSD por Kabsch | Clustering com permutação de átomos, degenerescência e docking |
-| Q07 | Molden → orbital alfa/beta, densidade total ou densidade de spin → CUBE, integral em caixa finita, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
+| Q07 | Molden → orbital alfa/beta, densidade total ou densidade de spin → CUBE, integral em caixa finita, potencial eletrostático de todos os elétrons, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
 | Q08 | Perfis IR, atividade Raman e força de oscilador UV-vis com largura explícita e área verificada | Conversão de atividade Raman em intensidade experimental, NMR, ECD e outras técnicas |
 | A01 | Cargas por esquema presente no output, acessíveis na GUI | Mayer/Wiberg e comparação quantitativa entre esquemas |
 | A02 | Amostragem NCI por gradiente reduzido e sinal de λ₂ em grade, conferida com função analítica | QTAIM, ELF, LOL, IGMH, comparação NCI em corpus e convergência de grade |
@@ -49,3 +49,7 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 F0 tem revisões prioritárias, decisão de backend e inventário de distribuição. F1 tem interação real e medições em X11 virtual. F1 também tem ensaios de importação de 100 MB e 1 GB com a janela responsiva e cancelamento medido. F2–F5 têm as verificações científicas discriminadas acima. F6 tem distribuição de desenvolvimento instalada em Ubuntu limpo. A liberação como versão candidata requer concluir as validações abertas na matriz, executar no hardware de referência e obter o aceite do LQC. [Estado do projeto](ESTADO_PROJETO.json) · [Protocolo e medições](VALIDACAO.md)
 
 A dev3 acrescenta validação com arquivos reais Gaussian e ORCA e um ensaio quantitativo de densidade de spin. O relatório identifica a geometria, as frequências e os valores de referência utilizados. [Relatório detalhado](MELHORIAS-0.1.0.dev3.md)
+
+## Checkpoint 0.1.0.dev4
+
+Os arquivos completos Gaussian e ORCA do ARC exercitam pontos de caminhos reacionais, geometria aceita, disponibilidade parcial de imagens e energia do TS refinado. O potencial em Eh/e foi comparado a integrais de referência. [Resultados da dev4](MELHORIAS-0.1.0.dev4.md)
