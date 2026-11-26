@@ -33,8 +33,9 @@ class LoadSignals(QObject):
 
 
 class LoadJob(QRunnable):
-    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None):
+    def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None):
         super().__init__()
+        self.hessian_masses = hessian_masses
         self.source_job = source_job
         self.isovalue = isovalue
         self.ticket = ticket
@@ -52,7 +53,7 @@ class LoadJob(QRunnable):
             calculation = self.calculation
             if calculation is None:
                 calculation = load(
-                    self.path, cancel=self.cancel, source_job=self.source_job,
+                    self.path, cancel=self.cancel, source_job=self.source_job, hessian_masses=self.hessian_masses,
                     progress=lambda fraction: self.report(0, 65, fraction),
                 )
             self.cancel.check()
@@ -149,6 +150,7 @@ class Window(QMainWindow):
         menus["Editor"].addAction("Refazer edição", self.redo_edit, "Ctrl+Shift+Z")
         menus["Arquivos"].addAction("Exportar estrutura XYZ…", self.export_xyz)
         menus["Arquivos"].addAction("Abrir…", self.open_file, "Ctrl+O")
+        menus["Arquivos"].addAction("Abrir Hessiana FCHK…", self.open_hessian)
         menus["Arquivos"].addAction("Abrir execução Gaussian/ORCA…", self.open_selected_job)
         menus["Arquivos"].addAction("Abrir projeto…", self.open_project)
         menus["Arquivos"].addAction("Salvar projeto…", self.save_current_project)
@@ -195,6 +197,19 @@ class Window(QMainWindow):
         )
         if name:
             self.show_file(name)
+
+    def open_hessian(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Hessiana cartesiana", "", "FCHK (*.fchk *.fch);;Todos (*)")
+        if not path:
+            return
+        value, ok = QInputDialog.getText(self, "Massas isotópicas", "Use o campo vazio para as massas do FCHK ou informe uma massa (u) por átomo.")
+        if ok:
+            try:
+                masses = [float(x) for x in value.split()]
+            except ValueError:
+                self.statusBar().showMessage("Use valores numéricos separados por espaços.")
+                return
+            self.start_job(path, hessian_masses=masses)
 
     def open_selected_job(self):
         path, _ = QFileDialog.getOpenFileName(self, "Arquivo composto", "", "Outputs (*.log *.out);;Todos (*)")
@@ -274,17 +289,18 @@ class Window(QMainWindow):
             return
         self._save("Salvar projeto", "Projeto LQCViw (*.json)",
                    lambda path: save_project(path, self.calculation.source, self.frame,
-                                             source_job=self.calculation.metadata.get("source_job")), staged=False)
+                                             source_job=self.calculation.metadata.get("source_job"),
+                                             hessian_masses=self.calculation.metadata.get("hessian_masses")), staged=False)
 
     def open_project(self):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir projeto", "", "Projeto LQCViw (*.json)")
         if path:
             try:
-                source, frame, job = read_project(path, include_job=True)
+                source, frame, reader = read_project(path, include_reader=True)
             except (OSError, ValueError) as error:
                 self.statusBar().showMessage(str(error))
             else:
-                self.start_job(source, frame=frame, source_job=job)
+                self.start_job(source, frame=frame, **reader)
 
     def select_mode(self):
         if not self.calculation:
@@ -383,11 +399,11 @@ class Window(QMainWindow):
     def show_file(self, path):
         self.start_job(path)
 
-    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None):
+    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None):
         self.stop_mode()
         self.cancel_job()
         self.ticket += 1
-        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job)
+        job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job, hessian_masses)
         job.signals.progress.connect(self.update_progress)
         job.signals.finished.connect(self.finish_job)
         self.jobs[self.ticket] = job

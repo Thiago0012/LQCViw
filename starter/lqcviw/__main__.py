@@ -20,7 +20,10 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="LQCViw · análise local de química computacional")
     parser.add_argument("path", type=Path)
     parser.add_argument("--job", type=int, help="execução independente em output Gaussian/ORCA concatenado (índice a partir de 1)")
+    parser.add_argument("--normal-modes", action="store_true", help="derivar modos a partir da Hessiana cartesiana do FCHK")
+    parser.add_argument("--masses", nargs="+", type=float, metavar="U", help="massas isotópicas em u na ordem atômica do FCHK")
     actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--vib-thermo", type=float, metavar="K", help="contribuição vibracional harmônica a uma temperatura explícita")
     actions.add_argument("--perceive-bonds", type=int, metavar="CARGA", help="inferir ordens e cargas formais no último quadro de molécula isolada de camada fechada com H explícitos")
     actions.add_argument("--hkl", nargs=3, type=int, help="espaçamento interplanar em Å (POSCAR)")
     actions.add_argument("--charges", metavar="ESQUEMA", help="cargas atômicas extraídas")
@@ -47,6 +50,10 @@ def main(argv=None):
     export = options.molden_density or options.molden_orbital is not None or options.cube_iso is not None or options.nci_density or options.formchk is not None
     if export != (options.output is not None):
         parser.error("use --output junto com --cube-iso, --nci-density, --molden-orbital, --molden-density ou --formchk")
+    if options.masses is not None and not options.normal_modes:
+        parser.error("--masses requer --normal-modes")
+    if options.normal_modes and (export or options.density_integral or options.job is not None):
+        parser.error("--normal-modes requer uma Hessiana FCHK")
     if options.job is not None and (export or options.density_integral):
         parser.error("--job aplica-se à leitura de outputs Gaussian/ORCA")
     try:
@@ -58,13 +65,18 @@ def main(argv=None):
             electrons = integrate_density(read_cube(options.path))
             print(json.dumps({"source": str(options.path), "integrated_electrons": electrons, "method": "finite-box trapezoidal integration"}))
             return 0
-        calculation = load(options.path, source_job=options.job)
+        masses = (options.masses or []) if options.normal_modes else None
+        calculation = load(options.path, source_job=options.job, hessian_masses=masses)
         result = {
             "source": calculation.source, "engine": calculation.engine,
             "atoms": len(calculation.atomic_numbers), "frames": len(calculation.coords_angstrom),
             "status": calculation.status, "properties": calculation.properties,
             "metadata": calculation.metadata,
         }
+        if options.vib_thermo is not None:
+            from .analysis.thermo import vibrational_thermo
+            frequencies = calculation.properties.get("vibfreqs", {}).get("value", [])
+            result["harmonic_vibrational_thermo"] = vibrational_thermo(frequencies, options.vib_thermo)
         if options.perceive_bonds is not None:
             from .model.connectivity import perceive_bond_orders
             result["bond_perception"] = perceive_bond_orders(calculation, len(calculation.coords_angstrom)-1, options.perceive_bonds)

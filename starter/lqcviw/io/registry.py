@@ -9,8 +9,13 @@ from .crystals import read_poscar
 from .xyz import read_xyz
 
 
-def load(path, *, cancel=None, progress=None, source_job=None):
+def load(path, *, cancel=None, progress=None, source_job=None, hessian_masses=None):
     path = Path(path)
+    if hessian_masses is not None:
+        if source_job is not None:
+            raise ValueError("a Hessiana FCHK corresponde a uma única geometria")
+        from .hessian import read_harmonic_calculation
+        return read_harmonic_calculation(path, hessian_masses, cancel=cancel, progress=progress)
     if source_job is not None:
         from .cclib_adapter import read_selected_job
         return read_selected_job(path, source_job, cancel=cancel, progress=progress)

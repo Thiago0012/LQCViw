@@ -1,11 +1,18 @@
 """Save a portable reference to a local calculation and its selected frame."""
 import json
+import math
 import os
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 
-def save_project(path, source, frame, *, source_job=None):
+def _validate_masses(masses):
+    if (not isinstance(masses, list) or len(masses) > 500
+            or any(type(x) not in (int, float) or not math.isfinite(x) or x <= 0 for x in masses)):
+        raise ValueError("massas inválidas no projeto")
+
+
+def save_project(path, source, frame, *, source_job=None, hessian_masses=None):
     path = Path(path)
     reference = os.path.relpath(Path(source).resolve(), path.resolve().parent)
     data = {"schema": 1, "source": reference, "frame": frame}
@@ -13,6 +20,11 @@ def save_project(path, source, frame, *, source_job=None):
         if type(source_job) is not int or source_job < 1:
             raise ValueError("índice de execução inválido")
         data["source_job"] = source_job
+    if hessian_masses is not None:
+        _validate_masses(hessian_masses)
+        if source_job is not None:
+            raise ValueError("leitores de arquivo incompatíveis")
+        data["hessian_masses"] = hessian_masses
     with NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
         temporary = Path(stream.name)
         try:
@@ -24,7 +36,7 @@ def save_project(path, source, frame, *, source_job=None):
             temporary.unlink(missing_ok=True)
 
 
-def read_project(path, *, include_job=False):
+def read_project(path, *, include_job=False, include_reader=False):
     path = Path(path)
     if path.stat().st_size > 64 * 1024:
         raise ValueError("arquivo de projeto excede 64 KiB")
@@ -39,4 +51,11 @@ def read_project(path, *, include_job=False):
     job = data.get("source_job")
     if job is not None and (type(job) is not int or job < 1):
         raise ValueError("índice de execução inválido no projeto")
+    masses = data.get("hessian_masses")
+    if masses is not None:
+        _validate_masses(masses)
+        if job is not None:
+            raise ValueError("leitores de arquivo incompatíveis")
+    if include_reader:
+        return source, data["frame"], {"source_job": job, "hessian_masses": masses}
     return (source, data["frame"], job) if include_job else (source, data["frame"])
