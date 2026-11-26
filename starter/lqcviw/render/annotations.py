@@ -123,7 +123,7 @@ def displacement_arrows(points, vectors):
     mapper.ScalarVisibilityOff()
     actor = vtkActor()
     actor.SetMapper(mapper)
-    actor.GetProperty().SetColor(.12,.42,.77)
+    actor.GetProperty().SetColor(0.12, 0.42, 0.77)
     actor.PickableOff()
     actor.UseBoundsOff()
     return actor
@@ -131,6 +131,7 @@ def displacement_arrows(points, vectors):
 
 def comparison_actor(positions, bonds):
     from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+
     pts = vtkPoints()
     pts.SetData(numpy_to_vtk(np.ascontiguousarray(positions), deep=True))
     mesh = vtkPolyData()
@@ -139,14 +140,16 @@ def comparison_actor(positions, bonds):
     vertices.SetData(1, numpy_to_vtkIdTypeArray(np.arange(len(positions), dtype=np.int64), deep=True))
     mesh.SetVerts(vertices)
     if len(bonds):
-        lines=vtkCellArray()
-        lines.SetData(2,numpy_to_vtkIdTypeArray(np.asarray(bonds,dtype=np.int64)[:,:2].flatten(),deep=True))
+        lines = vtkCellArray()
+        lines.SetData(
+            2, numpy_to_vtkIdTypeArray(np.asarray(bonds, dtype=np.int64)[:, :2].flatten(), deep=True)
+        )
         mesh.SetLines(lines)
-    mapper=vtkPolyDataMapper()
+    mapper = vtkPolyDataMapper()
     mapper.SetInputData(mesh)
-    actor=vtkActor()
+    actor = vtkActor()
     actor.SetMapper(mapper)
-    actor.GetProperty().SetColor(.04,.61,.59)
+    actor.GetProperty().SetColor(0.04, 0.61, 0.59)
     actor.GetProperty().SetLineWidth(3)
     actor.GetProperty().SetPointSize(6)
     actor.GetProperty().LightingOff()

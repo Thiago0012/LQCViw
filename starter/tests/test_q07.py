@@ -27,7 +27,17 @@ def test_molden_water_orbital_and_spin(tmp_path):
     assert grid.values.max() == pytest.approx(-grid.values.min(), rel=1e-4)
     assert grid.values.max() > 0.4
     with pytest.raises(SystemExit):
-        main([str(source), "--molden-orbital", "5", "--spin", "beta", "--output", str(tmp_path / "invalid.cube")])
+        main(
+            [
+                str(source),
+                "--molden-orbital",
+                "5",
+                "--spin",
+                "beta",
+                "--output",
+                str(tmp_path / "invalid.cube"),
+            ]
+        )
     assert not (tmp_path / "invalid.cube").exists()
 
 
@@ -51,3 +61,17 @@ def test_molden_density_electron_count(tmp_path):
     assert electrons == 10
     assert trace == pytest.approx(10, abs=1e-6)
     assert integrate_density(read_cube(output)) == pytest.approx(10, abs=0.02)
+
+
+def test_spin_density_of_unrestricted_dvb(tmp_path):
+    from pathlib import Path
+    from lqcviw.analysis.electronic import molden_density, integrate_density
+    from lqcviw.io.wavefunction import read_cube
+
+    source = Path(__file__).parents[2] / "vendor/cclib/test/io/data/molden5.7_dvb_un_sp.molden"
+    dest = tmp_path / "spin.cube"
+    count, trace = molden_density(source, dest, 80, spin_density=True)
+    grid = read_cube(dest)
+    assert count == 1 and trace == pytest.approx(1, abs=1.0e-5)
+    assert grid.values.min() < 0 < grid.values.max() and "Spin density" in grid.comments[0]
+    assert integrate_density(grid, signed=True) == pytest.approx(1, abs=0.025)

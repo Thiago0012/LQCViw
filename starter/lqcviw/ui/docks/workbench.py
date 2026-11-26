@@ -1,6 +1,7 @@
 """Document navigator and the lower scientific workspace."""
 
 from pathlib import Path
+from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -16,8 +17,19 @@ from PySide6.QtWidgets import (
 from .properties import identity
 
 
+@dataclass
+class Branch:
+    reader: tuple
+    kind: str
+    ids: object
+    values: object
+    start: int
+    end: int
+    spin: int = 0
+
+
 class Explorer(QWidget):
-    activate = Signal(object, str)
+    activate = Signal(object, object)
 
     def __init__(self):
         super().__init__()
@@ -36,7 +48,9 @@ class Explorer(QWidget):
         self.groups = {}
         self.search = search
         search.textChanged.connect(self.filter)
-        self.tree.itemDoubleClicked.connect(self.open_item)
+        self.tree.itemClicked.connect(self.open_item)
+        self.tree.itemActivated.connect(self.open_item)
+        self.tree.itemExpanded.connect(self.expand_items)
 
     def register(self, calc, frame):
         if calc.metadata.get("edited"):
@@ -56,25 +70,117 @@ class Explorer(QWidget):
         item = QTreeWidgetItem(parent, [Path(calc.source).name + (f" · execução {job}" if job else "")])
         self.files[key] = item
         reader = (calc.source, job, masses, neb)
-        item.setData(0, Qt.ItemDataRole.UserRole, (reader, "Estrutura"))
+        item.setData(0, Qt.ItemDataRole.UserRole, (reader, ("summary", None)))
         item.setToolTip(0, str(calc.source))
-        sections = [("Geometrias · " + str(len(calc.coords_angstrom)), "Estrutura")]
-        for prop, title, tab in (
-            ("vibfreqs", "Modos vibracionais", "Vibrações"),
-            ("moenergies", "Orbitais moleculares", "Orbitais"),
-            ("freeenergy", "Termoquímica", "Termodinâmica"),
-            ("vibirs", "Transições IR", "Espectros"),
-            ("scfenergies", "Energias SCF", "Estrutura"),
-        ):
-            if prop in calc.properties:
-                sections.append((title, tab))
-        for title, tab in sections:
-            child = QTreeWidgetItem(item, [title])
-            child.setData(0, Qt.ItemDataRole.UserRole, (reader, tab))
+
+        def tool(title, kind, argument=None, parent=item):
+            node = QTreeWidgetItem(parent, [title])
+            node.setData(0, Qt.ItemDataRole.UserRole, (reader, (kind, argument)))
+            return node
+
+        def branch(title, kind, ids, values=None, spin=0, action=None):
+            node = tool(title, *(action or ("summary", None)))
+            self.lazy(node, Branch(reader, kind, ids, values, 0, len(ids), spin))
+            return node
+
+        n = len(calc.coords_angstrom)
+        branch(f"Geometrias · {n}", "frame", range(n), action=("trajectory", None))
+        rows = calc.metadata.get("geometry_steps", [])
+        if any(row["criteria"] for row in rows):
+            ids = [row["frame"] for row in rows if row["criteria"]]
+            branch("Etapas de otimização", "opt", ids, action=("convergence", None))
+        props = calc.properties
+        if "vibfreqs" in props:
+            values = props["vibfreqs"]["value"]
+            branch(f"Frequências · {len(values)}", "mode", range(len(values)), values, action=("modes", None))
+        if "moenergies" in props:
+            channels = props["moenergies"]["value"]
+            for spin, values in enumerate(channels):
+                label = (" α" if spin == 0 else " β") if len(channels) > 1 else ""
+                branch("Orbitais" + label, "orbital", range(len(values)), values, spin, ("orbitals", None))
+        if any(k in props for k in ("freeenergy", "enthalpy", "zpve", "temperature")):
+            thermo = tool("Termoquímica", "thermo")
+            for key, title in (
+                ("freeenergy", "Gibbs"),
+                ("enthalpy", "Entalpia"),
+                ("zpve", "ZPE"),
+                ("entropy", "Entropia"),
+            ):
+                if key in props:
+                    tool(title, "thermo", key, thermo)
+        for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs")):
+            if key in props:
+                tool("Espectro " + kind, "spectrum", kind)
+        if rows and any(row.get("energy_Eh") is not None for row in rows):
+            ids = [row["frame"] for row in rows if row.get("energy_Eh") is not None]
+            branch(
+                "Energias por geometria",
+                "energy",
+                ids,
+                [rows[i]["energy_Eh"] for i in ids],
+                action=("energies", None),
+            )
+        elif "scfenergies" in props:
+            tool("Resultados SCF", "energies")
+        if calc.metadata.get("scan_frames"):
+            branch("Caminho SCAN", "scan", calc.metadata["scan_frames"], action=("energies", None))
+        paths = {}
+        for row in rows:
+            if "irc" in row:
+                irc = row["irc"]
+                paths.setdefault((irc["direction"], irc["path"]), []).append((row["frame"], irc["point"]))
+        for (direction, path), points in paths.items():
+            ids, labels = zip(*points)
+            branch(f"IRC {direction} · caminho {path}", "irc", ids, labels, action=("energies", None))
+        if "nebenergies" in props or "conformerenergies" in props:
+            branch(
+                "Banda NEB" if "nebenergies" in props else "Confôrmeros CREST",
+                "ensemble",
+                range(n),
+                action=("energies", None),
+            )
         parent.setExpanded(True)
         item.setExpanded(True)
         self.tree.setCurrentItem(item)
         self.filter(self.search.text())
+
+    def lazy(self, node, branch):
+        node.setData(0, Qt.ItemDataRole.UserRole + 1, branch)
+        node.setChildIndicatorPolicy(QTreeWidgetItem.ChildIndicatorPolicy.ShowIndicator)
+
+    def expand_items(self, node):
+        data = node.data(0, Qt.ItemDataRole.UserRole + 1)
+        if not isinstance(data, Branch) or node.childCount():
+            return
+        count = data.end - data.start
+        page = 1
+        while (count + page - 1) // page > 64:
+            page *= 64
+        for pos in range(data.start, data.end, page):
+            end = min(pos + page, data.end)
+            if page > 1:
+                group = QTreeWidgetItem(node, [f"{pos + 1}–{end}"])
+                self.lazy(group, Branch(data.reader, data.kind, data.ids, data.values, pos, end, data.spin))
+                continue
+            index = int(data.ids[pos])
+            value = data.values[pos] if data.values is not None else None
+            argument = (data.spin, index) if data.kind == "orbital" else index
+            if data.kind == "mode":
+                text = f"Modo {index + 1} · " + (
+                    f"{abs(value):.2f}" + (" i" if value < 0 else "") + " cm⁻¹"
+                    if value is not None
+                    else "indisponível"
+                )
+            elif data.kind == "orbital":
+                text = f"MO {index + 1} · " + (f"{value:.4f} eV" if value is not None else "indisponível")
+            elif data.kind == "energy":
+                text = f"Quadro {index + 1} · {value:.8f} Eh"
+            elif data.kind in ("scan", "irc", "ensemble"):
+                text = f"Ponto {value if data.kind == 'irc' else pos + 1} · quadro {index + 1}"
+            else:
+                text = f"Quadro {index + 1}"
+            leaf = QTreeWidgetItem(node, [text])
+            leaf.setData(0, Qt.ItemDataRole.UserRole, (data.reader, (data.kind, argument)))
 
     def open_item(self, item, _column):
         data = item.data(0, Qt.ItemDataRole.UserRole)

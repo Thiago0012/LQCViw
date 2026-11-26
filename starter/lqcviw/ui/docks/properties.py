@@ -1,10 +1,8 @@
 """Scientific properties grouped by scope with an explicit source for each row."""
 
 from collections import Counter
-from pathlib import Path
 import re
 
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QButtonGroup,
     QGridLayout,
@@ -36,13 +34,14 @@ def identity(calc, frame):
         "XYZ": "XYZ",
         "CREST ensemble": "multi-XYZ",
         "xTB": "Output de texto",
-        "FCHK · Hessiana": "FCHK", "ORCA .hess": "Hessiana .hess",
+        "FCHK · Hessiana": "FCHK",
+        "ORCA .hess": "Hessiana .hess",
         "FChk": "FCHK",
         "CUBE": "Gaussian CUBE",
     }.get(calc.engine, calc.engine)
     if meta.get("cclib_version") and calc.engine != "FChk":
         fmt = "Output de texto"
-    engine = meta.get("package") or {"ORCA .hess":"ORCA", "xTB": "xTB", "CREST ensemble": "CREST"}.get(calc.engine)
+    engine = meta.get("package") or {"xTB": "xTB", "CREST ensemble": "CREST"}.get(calc.engine)
     if engine == "FChk":
         engine = None
     origin = parser or "leitor do arquivo"
@@ -88,19 +87,33 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
     add("Estrutura", group, "Quadro", f"{frame + 1} / {len(calc.coords_angstrom)}", "índice da geometria")
     if "nebenergies" in props:
         entry = props["nebenergies"]
-        add("Estrutura", group, "Energia da imagem NEB", f'{entry["value"][frame]:.9g} eV', entry["origin"])
-        prop("Termodinâmica","Banda NEB","Barreira direta discreta","neb_barrier")
-        prop("Termodinâmica","Banda NEB","Barreira reversa discreta","neb_reverse_barrier")
+        add("Estrutura", group, "Energia da imagem NEB", f"{entry['value'][frame]:.9g} eV", entry["origin"])
+        prop("Termodinâmica", "Banda NEB", "Barreira direta discreta", "neb_barrier")
+        prop("Termodinâmica", "Banda NEB", "Barreira reversa discreta", "neb_reverse_barrier")
     steps = meta.get("geometry_steps")
     if steps:
         step = steps[frame]
         if step.get("energy_Eh") is not None:
-            add("Estrutura", group, "Energia do quadro", f'{step["energy_Eh"]:.12g} Eh', step["energy_origin"])
+            add(
+                "Estrutura", group, "Energia do quadro", f"{step['energy_Eh']:.12g} Eh", step["energy_origin"]
+            )
         for key, (value, target, passed) in step["criteria"].items():
-            add("Estrutura", "Convergência", key, f"{value:g} / {target:g} · " + ("atingido" if passed else "em aberto"), "valor e limite impressos no quadro")
+            add(
+                "Estrutura",
+                "Convergência",
+                key,
+                f"{value:g} / {target:g} · " + ("atingido" if passed else "em aberto"),
+                "valor e limite impressos no quadro",
+            )
         if step.get("irc"):
             irc = step["irc"]
-            add("Estrutura", group, "IRC", f'{irc["direction"]} · ponto {irc["point"]}', "Gaussian:Point Number / Path Number")
+            add(
+                "Estrutura",
+                group,
+                "IRC",
+                f"{irc['direction']} · ponto {irc['point']}",
+                "Gaussian:Point Number / Path Number",
+            )
     counts = composition or Counter(ELEMENTS[n] for n in calc.atomic_numbers)
     add(
         "Estrutura",

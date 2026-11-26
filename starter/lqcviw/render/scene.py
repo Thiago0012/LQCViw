@@ -3,7 +3,13 @@
 import numpy as np
 from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
 from vtkmodules.vtkCommonCore import VTK_UNSIGNED_SHORT, vtkIdTypeArray, vtkPoints
-from vtkmodules.vtkCommonDataModel import vtkCellArray, vtkDataObject, vtkDataSetAttributes, vtkMolecule, vtkPolyData
+from vtkmodules.vtkCommonDataModel import (
+    vtkCellArray,
+    vtkDataObject,
+    vtkDataSetAttributes,
+    vtkMolecule,
+    vtkPolyData,
+)
 from vtkmodules.vtkDomainsChemistry import vtkPeriodicTable
 from vtkmodules.vtkDomainsChemistryOpenGL2 import vtkOpenGLMoleculeMapper
 from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper, vtkRenderer
@@ -32,6 +38,7 @@ class Scene:
         material.SetDiffuse(0.73)
         material.SetSpecular(0.30)
         material.SetSpecularPower(32)
+        self.lighting = "Frontal"
         self.atom_scale = 1.0
         self.bond_scale = 1.0
         self.multiple = True
@@ -153,6 +160,26 @@ class Scene:
             self.fast_actor.SetVisibility(active)
         if not active:
             self.window.Render()
+
+    def set_lighting(self, preset):
+        from vtkmodules.vtkRenderingCore import vtkLight
+
+        lights = {
+            "Frontal": [((0, 0, 1), 1.0)],
+            "Estúdio": [((-0.7, 0.9, 1.4), 0.85), ((0.8, -0.25, 1), 0.35)],
+            "Lateral": [((1, 0.45, 0.65), 1.0), ((-0.6, 0, 0.4), 0.18)],
+        }
+        configs = lights[preset]
+        self.renderer.AutomaticLightCreationOff()
+        self.renderer.RemoveAllLights()
+        for position, intensity in configs:
+            light = vtkLight()
+            light.SetLightTypeToCameraLight()
+            light.SetPosition(*position)
+            light.SetFocalPoint(0, 0, 0)
+            light.SetIntensity(intensity)
+            self.renderer.AddLight(light)
+        self.lighting = preset
 
     def apply_style(self):
         getattr(self.mapper, STYLES[self.style])()

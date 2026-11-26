@@ -1,4 +1,5 @@
 """Plots with explicit point-to-frame mappings from the computational output."""
+
 import csv
 from pathlib import Path
 
@@ -18,19 +19,34 @@ def curves(calc, convergence=False):
         for row in rows:
             for name, (value, limit, _) in row["criteria"].items():
                 if limit > 0:
-                    series.setdefault(name, []).append((row["frame"]+1, abs(value)/limit, row["frame"]))
+                    series.setdefault(name, []).append((row["frame"] + 1, abs(value) / limit, row["frame"]))
         return series, "|valor| / limite", "", "Quadro"
     if "nebenergies" in props:
         values = props["nebenergies"]["value"]
-        return {"NEB · última banda": [(i+1,e-values[0],i) for i,e in enumerate(values)]}, "Energia relativa à imagem inicial", "eV", "Imagem NEB"
+        return (
+            {"NEB · última banda": [(i + 1, e - values[0], i) for i, e in enumerate(values)]},
+            "Energia relativa à imagem inicial",
+            "eV",
+            "Imagem NEB",
+        )
     if "conformerenergies" in props:
         values = props["conformerenergies"]["value"]
         energies = relative_eh(values, int(np.argmin(values)))
-        return {"CREST": [(i+1, e, i) for i,e in enumerate(energies)]}, "Energia relativa ao mínimo", "kcal/mol", "Confôrmero"
+        return (
+            {"CREST": [(i + 1, e, i) for i, e in enumerate(energies)]},
+            "Energia relativa ao mínimo",
+            "kcal/mol",
+            "Confôrmero",
+        )
     if "scanenergies" in props:
         values = props["scanenergies"]["value"]
-        indexes = calc.metadata.get("scan_frames", [None]*len(values))
-        return {"SCAN": [(i+1,e,indexes[i]) for i,e in enumerate(values) if e is not None]}, "Energia do SCAN", "eV", "Ponto do SCAN"
+        indexes = calc.metadata.get("scan_frames", [None] * len(values))
+        return (
+            {"SCAN": [(i + 1, e, indexes[i]) for i, e in enumerate(values) if e is not None]},
+            "Energia do SCAN",
+            "eV",
+            "Ponto do SCAN",
+        )
     has_irc = any("irc" in row for row in rows)
     for row in rows:
         if row.get("energy_Eh") is None:
@@ -42,13 +58,20 @@ def curves(calc, convergence=False):
         elif has_irc:
             continue
         else:
-            label, x = row["energy_origin"], row["frame"]+1
-        series.setdefault(label, []).append((x,row["energy_Eh"],row["frame"]))
+            label, x = row["energy_origin"], row["frame"] + 1
+        series.setdefault(label, []).append((x, row["energy_Eh"], row["frame"]))
     if series:
-        return series, "Energia eletrônica", "Eh", "Ponto IRC" if any(s.startswith("IRC") for s in series) else "Quadro"
-    values = props.get("scfenergies",{}).get("value",[])
+        return (
+            series,
+            "Energia eletrônica",
+            "Eh",
+            "Ponto IRC" if any(s.startswith("IRC") for s in series) else "Quadro",
+        )
+    values = props.get("scfenergies", {}).get("value", [])
     if values:
-        series["SCF · sem vínculo de geometria"] = [(i+1,e,None) for i,e in enumerate(values) if e is not None]
+        series["SCF · sem vínculo de geometria"] = [
+            (i + 1, e, None) for i, e in enumerate(values) if e is not None
+        ]
     return series, "Energia SCF", "eV", "Resultado SCF"
 
 
@@ -63,19 +86,19 @@ class FramePlot(QWidget):
         self.frame = frame
         self.convergence = convergence
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(2,2,2,2)
+        layout.setContentsMargins(2, 2, 2, 2)
         bar = QHBoxLayout()
         self.choose = QComboBox()
         self.choose.addItems(self.series)
         bar.addWidget(self.choose)
         self.note = QLabel()
-        bar.addWidget(self.note,1)
+        bar.addWidget(self.note, 1)
         button = QPushButton("Exportar…")
         button.clicked.connect(self.export_dialog)
         bar.addWidget(button)
         layout.addLayout(bar)
         self.plot = pg.PlotWidget(background="w")
-        for side in ("bottom","left"):
+        for side in ("bottom", "left"):
             self.plot.getAxis(side).setTextPen("#233a54")
             self.plot.getAxis(side).enableAutoSIPrefix(False)
         self.plot.setLabel("bottom", self.xlabel)
@@ -87,17 +110,20 @@ class FramePlot(QWidget):
     def draw(self, name):
         self.plot.clear()
         self.points = self.series[name]
-        x,y,frames = zip(*self.points)
-        self.line = self.plot.plot(x,y,pen=pg.mkPen("#3465a4",width=1.5))
-        self.scatter = pg.ScatterPlotItem(x=x,y=y,data=frames,size=9,brush="#2463a6",pen=None)
+        x, y, frames = zip(*self.points)
+        self.line = self.plot.plot(x, y, pen=pg.mkPen("#3465a4", width=1.5))
+        self.scatter = pg.ScatterPlotItem(x=x, y=y, data=frames, size=9, brush="#2463a6", pen=None)
         self.scatter.sigClicked.connect(self.point_clicked)
         self.plot.addItem(self.scatter)
         if self.convergence:
-            self.plot.addItem(pg.InfiniteLine(pos=1,angle=0,pen=pg.mkPen("#9e4230")))
-        self.marker = pg.ScatterPlotItem(size=14,brush=None,pen=pg.mkPen("#cf5f10",width=2))
+            self.plot.addItem(pg.InfiniteLine(pos=1, angle=0, pen=pg.mkPen("#9e4230")))
+        self.marker = pg.ScatterPlotItem(size=14, brush=None, pen=pg.mkPen("#cf5f10", width=2))
         self.plot.addItem(self.marker)
-        self.note.setText("Clique em um ponto para abrir a geometria." if any(f is not None for f in frames)
-                          else "Correspondência entre pontos e geometrias indisponível.")
+        self.note.setText(
+            "Clique em um ponto para abrir a geometria."
+            if any(f is not None for f in frames)
+            else "Correspondência entre pontos e geometrias indisponível."
+        )
         self.sync_frame(self.frame)
 
     def point_clicked(self, _item, points, _event=None):
@@ -106,26 +132,31 @@ class FramePlot(QWidget):
 
     def sync_frame(self, frame):
         self.frame = frame
-        matches = [(x,y) for x,y,f in self.points if f == frame]
-        self.marker.setData([p[0] for p in matches],[p[1] for p in matches])
+        matches = [(x, y) for x, y, f in self.points if f == frame]
+        self.marker.setData([p[0] for p in matches], [p[1] for p in matches])
 
     def export_to(self, target):
         suffix = Path(target).suffix.lower()
         if suffix == ".csv":
             with Path(target).open("w", newline="", encoding="utf8") as out:
                 writer = csv.writer(out)
-                writer.writerow(["série",self.xlabel,self.ylabel,self.unit or "adimensional","quadro (base 1)"])
+                writer.writerow(
+                    ["série", self.xlabel, self.ylabel, self.unit or "adimensional", "quadro (base 1)"]
+                )
                 for name, points in self.series.items():
-                    for x,y,f in points:
-                        writer.writerow([name,x,y,self.unit or "1","" if f is None else f+1])
-        elif suffix in (".svg",".png"):
+                    for x, y, f in points:
+                        writer.writerow([name, x, y, self.unit or "1", "" if f is None else f + 1])
+        elif suffix in (".svg", ".png"):
             from pyqtgraph.exporters import ImageExporter, SVGExporter
+
             (SVGExporter if suffix == ".svg" else ImageExporter)(self.plot.plotItem).export(str(target))
         else:
             raise ValueError("use uma extensão CSV, SVG ou PNG")
 
     def export_dialog(self):
-        path,_ = QFileDialog.getSaveFileName(self,"Exportar perfil","","Tabela (*.csv);;Vetor (*.svg);;Imagem (*.png)")
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Exportar perfil", "", "Tabela (*.csv);;Vetor (*.svg);;Imagem (*.png)"
+        )
         if path:
             try:
                 self.export_to(path)

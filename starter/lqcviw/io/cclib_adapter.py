@@ -122,6 +122,12 @@ def read_cclib(path, *, cancel=None, progress=None):
             mapping = scan_frames(data)
             if mapping:
                 metadata["scan_frames"] = mapping
+    if engine == "Gaussian" and hasattr(data,"vibdisps") and hasattr(data,"vibfreqs"):
+        from .reaction_paths import gaussian_vibration_frame
+        verified = gaussian_vibration_frame(path,data,stream.standard_orientation,cancel)
+        if verified is not None:
+            metadata["vibration_frame"] = verified
+            metadata["vibration_frame_origin"] = "Gaussian: orientação e frequências da seção harmônica conferidas"
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
     return Calculation(
         str(path), metadata.get("package", type(parser).__name__),

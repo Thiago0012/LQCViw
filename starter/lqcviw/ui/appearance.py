@@ -24,6 +24,10 @@ def edit_appearance(window):
     style.addItems(STYLES)
     style.setCurrentText(scene.style)
     form.addRow("Estilo", style)
+    lighting = QComboBox()
+    lighting.addItems(["Frontal", "Estúdio", "Lateral"])
+    lighting.setCurrentText(scene.lighting)
+    form.addRow("Iluminação", lighting)
 
     def number(title, value, minimum, maximum):
         box = QDoubleSpinBox()
@@ -82,6 +86,7 @@ def edit_appearance(window):
         labels.isChecked(),
     )
     scene.apply_style()
+    scene.set_lighting(lighting.currentText())
     scene.actor.GetProperty().SetSpecular(gloss.value())
     scene.renderer.SetUseFXAA(aa.isChecked())
     window.viewer.axes.SetEnabled(axes.isChecked())
@@ -105,6 +110,7 @@ def save_appearance(settings, viewer):
         json.dumps(
             {
                 "style": scene.style,
+                "lighting": scene.lighting,
                 "atoms": scene.atom_scale,
                 "bonds": scene.bond_scale,
                 "multiple": scene.multiple,
@@ -131,6 +137,7 @@ def restore_appearance(settings, viewer):
         scene.bond_scale = max(0.2, min(3.0, float(saved["bonds"])))
         scene.style, scene.multiple, scene.all_labels = saved["style"], saved["multiple"], saved["labels"]
         scene.apply_style()
+        scene.set_lighting(saved.get("lighting", "Frontal"))
         scene.actor.GetProperty().SetSpecular(saved["gloss"])
         scene.renderer.SetUseFXAA(saved["fxaa"])
         scene.renderer.SetBackground(*saved["background"])

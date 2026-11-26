@@ -30,7 +30,7 @@ def test_window_pick_render_and_export(tmp_path, desktop_settings):
             scene.renderer.WorldToDisplay()
             x, y, _ = scene.renderer.GetDisplayPoint()
             scale = window.viewer.devicePixelRatioF()
-            event = QPoint(round(x/scale), round((scene.window.GetSize()[1]-1-y)/scale))
+            event = QPoint(round(x / scale), round((scene.window.GetSize()[1] - 1 - y) / scale))
             QTest.mouseClick(window.viewer, Qt.MouseButton.LeftButton, pos=event)
         assert window.selected == [1, 2]
         assert "0.9572" in window.statusBar().currentMessage()
@@ -39,8 +39,8 @@ def test_window_pick_render_and_export(tmp_path, desktop_settings):
         write_png(output, scene.window, scale=2, dpi=450, transparent=True)
         with Image.open(output) as image:
             assert image.size == tuple(v * 2 for v in scene.window.GetSize())
-            assert image.info["dpi"][0] == pytest.approx(450, abs=.1)
-            assert image.getchannel("A").getextrema() == (0,255)
+            assert image.info["dpi"][0] == pytest.approx(450, abs=0.1)
+            assert image.getchannel("A").getextrema() == (0, 255)
             assert np.ptp(np.asarray(image.convert("RGB")), axis=(0, 1)).max() > 20
     finally:
         window.close()
@@ -75,7 +75,7 @@ def test_surface_and_raman_plot_in_desktop(corpus, desktop_settings):
         window.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
         wait_for_jobs()
         window.show_spectrum("Raman")
-        curve, = window.results.currentWidget().listDataItems()
+        (curve,) = window.results.currentWidget().listDataItems()
         grid, intensity = curve.getData()
         assert np.all(np.diff(grid) > 0) and intensity.max() > 0
     finally:
@@ -96,17 +96,19 @@ def test_aluminium_trajectory_desktop(tmp_path, desktop_settings):
     elements = ["Al" if i in (1, 9, 18) else "O" if i == 20 else "H" for i in range(1, 25)]
     with path.open("w") as out:
         for frame in range(52):
-            print(24, f"Coordinates from ORCA-job fixture E {-1-frame*.01:.2f}", sep="\n", file=out)
+            print(24, f"Coordinates from ORCA-job fixture E {-1 - frame * 0.01:.2f}", sep="\n", file=out)
             for i, symbol in enumerate(elements):
-                print(symbol, 2*(i%6), 2*(i//6), 0.01*frame*(i%2), file=out)
+                print(symbol, 2 * (i % 6), 2 * (i // 6), 0.01 * frame * (i % 2), file=out)
 
     app = QApplication.instance() or QApplication([])
     w = Window()
+
     def wait_jobs():
         limit = monotonic() + 15
         while w.jobs and monotonic() < limit:
             QTest.qWait(15)
         assert not w.jobs, w.statusBar().currentMessage()
+
     w.show()
     try:
         w.show_file(path)
@@ -122,7 +124,10 @@ def test_aluminium_trajectory_desktop(tmp_path, desktop_settings):
         w.pick_atom(18)
         scene = w.viewer.scene
         assert sum(x.IsA("vtkFollower") for x in scene.extras) == 2
-        rows = {key: (value, source) for _,key,value,source in summaries(w.calculation, w.frame, w.selected)["Estrutura"]}
+        rows = {
+            key: (value, source)
+            for _, key, value, source in summaries(w.calculation, w.frame, w.selected)["Estrutura"]
+        }
         assert rows["Formato"][0] == "XYZ" and rows["Programa"][0] == "ORCA"
         assert rows["Método"][0] == "Indisponível" and "comentário" in rows["Programa"][1]
         assert rows["Energia do quadro"][0] == "-1.51 (unidade não indicada)"
@@ -143,7 +148,7 @@ def test_aluminium_trajectory_desktop(tmp_path, desktop_settings):
         assert w.frame > 1 and not w.play_timer.isActive()
         w.track_controls[4].click()
         wait_jobs()
-        assert w.frame == 51 and w.selected == [20,18]
+        assert w.frame == 51 and w.selected == [20, 18]
         w.show_file(Path(__file__).parents[1] / "examples/water.xyz")
         wait_jobs()
         assert len(w.explorer.files) == 2
@@ -162,51 +167,57 @@ def test_graph_to_geometry_and_vibration_controls(corpus, tmp_path, desktop_sett
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
     from lqcviw.gui import Window
+
     app = QApplication.instance() or QApplication([])
     window = Window()
 
     def wait_jobs():
-        end = monotonic()+20
-        while window.jobs and monotonic()<end:
+        end = monotonic() + 20
+        while window.jobs and monotonic() < end:
             QTest.qWait(20)
         assert not window.jobs and window.calculation is not None, window.statusBar().currentMessage()
 
     window.show()
     try:
-        window.show_file(corpus/"Gaussian/basicGaussian09/dvb_scan.log")
+        window.show_file(corpus / "Gaussian/basicGaussian09/dvb_scan.log")
         wait_jobs()
         window.show_energies()
         graph = window.results.currentWidget()
         app.processEvents()
         graph.plot.autoRange()
-        spot=graph.scatter.points()[1]
-        pos=graph.plot.mapFromScene(graph.scatter.mapToScene(spot.pos()))
+        spot = graph.scatter.points()[1]
+        pos = graph.plot.mapFromScene(graph.scatter.mapToScene(spot.pos()))
         QTest.mouseClick(graph.plot.viewport(), Qt.MouseButton.LeftButton, pos=pos)
         wait_jobs()
-        assert window.frame == 5 and graph.marker.points()[0].pos().x()==2
-        graph.export_to(tmp_path/'scan.csv')
-        assert len((tmp_path/'scan.csv').read_text().splitlines())==14
-        graph.export_to(tmp_path/'scan.svg')
-        assert "<svg" in (tmp_path/'scan.svg').read_text()
+        assert window.frame == 5 and graph.marker.points()[0].pos().x() == 2
+        graph.export_to(tmp_path / "scan.csv")
+        assert len((tmp_path / "scan.csv").read_text().splitlines()) == 14
+        graph.export_to(tmp_path / "scan.svg")
+        assert "<svg" in (tmp_path / "scan.svg").read_text()
         window.show_energies(True)
         assert window.results.currentWidget().convergence
-        window.show_file(corpus/"ORCA/basicORCA5.0/dvb_ir.out")
+        window.show_file(corpus / "ORCA/basicORCA5.0/dvb_ir.out")
         wait_jobs()
         window.select_mode()
-        panel=window.mode_panel
-        assert panel.table.rowCount()==len(window.calculation.properties["vibfreqs"]["value"])
+        panel = window.mode_panel
+        assert panel.table.rowCount() == len(window.calculation.properties["vibfreqs"]["value"])
         panel.table.selectRow(2)
-        panel.amplitude.setValue(.6)
+        panel.amplitude.setValue(0.6)
         panel.arrows.setChecked(True)
         assert window.vector_actor is not None
-        assert np.max(np.linalg.norm(window.visual_displacement(panel),axis=1))==pytest.approx(.6)
+        assert np.max(np.linalg.norm(window.visual_displacement(panel), axis=1)) == pytest.approx(0.6)
         panel.play.click()
         QTest.qWait(130)
         assert window.mode_timer.isActive()
-        assert np.max(np.abs(window.viewer.scene.positions-window.calculation.coords_angstrom[window.frame]))>0
+        assert (
+            np.max(np.abs(window.viewer.scene.positions - window.calculation.coords_angstrom[window.frame]))
+            > 0
+        )
         panel.play.click()
         assert not window.mode_timer.isActive()
-        np.testing.assert_allclose(window.viewer.scene.positions,window.calculation.coords_angstrom[window.frame])
+        np.testing.assert_allclose(
+            window.viewer.scene.positions, window.calculation.coords_angstrom[window.frame]
+        )
         panel.open_spectrum("IR")
         assert window.results.currentWidget().listDataItems()
     finally:
@@ -215,37 +226,40 @@ def test_graph_to_geometry_and_vibration_controls(corpus, tmp_path, desktop_sett
 
 
 @pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
-def test_desktop_comparison_charges_and_thermo(corpus,desktop_settings,monkeypatch):
+def test_desktop_comparison_charges_and_thermo(corpus, desktop_settings, monkeypatch):
     from PySide6.QtTest import QTest
-    from PySide6.QtWidgets import QApplication,QInputDialog
+    from PySide6.QtWidgets import QApplication, QInputDialog
     from lqcviw.gui import Window
-    app=QApplication.instance() or QApplication([])
-    w=Window()
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+
     def wait_jobs():
-        end=monotonic()+20
-        while w.jobs and monotonic()<end:
+        end = monotonic() + 20
+        while w.jobs and monotonic() < end:
             QTest.qWait(10)
         assert not w.jobs
+
     w.show()
     try:
-        w.show_file(corpus/"ORCA/basicORCA5.0/dvb_gopt.out")
+        w.show_file(corpus / "ORCA/basicORCA5.0/dvb_gopt.out")
         wait_jobs()
         w.start_job(w.calculation.source, w.calculation, 0, compare=True)
         wait_jobs()
         assert w.overlay_actor and "RMSD" in w.overlay_panel.toPlainText()
-        assert w.frame==3 and w.calculation.engine=="ORCA"
+        assert w.frame == 3 and w.calculation.engine == "ORCA"
         w.go_frame(0)
         wait_jobs()
         assert w.overlay_actor is None
-        w.show_file(corpus/"Gaussian/basicGaussian09/dvb_raman.out")
+        w.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
         wait_jobs()
         w.show_thermo()
-        panel=w.results.currentWidget()
+        panel = w.results.currentWidget()
         panel.compute.click()
         assert "modos positivos" in panel.note.text()
-        schemes=w.calculation.properties["atomcharges"]["value"]
-        scheme=next(iter(schemes))
-        monkeypatch.setattr(QInputDialog,"getItem",lambda *a,**kw:(scheme,True))
+        schemes = w.calculation.properties["atomcharges"]["value"]
+        scheme = next(iter(schemes))
+        monkeypatch.setattr(QInputDialog, "getItem", lambda *a, **kw: (scheme, True))
         w.show_charges()
         assert str(schemes[scheme][0]) in w.results.currentWidget().toPlainText()
     finally:
@@ -258,26 +272,93 @@ def test_desktop_molden_field_and_energy_profile(corpus, tmp_path, desktop_setti
     from PySide6.QtTest import QTest
     from PySide6.QtWidgets import QApplication
     from lqcviw.gui import Window
-    app=QApplication.instance() or QApplication([])
-    w=Window()
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
     w.show()
     try:
-        files=[str(corpus/f"Gaussian/basicGaussian09/dvb_{suffix}.out") for suffix in ("ir","raman")]
-        w.start_job(files[0],profile=(files,"freeenergy"))
-        end=monotonic()+25
-        while w.jobs and monotonic()<end:
+        files = [str(corpus / f"Gaussian/basicGaussian09/dvb_{suffix}.out") for suffix in ("ir", "raman")]
+        w.start_job(files[0], profile=(files, "freeenergy"))
+        end = monotonic() + 25
+        while w.jobs and monotonic() < end:
             QTest.qWait(20)
-        profile=w.results.currentWidget()
-        assert len(profile.values)==2
+        profile = w.results.currentWidget()
+        assert len(profile.values) == 2
         profile.ref.setCurrentIndex(1)
-        assert profile.values[1]==0
-        molden=corpus.parent/"test/io/data/molden5.7_water_mp2.molden"
-        out=tmp_path/"orbital.cube"
-        w.start_field(molden,out,["--molden-orbital","1","--grid-points","12"],True)
-        end=monotonic()+40
-        while (w.calculation is None or w.calculation.source!=str(out)) and monotonic()<end:
+        assert profile.values[1] == 0
+        molden = corpus.parent / "test/io/data/molden5.7_water_mp2.molden"
+        out = tmp_path / "orbital.cube"
+        w.start_field(molden, out, ["--molden-orbital", "1", "--grid-points", "12"], True)
+        end = monotonic() + 40
+        while (w.calculation is None or w.calculation.source != str(out)) and monotonic() < end:
             QTest.qWait(20)
-        assert w.calculation and w.calculation.volume.values.shape==(12,12,12),w.statusBar().currentMessage()
+        assert w.calculation and w.calculation.volume.values.shape == (12, 12, 12), (
+            w.statusBar().currentMessage()
+        )
+    finally:
+        w.close()
+        app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_explorer_routes_individual_results_across_documents(corpus, desktop_settings):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    w.show()
+
+    def wait_jobs():
+        limit = monotonic() + 20
+        while w.jobs and monotonic() < limit:
+            QTest.qWait(15)
+        assert not w.jobs
+
+    def branch(file, title):
+        return next(
+            file.child(i) for i in range(file.childCount()) if file.child(i).text(0).startswith(title)
+        )
+
+    def click(item):
+        tree = w.explorer.tree
+        tree.scrollToItem(item)
+        app.processEvents()
+        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=tree.visualItemRect(item).center())
+        wait_jobs()
+
+    try:
+        w.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
+        wait_jobs()
+        file = w.explorer.groups["Gaussian"].child(0)
+        modes = branch(file, "Frequências")
+        assert modes.childCount() == 0
+        modes.setExpanded(True)
+        assert modes.childCount() == 54
+        click(modes.child(3))
+        assert w.mode_panel.table.currentRow() == 3
+        orbitals = branch(file, "Orbitais")
+        orbitals.setExpanded(True)
+        if orbitals.child(0).childIndicatorPolicy() == orbitals.ChildIndicatorPolicy.ShowIndicator:
+            orbitals = orbitals.child(0)
+            orbitals.setExpanded(True)
+        click(orbitals.child(2))
+        assert "MO 3" in w.results.currentWidget().note.text()
+        thermo = branch(file, "Termoquímica")
+        thermo.setExpanded(True)
+        click(thermo.child(0))
+        assert w.results.currentWidget().table.currentItem().text(0) == "Gibbs"
+        w.show_file(corpus / "Gaussian/basicGaussian09/dvb_scan.log")
+        wait_jobs()
+        scanfile = w.explorer.groups["Gaussian"].child(1)
+        scan = branch(scanfile, "Caminho SCAN")
+        scan.setExpanded(True)
+        click(scan.child(2))
+        assert w.frame == 10 and w.results.currentWidget().frame == 10
+        click(modes.child(1))
+        assert w.mode_panel.table.currentRow() == 1 and w.calculation.source.endswith("dvb_raman.out")
     finally:
         w.close()
         app.processEvents()
