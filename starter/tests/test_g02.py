@@ -251,3 +251,33 @@ def test_desktop_comparison_charges_and_thermo(corpus,desktop_settings,monkeypat
     finally:
         w.close()
         app.processEvents()
+
+
+@pytest.mark.skipif(not os.environ.get("DISPLAY"), reason="requer uma janela Qt/VTK real")
+def test_desktop_molden_field_and_energy_profile(corpus, tmp_path, desktop_settings):
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    app=QApplication.instance() or QApplication([])
+    w=Window()
+    w.show()
+    try:
+        files=[str(corpus/f"Gaussian/basicGaussian09/dvb_{suffix}.out") for suffix in ("ir","raman")]
+        w.start_job(files[0],profile=(files,"freeenergy"))
+        end=monotonic()+25
+        while w.jobs and monotonic()<end:
+            QTest.qWait(20)
+        profile=w.results.currentWidget()
+        assert len(profile.values)==2
+        profile.ref.setCurrentIndex(1)
+        assert profile.values[1]==0
+        molden=corpus.parent/"test/io/data/molden5.7_water_mp2.molden"
+        out=tmp_path/"orbital.cube"
+        w.start_field(molden,out,["--molden-orbital","1","--grid-points","12"],True)
+        end=monotonic()+40
+        while (w.calculation is None or w.calculation.source!=str(out)) and monotonic()<end:
+            QTest.qWait(20)
+        assert w.calculation and w.calculation.volume.values.shape==(12,12,12),w.statusBar().currentMessage()
+    finally:
+        w.close()
+        app.processEvents()

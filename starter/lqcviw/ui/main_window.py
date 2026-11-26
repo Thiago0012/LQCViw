@@ -38,6 +38,7 @@ class LoadSignals(QObject):
 class LoadJob(QRunnable):
     def __init__(self, ticket, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, analyze_contacts=False, neb_images=None):
         super().__init__()
+        self.profile = None
         self.compare_with = None
         self.neb_images = neb_images
         self.analyze_contacts = analyze_contacts
@@ -56,6 +57,16 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.profile:
+                from ..analysis.thermo import relative_profile
+                paths, key = self.profile
+                records = []
+                for i, path in enumerate(paths):
+                    self.cancel.check()
+                    records.append(load(path,cancel=self.cancel,progress=lambda f: self.report(100*i/len(paths),100/len(paths),f)))
+                relative_profile(records,key,0,True)
+                self.signals.finished.emit(self.ticket,(records,key),"")
+                return
             calculation = self.calculation
             if calculation is None:
                 calculation = load(
@@ -129,6 +140,7 @@ class Window(QMainWindow):
         self.left = self._dock("Projeto", self.explorer, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.right = self._dock("Propriedades científicas", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
         self.results = Results()
+        self.field_job = None
         self.overlay_actor = None
         self.overlay_panel = None
         self.mode_panel = None
@@ -254,6 +266,7 @@ class Window(QMainWindow):
         menus["Análise"].addAction("Comparar com outro quadro…", self.compare_frame)
         menus["Análise"].addAction("Comparar com outro arquivo…", self.compare_file)
         menus["Análise"].addAction("Termoquímica", self.show_thermo)
+        menus["Análise"].addAction("Comparar energias de cálculos…", self.profile_dialog)
         menus["Análise"].addAction("Cargas atômicas…", self.show_charges)
         menus["Análise"].addAction("Convergência da otimização", lambda: self.show_energies(True))
         menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
@@ -261,6 +274,11 @@ class Window(QMainWindow):
             menus["Análise"].addAction(
                 f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind)
             )
+        fields = menus["Análise"].addMenu("Campos eletrônicos")
+        from .docks.orbitals import choose_field
+        for kind, title in (("Orbital","Orbital Molden → CUBE…"),("Densidade","Densidade total Molden → CUBE…"),
+                            ("NCI","Amostras NCI da densidade → CSV…")):
+            fields.addAction(title,lambda checked=False,k=kind: choose_field(self,k))
         menus["Ferramentas"].addAction("Ajustar à janela", self.reset_camera)
         menus["Ferramentas"].addAction("Representação molecular…", self.appearance)
         menus["Ajuda"].addAction("Diagnóstico gráfico", self.diagnostics)
@@ -542,6 +560,30 @@ class Window(QMainWindow):
             else:
                 self.start_job(source, frame=frame, **reader)
 
+    def start_field(self, source, destination, arguments, reopen):
+        from .docks.orbitals import FieldJob
+        if self.field_job is not None:
+            self.results.remove_result(self.results.indexOf(self.field_job))
+        try:
+            self.field_job=FieldJob(self,source,destination,arguments,reopen)
+        except (OSError,ValueError) as error:
+            self.statusBar().showMessage(str(error))
+            return
+        self.set_analysis("Campo eletrônico",self.field_job)
+
+    def profile_dialog(self):
+        paths,_ = QFileDialog.getOpenFileNames(self,"Perfis de uma espécie com composição e nível de teoria comuns","","Cálculos (*.out *.log)")
+        if len(paths)<2:
+            return
+        quantities={"Gibbs":"freeenergy","Entalpia":"enthalpy","Última energia SCF":"scfenergies"}
+        label,ok=QInputDialog.getItem(self,"Perfil de energias","Grandeza",list(quantities),editable=False)
+        if not ok:
+            return
+        answer=QMessageBox.question(self,"Condições dos cálculos","Conferiu nos outputs o mesmo meio, estado padrão, ECP, dispersão e protocolo eletrônico? O programa também verifica a composição e os metadados disponíveis.",
+                                    QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, QMessageBox.StandardButton.No)
+        if answer==QMessageBox.StandardButton.Yes:
+            self.start_job(paths[0], profile=(paths,quantities[label]))
+
     def show_thermo(self):
         if self.calculation is not None:
             from .docks.thermo import Thermochemistry
@@ -586,6 +628,9 @@ class Window(QMainWindow):
             self.viewer.scene.window.Render()
 
     def result_closing(self, widget):
+        if widget is self.field_job:
+            widget.cancel()
+            self.field_job=None
         if widget is self.overlay_panel:
             self.clear_overlay()
             self.overlay_panel = None
@@ -718,13 +763,14 @@ class Window(QMainWindow):
     def show_file(self, path):
         self.start_job(path)
 
-    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, neb_images=None, compare=False):
+    def start_job(self, path, calculation=None, frame=None, isovalue=None, source_job=None, hessian_masses=None, neb_images=None, compare=False, profile=None):
         self.stop_mode()
         if calculation is not self.calculation or calculation is None:
             self.stop_play()
         self.cancel_job()
         self.ticket += 1
         job = LoadJob(self.ticket, path, calculation, frame, isovalue, source_job, hessian_masses, self.contacts_action.isChecked(), neb_images)
+        job.profile = profile
         if compare:
             self.stop_play()
             job.compare_with = (self.calculation, self.frame, self.current_bonds)
@@ -763,6 +809,11 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.profile:
+            from .docks.thermo import EnergyProfile
+            self.set_analysis("Perfil comparativo", EnergyProfile(*result))
+            self.statusBar().showMessage("Perfil comparativo calculado em kcal/mol")
             return
         if job and job.compare_with is not None:
             from ..render.annotations import comparison_actor
@@ -890,6 +941,8 @@ class Window(QMainWindow):
         self.settings.setValue("layout-v2", getattr(self, "canvas_layout", None) or self.saveState())
         self.play_timer.stop()
         self.closed = True
+        if self.field_job:
+            self.field_job.cancel()
         self.mode_timer.stop()
         for job in self.jobs.values():
             job.cancel.cancel()

@@ -223,5 +223,19 @@
       "potencial eletrostático, densidade de spin validada, RMN, QTAIM, ELF, LOL e IGMH",
       "trajetórias periódicas avançadas, editor por fragmentos, animações e formatos vetoriais"
     ]
+  },
+  "dev3_em_desenvolvimento": {
+    "baseline": "a755f9e23898bd0b5f86710d23f7f71371d22a36",
+    "suíte_fonte": 63,
+    "implementado": [
+      "SCAN e convergência por geometria verificada, ORCA OUT/HESS, vetores e espectros",
+      "NEB ASE, sobreposição e diferenças de conectividade",
+      "perfil termoquímico comparativo, geração Molden/CUBE e NCI sob demanda"
+    ],
+    "em_verificação": [
+      "navegação individual pela árvore",
+      "Opt+Freq e estados de transição",
+      "pacote instalável dev3"
+    ]
   }
 }

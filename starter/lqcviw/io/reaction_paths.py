@@ -38,12 +38,14 @@ def read_steps(path, data, *, orca, standard, cancel=None):
     header = "CARTESIAN COORDINATES (ANGSTROEM)" if orca else (
         "Standard orientation:" if standard else "Input orientation:")
     records, current, direction = [], None, None
+    pending_irc = None
     with path.open(encoding="utf8", errors="replace") as lines:
         try:
             for i, line in enumerate(lines):
                 if cancel and i % 1024 == 0:
                     cancel.check()
                 if line.strip() == header:
+                    pending_irc = None
                     frame = len(records)
                     if frame >= len(data.atomcoords):
                         # Gaussian sometimes prints the converged orientation again without a new step.
@@ -75,9 +77,16 @@ def read_steps(path, data, *, orca, standard, cancel=None):
                 if "Point Number:" in line:
                     match = _POINT.search(line)
                     if match and direction:
-                        current["irc"] = {"point": int(match[1]), "path": int(match[2]), "direction": direction}
-                if "NET REACTION COORDINATE UP TO THIS POINT" in line and "irc" in current:
-                    current["irc"]["coordinate_printed"] = number(line.split("=")[-1].strip())
+                        pending_irc = {"point": int(match[1]), "path": int(match[2]), "direction": direction}
+                        if pending_irc["point"] == 0:
+                            current["irc"] = pending_irc
+                if pending_irc and line.strip() == "Cartesian Coordinates (Ang):":
+                    if not coordinates_match(lines, data.atomnos, data.atomcoords[current["frame"]], orca=False):
+                        pending_irc = None
+                if "NET REACTION COORDINATE UP TO THIS POINT" in line and pending_irc:
+                    pending_irc["coordinate_printed"] = number(line.split("=")[-1].strip())
+                    current["irc"] = pending_irc
+                    pending_irc = None
         except (IndexError, ValueError, StopIteration):
             return []
     return records if len(records) == len(data.atomcoords) else []

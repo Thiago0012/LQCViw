@@ -89,5 +89,16 @@
       "LICENSE": "21d7520250857d24adf0fbf80e01c966d8bae2a2d797f14cc038baf237cfe599"
     },
     "license_review": "root_files_reviewed"
+  },
+  "Critic2": {
+    "url": "https://github.com/aoterodelaroza/critic2.git",
+    "commit": "1f8a6056a2cb22232aae1a1e4555ccdb64213596",
+    "tag": "1.7",
+    "license": "GPL-3.0-or-later (autocp)",
+    "license_sha256": {
+      "COPYING": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903",
+      "LICENSE": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    "license_review": "root_license_verified"
   }
 }

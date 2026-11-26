@@ -48,3 +48,62 @@ class Thermochemistry(QWidget):
                             ("Cv_vib_J_mol_K","Cv vibracional","J/(mol·K)")):
             self.table.addTopLevelItem(QTreeWidgetItem([label,f"{result[key]:.8g}",unit,"LQCViw · oscilador harmônico"]))
         self.note.setText(f'{result["modes"]} modos positivos · {self.temperature.value():g} K')
+
+
+class EnergyProfile(QWidget):
+    def __init__(self, calculations, key):
+        from pathlib import Path
+        import pyqtgraph as pg
+        from PySide6.QtWidgets import QComboBox
+        from ...analysis.thermo import relative_profile
+
+        super().__init__()
+        self.calculations = calculations
+        self.key = key
+        self.names = [Path(c.source).name for c in calculations]
+        self.values = relative_profile(calculations, key, 0, True)
+        layout = QFormLayout(self)
+        self.ref = QComboBox()
+        self.ref.addItems(self.names)
+        layout.addRow("Referência",self.ref)
+        self.plot = pg.PlotWidget(background="w")
+        layout.addRow(self.plot)
+        self.plot.setLabel("left", {"freeenergy":"ΔG","enthalpy":"ΔH","scfenergies":"ΔE SCF"}[key], units="kcal/mol")
+        self.plot.getAxis("bottom").setTicks([list(enumerate(self.names,1))])
+        self.note=QLabel()
+        layout.addRow(self.note)
+        export=QPushButton("Exportar perfil…")
+        export.clicked.connect(self.export_dialog)
+        layout.addRow(export)
+        self.ref.currentIndexChanged.connect(self.draw)
+        self.draw(0)
+
+    def draw(self, reference):
+        from ...analysis.thermo import relative_profile
+        self.values=relative_profile(self.calculations,self.key,reference,True)
+        self.plot.clear()
+        self.plot.plot(range(1,len(self.values)+1),self.values,pen="#3465a4",symbol="o")
+        self.note.setText("Diferenças molares em relação a "+self.names[reference]+" · condições conferidas pelo usuário.")
+
+    def export_dialog(self):
+        import csv
+        from pathlib import Path
+        from PySide6.QtWidgets import QFileDialog
+        from pyqtgraph.exporters import SVGExporter,ImageExporter
+        path,_=QFileDialog.getSaveFileName(self,"Exportar perfil comparativo","","Tabela (*.csv);;Vetor (*.svg);;Imagem (*.png)")
+        if not path:
+            return
+        try:
+            suffix=Path(path).suffix.lower()
+            if suffix==".csv":
+                with Path(path).open("w",encoding="utf8",newline="") as fh:
+                    writer=csv.writer(fh)
+                    writer.writerow(["fonte","propriedade","referência","diferença (kcal/mol)"])
+                    for c,v in zip(self.calculations,self.values):
+                        writer.writerow([c.source,self.key,self.calculations[self.ref.currentIndex()].source,v])
+            elif suffix in (".svg",".png"):
+                (SVGExporter if suffix==".svg" else ImageExporter)(self.plot.plotItem).export(path)
+            else:
+                raise ValueError("selecione CSV, PNG ou SVG")
+        except (ValueError,OSError) as error:
+            self.note.setText(str(error))
