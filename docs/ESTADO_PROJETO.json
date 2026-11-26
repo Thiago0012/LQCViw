@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev2. Comparação direta dev1/dev2 em Wayland e XWayland, regressão 24 átomos/52 quadros e 55 testes de desenvolvimento.",
+  "checkpoint": "0.1.0.dev3 para testes no Ubuntu. 65 testes aprovados no checkout e na instalação da wheel, navegação científica Qt/VTK verificada.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349",
+  "implementation_commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -12,17 +12,18 @@
     "packaging/wheels/SHA256SUMS",
     "packaging/sbom.cdx.json",
     "docs/AUDITORIA_FONTES.md",
-    "docs/MELHORIAS-0.1.0.dev2.md"
+    "docs/MELHORIAS-0.1.0.dev2.md",
+    "docs/MELHORIAS-0.1.0.dev3.md"
   ],
-  "next_action": "Associar curvas a quadros somente com vínculo demonstrável, expor modos e análises pela GUI, ampliar corpus de Hessianas, IRC/NEB e fechar pendências por ID.",
+  "next_action": "Validar pares IRC e formatos NEB nativos, ampliar convenções de função de onda e construir comparação QTAIM externa. Medir a dev3 no hardware do LQC.",
   "phase_checkpoints": {
-    "F0": "Seis fontes prioritárias e três especializadas fixadas. SBOM das wheels, avisos e ADR com benchmark. Auditoria interna das distribuições aberta.",
-    "F1": "Dev1 abriu o arquivo real no Ryzen com XCB. Dev2 reproduziu e corrigiu o BadWindow na nuvem, com trajetória, seleção, medidas e estilos. Validação física da dev2 pendente.",
-    "F2": "Gaussian/ORCA independentes selecionáveis por índice, xTB, edição e convergência parcial. Associação de etapas internas e cobertura de falhas em aberto.",
-    "F3": "Hessiana cartesiana FCHK, projeção dos graus rígidos e termoquímica vibracional harmônica verificadas. IRC bidirecional, NEB e RRHO integral pendentes.",
-    "F4": "Molden alfa/beta, densidade com quadratura verificada em água, CUBE, IR/Raman/UV-vis e cargas. Bases adicionais e técnicas avançadas em aberto.",
-    "F5": "NCI, MSD, CIF e POSCAR, RDF ortorrômbica, PNG/CSV e fronteira formchk. Cristal real de SiC conferido. Desordem, topologia e validação externa completa pendentes.",
-    "F6": "Wheel instalada e ensaiada com Xvfb em Ubuntu limpo, testes por ID e workflow de CI. Aceite de release, Windows e testes do LQC pendentes."
+    "F0": "Dez revisões de fontes fixadas, incluindo Critic2 1.7, e SBOM da distribuição. Licenças internas e decisão do LQC abertas.",
+    "F1": "Árvore de resultados individuais, iluminação persistente, sobreposição Kabsch e regressões de seleção e trajetória. Medições no notebook abertas.",
+    "F2": "Convergência, energias e SCAN sincronizados com geometrias verificadas. Mais versões e cálculos compostos abertos.",
+    "F3": "Opt+Freq e vetores, Hessianas ORCA, IRC Gaussian, banda NEB ASE e perfis H/G/SCF pela GUI. RRHO integral e formatos nativos adicionais abertos.",
+    "F4": "Molden e CUBE pela GUI, diagrama de níveis, densidade total e spin com integral conferida. Mais bases, MEP e RMN abertos.",
+    "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos.",
+    "F6": "65 testes no Ubuntu com wheel instalada e renderização em display virtual. Aceite do laboratório e Windows abertos."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
@@ -33,7 +34,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "INF02": {
       "status": "partial",
@@ -45,25 +46,25 @@
       "status": "partial",
       "evidence": "starter/tests/test_g01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "G02": {
       "status": "partial",
       "evidence": "starter/tests/test_g02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q01": {
       "status": "partial",
       "evidence": "starter/tests/test_q01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q02": {
       "status": "partial",
       "evidence": "starter/tests/test_q02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "G03": {
       "status": "partial",
@@ -75,19 +76,19 @@
       "status": "partial",
       "evidence": "starter/tests/test_q03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q04": {
       "status": "partial",
       "evidence": "starter/tests/test_q04.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q05": {
       "status": "partial",
       "evidence": "starter/tests/test_q05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q06": {
       "status": "partial",
@@ -99,25 +100,25 @@
       "status": "partial",
       "evidence": "starter/tests/test_q07.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "Q08": {
       "status": "partial",
       "evidence": "starter/tests/test_q08.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A01": {
       "status": "partial",
       "evidence": "starter/tests/test_a01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A02": {
       "status": "partial",
       "evidence": "starter/tests/test_a02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "3d163c2e845061fbf298aca498bc285cd6814b2f"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A03": {
       "status": "partial",
@@ -135,7 +136,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_a05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     },
     "A06": {
       "status": "partial",
@@ -153,7 +154,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "71baca1c50c1e59a8666821dbd07f8df23c5f349"
+      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
     }
   },
   "audit_dev2": {
@@ -224,18 +225,23 @@
       "trajetórias periódicas avançadas, editor por fragmentos, animações e formatos vetoriais"
     ]
   },
-  "dev3_em_desenvolvimento": {
+  "audit_dev3": {
     "baseline": "a755f9e23898bd0b5f86710d23f7f71371d22a36",
-    "suíte_fonte": 63,
-    "implementado": [
-      "SCAN e convergência por geometria verificada, ORCA OUT/HESS, vetores e espectros",
-      "NEB ASE, sobreposição e diferenças de conectividade",
-      "perfil termoquímico comparativo, geração Molden/CUBE e NCI sob demanda"
+    "fonte_e_wheel_ubuntu": 65,
+    "gui_verificada": [
+      "árvore individual entre documentos e sincronização com gráfico e geometria",
+      "Opt+Freq, deslocamentos, vetores e espectros",
+      "seleção de orbital por spin, avaliação Molden no processo filho e reabertura CUBE",
+      "comparações termoquímicas, exportações, barreiras discretas e sobreposição"
     ],
-    "em_verificação": [
-      "navegação individual pela árvore",
-      "Opt+Freq e estados de transição",
-      "pacote instalável dev3"
-    ]
+    "cli_especializada": [
+      "RDF, MSD e d(hkl)",
+      "ordens por RDKit com carga informada",
+      "conversão externa formchk e exportação VTP"
+    ],
+    "acoes_condicionais": "Sem critérios de convergência, coeficientes, intensidades ou correspondência de geometria, o painel indica a falta de dados.",
+    "validacao_fisica": "Pendente para dev3. O relato de 24 átomos/52 quadros é da dev1.",
+    "alcance": "docs/COVERAGE.md",
+    "relatorio": "docs/MELHORIAS-0.1.0.dev3.md"
   }
 }

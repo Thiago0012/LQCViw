@@ -52,3 +52,7 @@ Consulte o checkpoint por fase para retomar a execução. A matriz por ID discri
 ## Checkpoint 0.1.0.dev2
 
 O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.
+
+## Checkpoint 0.1.0.dev3
+
+Para investigar um clique na árvore, consulte [workbench](../starter/lqcviw/ui/docks/workbench.py). A correspondência ponto → quadro está em [reaction_paths](../starter/lqcviw/io/reaction_paths.py). Os controles de [vibrações](../starter/lqcviw/ui/docks/vibrations.py), [termoquímica](../starter/lqcviw/ui/docks/thermo.py) e [orbitais](../starter/lqcviw/ui/docks/orbitals.py) usam os módulos Q03, Q05 e Q07. [Evidências e limitações](MELHORIAS-0.1.0.dev3.md)

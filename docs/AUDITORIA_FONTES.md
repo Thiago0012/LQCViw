@@ -1,6 +1,6 @@
 # Fontes consultadas e usos verificados
 
-Cada uma das nove origens foi materializada no ambiente de nuvem. O script de aquisição comparou URL e commit com o lock, verificou o estado limpo e recalculou os hashes dos arquivos de licença de raiz. A coluna de uso identifica a relação efetiva com o produto. O [lock](../vendor/source-lock.json) guarda os SHAs completos, as URLs e os resultados de revisão. O [SBOM](../packaging/sbom.cdx.json) identifica as distribuições de runtime separadamente.
+Cada uma das dez origens foi materializada no ambiente de nuvem. O script de aquisição comparou URL e commit com o lock, verificou o estado limpo e recalculou os hashes dos arquivos de licença de raiz. A coluna de uso identifica a relação efetiva com o produto. O [lock](../vendor/source-lock.json) guarda os SHAs completos, as URLs e os resultados de revisão. O [SBOM](../packaging/sbom.cdx.json) identifica as distribuições de runtime separadamente.
 
 | Origem e revisão | Superfície consultada | Uso e evidência | Questão aberta |
 |---|---|---|---|
@@ -13,5 +13,6 @@ Cada uma das nove origens foi materializada no ambiente de nuvem. O script de aq
 | CREST 3.0.2 · af7eb9927e | `examples/expl-3`, entradas e execução CREGEN | Q06. Ensaio com 50 confôrmeros e tabela independente | Protocolos de busca e docking adicionais |
 | RDKit 2025.03.5 · 2351e36e8c | GraphMol e rdDetermineBonds | G01/G03. Ordens e cargas formais, CO₂ e NH₄⁺ | Radicais, coordenação metálica e corpus de referência |
 | ASE 3.26.0 · 6c965f46a9 | leitores CIF/extxyz e `testdata/minerals` | A03/A04. Células por quadro, simetria, d(111) e RDF C–Si | Desordem, ocupações parciais e RDF triclínica |
+| Critic2 1.7 · 1f8a6056a2 | busca de pontos críticos em autocp e integração em qtree | A02. Código e licença inspecionados, hashes no lock | Integrar por processo externo e comparar pontos críticos em campos reais |
 
 O catálogo contém 25 fontes. As candidatas restantes conservam seu modo de uso, prioridade e restrições no manifesto. A escolha de licença do produto e a revisão dos componentes internos das wheels são decisões pendentes de distribuição. [Manifesto](MANIFESTO_FONTES.json) · [Avisos de terceiros](../THIRD_PARTY_NOTICES)

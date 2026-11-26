@@ -96,7 +96,8 @@
         "starter/lqcviw/render/annotations.py",
         "starter/lqcviw/ui/preferences.py",
         "starter/lqcviw/ui/appearance.py",
-        "starter/lqcviw/ui/docks/properties.py"
+        "starter/lqcviw/ui/docks/properties.py",
+        "starter/lqcviw/ui/docks/workbench.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -126,7 +127,8 @@
         "starter/lqcviw/io/auxiliary.py",
         "starter/lqcviw/io/mol.py",
         "tools/validate_corpus.py",
-        "starter/lqcviw/io/trajectories.py"
+        "starter/lqcviw/io/trajectories.py",
+        "starter/lqcviw/io/reaction_paths.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/registry.py",
@@ -151,7 +153,9 @@
       "title": "Otimização e convergência",
       "current_paths": [
         "starter/lqcviw/analysis/optimization.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/reaction_paths.py",
+        "starter/lqcviw/ui/docks/convergence.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/optimization.py",
@@ -203,7 +207,8 @@
       "current_paths": [
         "starter/lqcviw/analysis/vibrations.py",
         "starter/lqcviw/ui/main_window.py",
-        "starter/lqcviw/io/hessian.py"
+        "starter/lqcviw/io/hessian.py",
+        "starter/lqcviw/ui/docks/vibrations.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/hessian.py",
@@ -229,7 +234,9 @@
       "current_paths": [
         "starter/lqcviw/analysis/reaction.py",
         "starter/lqcviw/io/cclib_adapter.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/reaction_paths.py",
+        "starter/lqcviw/io/trajectories.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/reaction_paths.py",
@@ -254,7 +261,8 @@
       "title": "Termodinâmica e perfis",
       "current_paths": [
         "starter/lqcviw/analysis/thermo.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/ui/docks/thermo.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/thermo.py",
@@ -307,7 +315,8 @@
         "starter/lqcviw/analysis/electronic.py",
         "starter/lqcviw/render/volumes.py",
         "starter/lqcviw/ui/main_window.py",
-        "starter/lqcviw/__main__.py"
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/ui/docks/orbitals.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/wavefunction.py",
@@ -333,7 +342,8 @@
       "title": "Espectros básicos e avançados",
       "current_paths": [
         "starter/lqcviw/analysis/spectra.py",
-        "starter/lqcviw/ui/docks/spectra.py"
+        "starter/lqcviw/ui/docks/spectra.py",
+        "starter/lqcviw/ui/docks/vibrations.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/spectra.py",
@@ -356,7 +366,8 @@
       "title": "Populações e ordens de ligação",
       "current_paths": [
         "starter/lqcviw/analysis/populations.py",
-        "starter/lqcviw/__main__.py"
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/ui/main_window.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/populations.py",
@@ -380,7 +391,8 @@
       "title": "QTAIM, NCI, ELF, LOL, IGMH",
       "current_paths": [
         "starter/lqcviw/analysis/topology.py",
-        "starter/lqcviw/__main__.py"
+        "starter/lqcviw/__main__.py",
+        "starter/lqcviw/ui/docks/orbitals.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/topology.py",
@@ -462,7 +474,8 @@
       "current_paths": [
         "starter/lqcviw/export/images.py",
         "starter/lqcviw/export/tables.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/ui/docks/thermo.py"
       ],
       "target_paths": [
         "starter/lqcviw/export/images.py",
@@ -545,7 +558,8 @@
         ".github/workflows/ubuntu.yml",
         "benchmarks/large_xyz.py",
         "benchmarks/startup.py",
-        "starter/lqcviw/launcher.py"
+        "starter/lqcviw/launcher.py",
+        "docs/MELHORIAS-0.1.0.dev3.md"
       ],
       "target_paths": [
         "benchmarks/",

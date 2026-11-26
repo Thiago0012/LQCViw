@@ -51,3 +51,7 @@ O código ativo segue em `starter/lqcviw/`. Os 21 IDs têm um arquivo de testes 
 ## Checkpoint 0.1.0.dev2
 
 O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.
+
+## Checkpoint 0.1.0.dev3
+
+Q02/Q04 usam a associação explícita de pontos a quadros, Q03 confere a geometria dos modos, Q05 e Q07 expõem perfis e campos. O próximo passo de Q04 é validar arquivos nativos adicionais de IRC e NEB. [Evidências e limitações](MELHORIAS-0.1.0.dev3.md)

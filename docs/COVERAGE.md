@@ -1,4 +1,4 @@
-# Cobertura científica da versão 0.1.0.dev2
+# Cobertura científica da versão 0.1.0.dev3
 
 ## O que abrir e o que conferir
 
@@ -22,24 +22,24 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 
 | ID | Operação implementada e verificada | Parte aberta para o aceite |
 |---|---|---|
-| INF01 | Nove revisões de fontes, conferência dos arquivos de licença, SBOM das wheels e decisão de backend | Licenças internas dos binários, direitos dos dados e licença do LQC |
+| INF01 | Dez revisões de fontes, conferência dos arquivos de licença, SBOM das wheels e decisão de backend | Licenças internas dos binários, direitos dos dados e licença do LQC |
 | INF02 | Identidade por registro e por átomo, coordenadas finitas, unidades e origem por propriedade importada | Contratos de eventos completos e IDs persistentes entre sessões |
 | G01 | Leitura XYZ, busca por árvore espacial, picking, distância, ângulo e diedro | Sistemas não convencionais, ligações periódicas e limites sob carga no hardware-alvo |
 | G02 | Quatro estilos, câmera, seleção Qt/VTK, rótulos, medida sobre a molécula, contatos geométricos, LOD a partir de 1.000 átomos, PNG ampliado | Rótulos avançados, interação sob diferentes GPUs e densidades de tela |
 | Q01 | cclib por adaptador, xTB e CREST por leitores locais, metadados e valores ausentes | Vincular cada etapa interna Link1 a propriedades e geometria, mais versões e recuperação de arquivos truncados |
-| Q02 | Séries de critérios e limiares de otimização, perfil SCF e estados presentes no output | Dock por critério, convenções e vínculo com cada etapa em todos os motores |
+| Q02 | Séries e limiares de otimização, gráfico e seleção interativa dos passos com correspondência confirmada | Convenções e vínculo com cada etapa em mais motores |
 | G03 | Edição cartesiana, desfazer/refazer uma edição, invalidação de resultados derivados e exportação XYZ | Construtor por fragmentos, histórico completo e escritores de inputs |
-| Q03 | Hessiana FCHK, projeção de corpo rígido, modo cartesiano e animação na GUI | Hessiana ORCA e associação segura a geometria em jobs compostos |
-| Q04 | Comprimento cartesiano por quadro, variáveis e energias de SCAN Gaussian, gráfico por ponto | Leitura e montagem completa de IRC e NEB, alinhamento e coordenada de reação física |
-| Q05 | Energia relativa, termoquímica extraída e componente vibracional harmônica na CLI | Reconstrução RRHO/quase-RRHO e perfis entre cálculos com convenções comuns |
+| Q03 | Hessianas FCHK/ORCA, modos cartesianos, vetores e animação Opt+Freq na GUI | Mais emissores, isótopos e jobs compostos com múltiplos blocos harmônicos |
+| Q04 | SCAN e IRC Gaussian por geometria aceita, NEB ASE .traj e barreiras discretas | Combinação de ramos IRC e formatos nativos adicionais de NEB |
+| Q05 | Perfis SCF/H/G entre cálculos compatíveis, componente vibracional harmônica pela GUI | Reconstrução RRHO/quase-RRHO, misturas e estados padrão adicionais |
 | Q06 | Leitura de ensemble CREST, energias/pesos de Boltzmann e RMSD por Kabsch | Clustering com permutação de átomos, degenerescência e docking |
-| Q07 | Molden → orbital alfa/beta ou densidade total → CUBE, integral em caixa finita, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
+| Q07 | Molden → orbital alfa/beta, densidade total ou densidade de spin → CUBE, integral em caixa finita, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
 | Q08 | Perfis IR, atividade Raman e força de oscilador UV-vis com largura explícita e área verificada | Conversão de atividade Raman em intensidade experimental, NMR, ECD e outras técnicas |
-| A01 | Extração de cargas por esquema presente no output | Mayer/Wiberg e comparação quantitativa entre esquemas |
+| A01 | Cargas por esquema presente no output, acessíveis na GUI | Mayer/Wiberg e comparação quantitativa entre esquemas |
 | A02 | Amostragem NCI por gradiente reduzido e sinal de λ₂ em grade, conferida com função analítica | QTAIM, ELF, LOL, IGMH, comparação NCI em corpus e convergência de grade |
 | A03 | MSD em Å² sobre trajetória já desembrulhada e RDF parcial com normalização por pares elegíveis e célula por quadro | Médias por origem temporal, RDF triclínica, VACF e coeficiente de difusão |
 | A04 | Célula POSCAR, CIF com grupo e expansão de simetria, d(hkl) pela métrica recíproca | Desordem, operações de supercélula e planos desenhados |
-| A05 | Exportação de PNG, CSV de coordenadas, XYZ e VTP de superfície | Vídeo e exportação vetorial |
+| A05 | Exportação de PNG, CSV, XYZ e VTP de superfície, SVG de perfis | Vídeo e exportação vetorial de moléculas |
 | A06 | Conversor formchk local com argumentos separados, timeout e saída em área temporária | Executável Gaussian licenciado, fixture de conversão real, NPAD e acesso remoto |
 | A07 | Projeto JSON com caminho relativo ao arquivo, execução e quadro escolhidos, escrita atômica e reabertura | Projeto com múltiplos cálculos, extensões e workflows |
 | INF03 | Wheel, instalação limpa Ubuntu 24.04, CI configurada, benchmarks repetíveis e comparação de fontes | Aceite no notebook do laboratório, latência nos discos físicos do LQC, Windows e versão candidata |
@@ -47,3 +47,5 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 ## Portões de aceite
 
 F0 tem revisões prioritárias, decisão de backend e inventário de distribuição. F1 tem interação real e medições em X11 virtual. F1 também tem ensaios de importação de 100 MB e 1 GB com a janela responsiva e cancelamento medido. F2–F5 têm as verificações científicas discriminadas acima. F6 tem distribuição de desenvolvimento instalada em Ubuntu limpo. A liberação como versão candidata requer concluir as validações abertas na matriz, executar no hardware de referência e obter o aceite do LQC. [Estado do projeto](ESTADO_PROJETO.json) · [Protocolo e medições](VALIDACAO.md)
+
+A dev3 acrescenta validação com arquivos reais Gaussian e ORCA e um ensaio quantitativo de densidade de spin. O relatório identifica a geometria, as frequências e os valores de referência utilizados. [Relatório detalhado](MELHORIAS-0.1.0.dev3.md)

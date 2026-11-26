@@ -87,3 +87,7 @@ Em dez novos processos Qt, `python benchmarks/startup.py` mediu p50/p95 de 3,65/
 ## Checkpoint 0.1.0.dev2
 
 O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessianas FCHK e a termoquímica harmônica (Q03/Q05) têm evidências no [relatório da distribuição](MELHORIAS-0.1.0.dev2.md). O [estado](ESTADO_PROJETO.json) registra o canal de acesso e o que depende de validação adicional.
+
+## Checkpoint 0.1.0.dev3
+
+65 testes passaram no checkout e na wheel instalada no Ubuntu 24.04.5 com display virtual. Para repetir a suíte da wheel, use um diretório fora do checkout e execute o Python do ambiente instalado com `-m pytest --import-mode=importlib -q /caminho/LQCViw/starter/tests`, sob Xvfb e com os submódulos inicializados. Os ensaios adicionais de Gaussian Opt+Freq, dois pontos estacionários, ORCA HESS, IRC com 103 estruturas, xTB e CREST foram executados na janela Qt/VTK. A aceitação física da dev3 continua aberta. [Dados e resultados](MELHORIAS-0.1.0.dev3.md)
