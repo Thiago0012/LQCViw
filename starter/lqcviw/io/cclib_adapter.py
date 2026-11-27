@@ -182,10 +182,15 @@ def read_cclib(path, *, cancel=None, progress=None, companion_directory=None):
             "reason": stream.irc_error,
         }
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
-    return Calculation(
+    calc = Calculation(
         str(path), metadata.get("package", type(parser).__name__),
         data.atomnos, frames, properties, status, metadata,
     )
+    if type(parser).__name__ == "FChk":
+        from .fchk_bonds import attach_fchk_connectivity
+
+        return attach_fchk_connectivity(calc, path, cancel)
+    return calc
 
 
 def read_selected_job(path, number, *, cancel=None, progress=None):

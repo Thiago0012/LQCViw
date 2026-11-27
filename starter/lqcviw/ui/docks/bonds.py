@@ -31,7 +31,7 @@ class BondTable(QAbstractTableModel):
         a, b = map(int, pair[:2])
         coords = self.calc.coords_angstrom[self.frame]
         order = None if len(pair) < 3 else pair[2]
-        if self.kind == "arquivo" and order == 4:
+        if self.kind == "arquivo" and self.calc.engine == "MDL V2000" and order == 4:
             order = "aromática"
         return (f"{ELEMENTS[self.calc.atomic_numbers[a]]}{a+1}", f"{ELEMENTS[self.calc.atomic_numbers[b]]}{b+1}",
                 float(np.linalg.norm(coords[a] - coords[b])), order)
@@ -125,7 +125,7 @@ class Bonds(QWidget):
             origin = self.valence["origin"] + f" · carga total {self.valence['charge_e']:+d} e"
         else:
             pairs = self.window.current_bonds
-            origin = ("Tabela MDL V2000 · ordem explícita do arquivo" if kind == "arquivo" else
+            origin = (self.calc.metadata.get("bond_origin", "Tabela MDL V2000 · ordem explícita do arquivo") if kind == "arquivo" else
                       "Raios covalentes de Cordero · distância > 0,3 Å e ≤ 1,20 × soma dos raios")
             if kind != "arquivo" and self.calc.metadata.get("pbc"):
                 origin = "Inferência de pares periódicos indisponível nesta visualização."
@@ -134,6 +134,8 @@ class Bonds(QWidget):
             overrides = ", ".join(f"{ELEMENTS[a]}–{ELEMENTS[b]} ({lo:g}, {hi:g}] Å"
                                   for (a, b), (lo, hi) in self.window.pair_limits.items())
             origin += " · intervalos definidos pelo usuário: " + overrides
+        if self.calc.metadata.get("bond_table_issue"):
+            origin += " · " + self.calc.metadata["bond_table_issue"]
         self.origin = origin
         self.note.setText(f"Quadro {self.frame + 1} · {len(pairs)} pares · {origin}")
         self.model.set_pairs(self.calc, self.frame, pairs, kind)

@@ -80,3 +80,22 @@ def test_bond_inspector_sources_and_scene(tmp_path, corpus, desktop_settings, mo
     finally:
         w.close()
         app.processEvents()
+
+
+def test_fchk_explicit_fractional_metal_and_untrusted_tables(corpus, tmp_path):
+    from lqcviw.io.fchk_bonds import attach_fchk_connectivity
+    from lqcviw.model.records import Calculation
+
+    base = corpus / "FChk/basicGaussian09"
+    ring = load(base / "dvb_gopt.fchk")
+    assert sum(row[2] == 1.5 for row in ring.bonds) == 4
+    metal = load(base / "Mo4OCl4-sp.fchk")
+    assert len(metal.bonds) == 5 and sum(v == 2 for _, _, v in metal.bonds) == 1
+    assert all(metal.atomic_numbers[a] == 42 for a, _, _ in metal.bonds)
+    source = (base / "water_ccsd.fchk").read_text()
+    cut = source.index("RBond ")
+    malformed = tmp_path / "table.fchk"
+    malformed.write_text(source[:cut] + source[cut:].replace("1.00000000E+00", "2.00000000E+00", 1))
+    calc = Calculation("water", "FChk", [8, 1, 1], [[[0, 0, 0], [1, 0, 0], [0, 1, 0]]])
+    attach_fchk_connectivity(calc, malformed)
+    assert calc.bonds is None and "recíprocas" in calc.metadata["bond_table_issue"]
