@@ -120,6 +120,7 @@ class Explorer(QWidget):
             tool("Cristalografia · célula e planos", "crystal")
         n = len(calc.coords_angstrom)
         branch(f"Geometrias · {n}", "frame", range(n), action=("trajectory", None))
+        tool("Ligações · índices de Mayer" if calc.metadata.get("mayer_frames") else "Ligações e ordens", "bonds")
         rows = calc.metadata.get("geometry_steps", [])
         if any(row["criteria"] for row in rows):
             ids = [row["frame"] for row in rows if row["criteria"]]

@@ -291,6 +291,15 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
         else ("célula periódica" if meta.get("pbc") else "inferência por distância"),
         "leitor e preparação da cena",
     )
+    mayer = meta.get("mayer_frames", {}).get(frame)
+    if mayer:
+        add("Interações", "Índices de Mayer", "Pares impressos", len(mayer["pairs"]),
+            f"ORCA · tabela do quadro {frame + 1} com limite {mayer['threshold']:g}")
+        if len(selected) == 2:
+            pair = sorted(i - 1 for i in selected)
+            index = next((v for a, b, v in mayer["pairs"] if [a, b] == pair), None)
+            add("Interações", "Índices de Mayer", "Par selecionado", index,
+                "Tabela de Mayer no output ORCA. Pares omitidos pelo programa têm índice indisponível.")
     for key, label in (("hydrogen", "Candidatos D–H···A"), ("contact", "Contatos próximos")):
         add(
             "Interações",
