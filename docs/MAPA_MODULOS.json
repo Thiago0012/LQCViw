@@ -97,7 +97,8 @@
         "starter/lqcviw/ui/preferences.py",
         "starter/lqcviw/ui/appearance.py",
         "starter/lqcviw/ui/docks/properties.py",
-        "starter/lqcviw/ui/docks/workbench.py"
+        "starter/lqcviw/ui/docks/workbench.py",
+        "benchmarks/vibracoes.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -129,7 +130,8 @@
         "tools/validate_corpus.py",
         "starter/lqcviw/io/trajectories.py",
         "starter/lqcviw/io/reaction_paths.py",
-        "starter/lqcviw/io/orca_neb.py"
+        "starter/lqcviw/io/orca_neb.py",
+        "starter/lqcviw/io/vibration_reference.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/registry.py",
@@ -209,7 +211,9 @@
         "starter/lqcviw/analysis/vibrations.py",
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/io/hessian.py",
-        "starter/lqcviw/ui/docks/vibrations.py"
+        "starter/lqcviw/ui/docks/vibrations.py",
+        "starter/lqcviw/io/vibration_reference.py",
+        "starter/lqcviw/render/scene.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/hessian.py",
@@ -564,7 +568,9 @@
         "benchmarks/startup.py",
         "starter/lqcviw/launcher.py",
         "docs/MELHORIAS-0.1.0.dev3.md",
-        "docs/MELHORIAS-0.1.0.dev4.md"
+        "docs/MELHORIAS-0.1.0.dev4.md",
+        "benchmarks/vibracoes.py",
+        "docs/MELHORIAS-0.1.0.dev5.md"
       ],
       "target_paths": [
         "benchmarks/",
