@@ -78,3 +78,36 @@ def test_mode_reference_verifies_frequencies_vectors_and_order(corpus):
         data.vibdisps[0, 0, 0] += 0.5
         frame, reason = frame_for_modes(path, data, orca=is_orca, standard=True)
         assert frame is None and "mesma etapa vibracional" in reason
+
+
+def test_orca_hess_ir_follows_the_verified_modes(tmp_path):
+    from pathlib import Path
+
+    base = Path(__file__).with_name("data") / "arc/water.hess"
+    derived = load(base)
+    native = derived.properties["reported_frequencies"]["value"]
+    vectors = np.asarray(derived.properties["vibdisps"]["value"]).reshape(3, 9)
+    modes = np.column_stack((np.zeros((9, 6)), -vectors.T))
+    ir = [0.] * 6 + [3.1, 4.2, 5.3]
+    def supplement(path, matrix):
+        lines = ["$normal_modes", "9 9", " ".join(map(str, range(9)))]
+        lines.extend(f"{i} " + " ".join(map(str, row)) for i, row in enumerate(matrix))
+        lines.extend(["$ir_spectrum", "9"])
+        lines.extend(f"{freq:.2f} {value:.3f} 0.0 0.0 0.0" for freq, value in zip(native, ir))
+        path.write_text(base.read_text().replace("$end", "\n".join(lines) + "\n$end"))
+    valid = tmp_path / "verified.hess"
+    supplement(valid, modes)
+    loaded = load(valid)
+    assert loaded.properties["vibirs"]["value"] == [3.1, 4.2, 5.3]
+    assert loaded.properties["vibirs"]["unit"] == "km/mol"
+    assert loaded.metadata["vibration_frame"] == 0
+    masses = loaded.properties["atommasses"]["value"]
+    changed = load(valid, hessian_masses=[masses[0], masses[1] * 2, masses[2]])
+    assert "vibirs" not in changed.properties and "massas alteradas" in changed.metadata["hessian_spectral_issue"]
+    invalid = tmp_path / "transposed.hess"
+    wrong = modes.copy()
+    wrong[:, [6, 7]] = wrong[:, [7, 6]]
+    supplement(invalid, wrong)
+    loaded = load(invalid)
+    assert "vibirs" not in loaded.properties and "único modo" in loaded.metadata["hessian_spectral_issue"]
+    assert len(loaded.properties["vibfreqs"]["value"]) == 3
