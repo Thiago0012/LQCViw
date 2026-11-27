@@ -3,6 +3,7 @@
 from concurrent.futures import CancelledError
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from time import monotonic
 import math
 import os
 
@@ -189,6 +190,11 @@ class Window(QMainWindow):
         self.overlay_actor = None
         self.overlay_panel = None
         self.mode_panel = None
+        self.mode_index = None
+        self.mode_direction = None
+        self.mode_phase = 0.0
+        self.mode_clock = 0.0
+        self.mode_render_ms = 0.0
         self.vector_actor = None
         self.results.closing.connect(self.result_closing)
         self.analysis_dock = self._dock("Resultados", self.results, Qt.DockWidgetArea.BottomDockWidgetArea)
@@ -248,7 +254,8 @@ class Window(QMainWindow):
         self.undo_state = None
         self.redo_state = None
         self.mode_timer = QTimer(self)
-        self.mode_timer.setInterval(50)
+        self.mode_timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self.mode_timer.setInterval(17)
         self.mode_timer.timeout.connect(self.advance_mode)
         self.current_bonds = ()
         self._menus()
@@ -483,12 +490,8 @@ class Window(QMainWindow):
         elif kind in ("mode", "modes"):
             self.select_mode()
             if kind == "mode" and self.mode_panel is not None and arg < self.mode_panel.table.rowCount():
-                ref = calc.metadata.get("vibration_frame", len(calc.coords_angstrom) - 1)
-                if ref != self.frame and (
-                    "vibration_frame" in calc.metadata or not calc.metadata.get("gaussian_internal_steps")
-                ):
-                    self.go_frame(ref)
                 self.mode_panel.table.selectRow(arg)
+                self.start_mode(arg)
         elif kind in ("orbital", "orbitals") and "moenergies" in calc.properties:
             from .docks.orbitals import OrbitalLevels
 
@@ -813,41 +816,96 @@ class Window(QMainWindow):
         else:
             self.analysis_dock.show()
             self.results.setCurrentWidget(self.mode_panel)
+        self.sync_mode_spectra(self.mode_panel.table.currentRow())
 
-    def mode_ready(self):
+    def mode_issue(self, row):
         calc = self.calculation
         if calc is None or "vibdisps" not in calc.properties:
-            return False
-        reference = calc.metadata.get("vibration_frame")
-        if reference is None:
-            if calc.metadata.get("gaussian_internal_steps"):
-                return False
-            reference = len(calc.coords_angstrom) - 1
-        return self.frame == reference
+            return "O arquivo contém frequências, mas não contém vetores para animar."
+        if "vibration_frame" not in calc.metadata:
+            return calc.metadata.get("vibration_frame_issue", "Geometria vibracional não identificada.")
+        try:
+            self.normalized_mode(row)
+        except (ValueError, IndexError) as error:
+            return str(error)
+        return None
+
+    def normalized_mode(self, row):
+        import numpy as np
+
+        if row < 0:
+            raise ValueError("Selecione uma frequência.")
+        raw = self.calculation.properties["vibdisps"]["value"][row]
+        vectors = np.asarray(raw, dtype=float)
+        if vectors.shape != (len(self.calculation.atom_ids), 3):
+            raise ValueError("O vetor deste modo não corresponde aos átomos do cálculo.")
+        peak = np.max(np.linalg.norm(vectors, axis=1))
+        if not np.isfinite(peak) or peak == 0:
+            raise ValueError("O vetor deste modo está vazio ou contém valores inválidos.")
+        return vectors / peak
 
     def start_mode(self, row):
-        from time import monotonic
-
-        if row < 0 or not self.mode_ready():
-            self.mode_panel.note.setText(
-                "Abra a etapa vibracional isolada e selecione sua geometria final com vetores."
-            )
+        panel = self.mode_panel
+        issue = self.mode_issue(row)
+        if issue:
+            panel.update_state(issue)
+            return
+        calc = self.calculation
+        reference = calc.metadata["vibration_frame"]
+        if self.frame != reference or self.jobs:
+            panel.note.setText(f"Abrindo a geometria vibracional · quadro {reference + 1}…")
+            self.start_job(calc.source, calc, reference, tree_action=("mode", row))
+            return
+        if self.mode_timer.isActive() and self.mode_index == row:
             return
         self.stop_play()
         self.mode_index = row
-        self.mode_start = monotonic()
-        self.mode_panel.play.setText("Pausar")
-        self.mode_timer.start()
+        self.mode_direction = self.normalized_mode(row)
+        self.mode_clock = monotonic()
+        self.mode_render_ms = 0.0
+        self.mode_vectors(panel)
+        self.mode_timer.start(17)
+        panel.update_state()
+
+    def pause_mode(self):
+        self.mode_timer.stop()
+        self.mode_panel.update_state()
+
+    def change_mode(self, row):
+        panel = self.mode_panel
+        issue = self.mode_issue(row)
+        if issue:
+            self.stop_mode()
+            panel.update_state(issue)
+        elif self.mode_direction is not None:
+            self.mode_direction = self.normalized_mode(row)
+            self.mode_index = row
+            self.draw_mode()
+        self.mode_vectors(panel)
+        panel.update_state(issue)
+        self.sync_mode_spectra(row)
+
+    def sync_mode_spectra(self, row):
+        from .docks.spectra import VibrationalSpectrum
+
+        for i in range(self.results.count()):
+            plot = self.results.widget(i)
+            if isinstance(plot, VibrationalSpectrum):
+                plot.select_mode(row)
+
+    def animate_spectral_mode(self, row):
+        self.select_mode()
+        self.mode_panel.table.selectRow(row)
+        self.start_mode(row)
+
+    def adjust_mode(self):
+        panel = self.mode_panel
+        if self.mode_direction is not None and not self.mode_timer.isActive():
+            self.draw_mode()
+        self.mode_vectors(panel)
 
     def visual_displacement(self, panel):
-        import numpy as np
-
-        raw = self.calculation.properties["vibdisps"]["value"][panel.table.currentRow()]
-        vectors = np.asarray(raw, dtype=float)
-        peak = np.max(np.linalg.norm(vectors, axis=1))
-        if vectors.shape != (len(self.calculation.atom_ids), 3) or not np.isfinite(peak) or peak == 0:
-            raise ValueError("vetor de deslocamento ausente ou inválido")
-        return vectors * (panel.amplitude.value() / peak)
+        return self.normalized_mode(panel.table.currentRow()) * panel.amplitude.value()
 
     def clear_vectors(self):
         if self.vector_actor is not None:
@@ -858,55 +916,50 @@ class Window(QMainWindow):
         from ..render.annotations import displacement_arrows
 
         self.clear_vectors()
-        if panel.arrows.isChecked() and self.mode_ready():
-            try:
-                vectors = self.visual_displacement(panel)
-            except ValueError as error:
-                panel.note.setText(str(error))
-            else:
-                self.vector_actor = displacement_arrows(self.calculation.coords_angstrom[self.frame], vectors)
-                self.viewer.scene.renderer.AddActor(self.vector_actor)
+        calc = self.calculation
+        if (panel.arrows.isChecked() and not self.mode_issue(panel.table.currentRow())
+                and self.frame == calc.metadata["vibration_frame"]):
+            vectors = self.visual_displacement(panel)
+            self.vector_actor = displacement_arrows(calc.coords_angstrom[self.frame], vectors)
+            self.viewer.scene.renderer.AddActor(self.vector_actor)
         self.viewer.scene.window.Render()
 
-    def advance_mode(self):
-        from time import monotonic
+    def draw_mode(self):
+        equilibrium = self.calculation.coords_angstrom[self.frame]
+        factor = self.mode_panel.amplitude.value() * math.sin(self.mode_phase)
+        self.viewer.scene.show_mode_positions(equilibrium + self.mode_direction * factor, self.selected)
 
-        calc = self.calculation
-        panel = self.mode_panel
-        try:
-            displacement = self.visual_displacement(panel)
-            phase = 2 * math.pi * (monotonic() - self.mode_start) * panel.rate.value()
-            points = calc.coords_angstrom[self.frame] + displacement * math.sin(phase)
-            self.viewer.scene.show(
-                calc.atomic_numbers, points, self.current_bonds, calc.atom_ids, reset=False, render=False
-            )
-            self.viewer.scene.annotate([], None)
-            self.statusBar().showMessage(
-                f"Modo {self.mode_index + 1} · amplitude visual · medidas na geometria de equilíbrio"
-            )
-        except (ValueError, IndexError) as error:
-            self.stop_mode()
-            self.statusBar().showMessage(str(error))
+    def advance_mode(self):
+        tick = monotonic()
+        self.mode_phase = (self.mode_phase + math.tau * (tick - self.mode_clock) * self.mode_panel.rate.value()) % math.tau
+        self.mode_clock = tick
+        self.draw_mode()
+        elapsed = 1000 * (monotonic() - tick)
+        self.mode_render_ms += 0.18 * (elapsed - self.mode_render_ms)
+        interval = max(17, min(100, round(self.mode_render_ms * 1.35)))
+        if abs(self.mode_timer.interval() - interval) >= 4:
+            self.mode_timer.setInterval(interval)
 
     def stop_mode(self):
+        self.mode_timer.stop()
+        had_vectors = self.vector_actor is not None
         self.clear_vectors()
+        scene = self.viewer.scene
+        scene.clear_mode_marks()
+        displaced = self.mode_direction is not None
+        self.mode_direction = None
+        self.mode_index = None
+        self.mode_phase = 0.0
         if self.mode_panel is not None:
-            self.mode_panel.play.setText("Animar")
             self.mode_panel.arrows.blockSignals(True)
             self.mode_panel.arrows.setChecked(False)
             self.mode_panel.arrows.blockSignals(False)
-        if self.mode_timer.isActive():
-            self.mode_timer.stop()
-            calc = self.calculation
-            self.viewer.scene.show(
-                calc.atomic_numbers,
-                calc.coords_angstrom[self.frame],
-                self.current_bonds,
-                calc.atom_ids,
-                reset=False,
-                render=False,
-            )
-            self.viewer.scene.annotate(self.selected, self.contacts)
+            self.mode_panel.update_state()
+        if displaced:
+            scene.move_positions(self.calculation.coords_angstrom[self.frame])
+            scene.annotate(self.selected, self.contacts)
+        elif had_vectors:
+            scene.window.Render()
 
     def show_energies(self, convergence=False):
         from .docks.convergence import FramePlot
@@ -947,6 +1000,12 @@ class Window(QMainWindow):
         except ValueError as error:
             self.statusBar().showMessage(str(error))
             return
+        from .docks.spectra import VibrationalSpectrum
+
+        if isinstance(plot, VibrationalSpectrum):
+            plot.mode_selected.connect(self.animate_spectral_mode)
+            if self.mode_panel is not None:
+                plot.select_mode(self.mode_panel.table.currentRow())
         self.set_analysis(f"Espectro {kind}", plot)
 
     def show_file(self, path):
@@ -1141,7 +1200,10 @@ class Window(QMainWindow):
         if calculation.metadata.get("property_scope"):
             lines.append(calculation.metadata["property_scope"])
         self.results.info.setPlainText("\n".join(lines))
-        self.viewer.scene.annotate(self.selected, self.contacts)
+        if self.mode_direction is None:
+            self.viewer.scene.annotate(self.selected, self.contacts)
+        else:
+            self.draw_mode()
 
     def clear_selection(self):
         self.selected.clear()

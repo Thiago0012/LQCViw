@@ -1,7 +1,7 @@
 """A VTK scene consuming geometry and topology supplied by the application."""
 
 import numpy as np
-from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray, vtk_to_numpy
 from vtkmodules.vtkCommonCore import VTK_UNSIGNED_SHORT, vtkIdTypeArray, vtkPoints
 from vtkmodules.vtkCommonDataModel import (
     vtkCellArray,
@@ -46,6 +46,7 @@ class Scene:
         self.element_colors = {}
         self.all_labels = False
         self.extras = []
+        self.mode_marks = {}
         self.positions = self.numbers = None
         self.surfaces = []
         self.fast_actor = vtkActor()
@@ -104,6 +105,48 @@ class Scene:
             self.fit()
         if render:
             self.window.Render()
+
+    def move_positions(self, positions):
+        """Update the active molecule while retaining the topology, mapper and camera."""
+        if self.molecule is None or np.shape(positions) != np.shape(self.positions):
+            raise ValueError("coordenadas incompatíveis com a cena")
+        points = self.molecule.GetPoints()
+        array = points.GetData()
+        np.copyto(vtk_to_numpy(array), positions, casting="unsafe")
+        array.Modified()
+        points.Modified()
+        self.molecule.Modified()
+        self.positions = np.asarray(positions)
+
+    def show_mode_positions(self, positions, selection):
+        from .annotations import label, selection_ring
+        from ..io.xyz import ELEMENTS
+
+        self.move_positions(positions)
+        for actor in self.extras:
+            actor.VisibilityOff()
+        if tuple(self.mode_marks) != tuple(selection):
+            self.clear_mode_marks()
+            for atom in selection:
+                index = atom - 1
+                number = self.numbers[index]
+                point = positions[index]
+                caption = label(point, f"{ELEMENTS[number]}{atom}", True)
+                ring = selection_ring(point, self.atom_radius(number), self.renderer.GetActiveCamera())
+                self.mode_marks[atom] = caption, ring
+                self.renderer.AddActor(caption)
+                self.renderer.AddActor(ring)
+        for atom, (caption, ring) in self.mode_marks.items():
+            point = positions[atom - 1]
+            caption.GetPositionCoordinate().GetReferenceCoordinate().SetValue(*point)
+            ring.SetPosition(*point)
+        self.window.Render()
+
+    def clear_mode_marks(self):
+        for markers in self.mode_marks.values():
+            for actor in markers:
+                self.renderer.RemoveActor(actor)
+        self.mode_marks.clear()
 
     def atom_radius(self, element):
         table = vtkPeriodicTable()
