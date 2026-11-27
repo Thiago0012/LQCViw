@@ -1,4 +1,4 @@
-# Cobertura científica da versão 0.1.0.dev5
+# Cobertura científica da versão 0.1.0.dev6
 
 ## O que abrir e o que conferir
 
@@ -30,7 +30,7 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 | Q02 | Séries e limiares de otimização, gráfico e seleção interativa dos passos com correspondência confirmada | Convenções e vínculo com cada etapa em mais motores |
 | G03 | Edição cartesiana, desfazer/refazer uma edição, invalidação de resultados derivados e exportação XYZ | Construtor por fragmentos, histórico completo e escritores de inputs |
 | Q03 | Hessianas FCHK/ORCA e modos verificados de Gaussian Opt+Freq, Link1 e ORCA OUT. Árvore, pausa, retomada, vetores e sincronização IR/Raman | Mais emissores, isótopos, blocos ambíguos e intensidades de .hess |
-| Q04 | SCAN e IRC Gaussian por geometria aceita, NEB ASE .traj, perfil ORCA 6 NEB-TS e barreiras discretas | Combinação de ramos IRC e trajetórias auxiliares do ORCA |
+| Q04 | IRC ORCA com gradientes, convergência e auxiliares verificáveis, união Gaussian, SCAN e NEB interativos | Mais versões e sidecars ORCA reais, união de ramos em orientações diferentes e comparações de teoria adicionais |
 | Q05 | Perfis SCF/H/G entre cálculos compatíveis, componente vibracional harmônica pela GUI | Reconstrução RRHO/quase-RRHO, misturas e estados padrão adicionais |
 | Q06 | Leitura de ensemble CREST, energias/pesos de Boltzmann e RMSD por Kabsch | Clustering com permutação de átomos, degenerescência e docking |
 | Q07 | Molden → orbital alfa/beta, densidade total ou densidade de spin → CUBE, integral em caixa finita, potencial eletrostático de todos os elétrons, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
@@ -57,3 +57,7 @@ Os arquivos completos Gaussian e ORCA do ARC exercitam pontos de caminhos reacio
 ## Checkpoint 0.1.0.dev5
 
 A associação vibracional exige que o arquivo confirme as frequências, o quadro e os vetores. Os modos de Hessiana usam as coordenadas armazenadas na própria Hessiana. As medições de quadros por segundo são da nuvem. [Relatório](MELHORIAS-0.1.0.dev5.md)
+
+## Checkpoint 0.1.0.dev6
+
+O gráfico do painel Mecanismos é navegável e sincronizado com a reprodução. O leitor mantém ausência de geometria, origem e unidades explícitas. A [matriz de fontes](MATRIZ_FONTES.md) relaciona C1–C8 aos módulos. [Relatório da dev6](MELHORIAS-0.1.0.dev6.md)

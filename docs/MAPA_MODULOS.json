@@ -14,7 +14,8 @@
         "tools/acquire_sources.py",
         "docs/MANIFESTO_FONTES.json",
         "packaging/sbom.cdx.json",
-        "docs/AUDITORIA_FONTES.md"
+        "docs/AUDITORIA_FONTES.md",
+        "docs/MATRIZ_FONTES.md"
       ],
       "target_paths": [
         "docs/decisions/",
@@ -98,7 +99,8 @@
         "starter/lqcviw/ui/appearance.py",
         "starter/lqcviw/ui/docks/properties.py",
         "starter/lqcviw/ui/docks/workbench.py",
-        "benchmarks/vibracoes.py"
+        "benchmarks/vibracoes.py",
+        "starter/lqcviw/ui/docks/reaction.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -131,7 +133,8 @@
         "starter/lqcviw/io/trajectories.py",
         "starter/lqcviw/io/reaction_paths.py",
         "starter/lqcviw/io/orca_neb.py",
-        "starter/lqcviw/io/vibration_reference.py"
+        "starter/lqcviw/io/vibration_reference.py",
+        "starter/lqcviw/io/orca_irc.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/registry.py",
@@ -244,7 +247,9 @@
         "starter/lqcviw/io/trajectories.py",
         "starter/lqcviw/io/orca_neb.py",
         "starter/lqcviw/ui/docks/convergence.py",
-        "starter/tests/data/arc/ORIGEM.md"
+        "starter/tests/data/arc/ORIGEM.md",
+        "starter/lqcviw/ui/docks/reaction.py",
+        "starter/lqcviw/io/orca_irc.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/reaction_paths.py",
@@ -270,7 +275,8 @@
       "current_paths": [
         "starter/lqcviw/analysis/thermo.py",
         "starter/lqcviw/ui/main_window.py",
-        "starter/lqcviw/ui/docks/thermo.py"
+        "starter/lqcviw/ui/docks/thermo.py",
+        "starter/lqcviw/ui/docks/reaction.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/thermo.py",
@@ -570,7 +576,8 @@
         "docs/MELHORIAS-0.1.0.dev3.md",
         "docs/MELHORIAS-0.1.0.dev4.md",
         "benchmarks/vibracoes.py",
-        "docs/MELHORIAS-0.1.0.dev5.md"
+        "docs/MELHORIAS-0.1.0.dev5.md",
+        "docs/MELHORIAS-0.1.0.dev6.md"
       ],
       "target_paths": [
         "benchmarks/",
