@@ -327,8 +327,8 @@ class Properties(QWidget):
             tree.setHeaderLabels(["Propriedade", "Valor"])
             tree.setAlternatingRowColors(True)
             tree.setIndentation(11)
-            tree.header().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-            tree.setColumnWidth(0, 130)
+            tree.header().setStretchLastSection(False)
+            tree.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
             tree.currentItemChanged.connect(self.detail)
             self.trees[category] = tree
             self.stack.addWidget(tree)

@@ -49,6 +49,7 @@ class Scene:
         self.mode_marks = {}
         self.positions = self.numbers = None
         self.surfaces = []
+        self.cell = self.cell_actor = self.plane_actor = None
         self.fast_actor = vtkActor()
         self.fast_actor.GetProperty().SetPointSize(3)
         self.fast_actor.PickableOff()
@@ -165,11 +166,38 @@ class Scene:
         radius = max(self.atom_radius(z) for z in np.unique(self.numbers))
         lower = self.positions.min(axis=0) - radius
         upper = self.positions.max(axis=0) + radius
-        for surface in self.surfaces:
+        for surface in [*self.surfaces, *([self.cell_actor] if self.cell_actor else [])]:
             box = surface.GetBounds()
             lower = np.minimum(lower, box[::2])
             upper = np.maximum(upper, box[1::2])
         frame_all(self.renderer, tuple(np.column_stack((lower, upper)).ravel()))
+
+    def set_cell(self, cell):
+        from itertools import product
+        from .annotations import periodic_actor
+
+        if np.array_equal(cell, self.cell):
+            return
+        self.set_plane(None)
+        if self.cell_actor is not None:
+            self.renderer.RemoveActor(self.cell_actor)
+            self.cell_actor = None
+        self.cell = cell
+        if cell is not None:
+            corners = np.array(list(product((0, 1), repeat=3)))
+            edges = [(i, i ^ bit) for i in range(8) for bit in (1, 2, 4) if not i & bit]
+            self.cell_actor = periodic_actor(corners @ cell, edges)
+            self.renderer.AddActor(self.cell_actor)
+
+    def set_plane(self, xyz):
+        from .annotations import periodic_actor
+
+        if self.plane_actor is not None:
+            self.renderer.RemoveActor(self.plane_actor)
+            self.plane_actor = None
+        if xyz is not None:
+            self.plane_actor = periodic_actor(xyz, [range(len(xyz))], surface=True)
+            self.renderer.AddActor(self.plane_actor)
 
     def set_surfaces(self, meshes):
         for actor in self.surfaces:

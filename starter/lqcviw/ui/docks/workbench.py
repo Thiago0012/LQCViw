@@ -7,6 +7,9 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QTabBar,
     QLineEdit,
+    QMenu,
+    QApplication,
+    QHeaderView,
     QPlainTextEdit,
     QTabWidget,
     QTreeWidget,
@@ -15,6 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 from .properties import identity
+from ..preferences import icon
 
 
 @dataclass
@@ -40,10 +44,18 @@ class Explorer(QWidget):
         layout.addWidget(search)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
-        self.tree.setIndentation(13)
+        self.tree.setIndentation(15)
+        self.tree.setUniformRowHeights(True)
+        self.tree.header().setStretchLastSection(False)
+        self.tree.header().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        self.tree.header().setResizeContentsPrecision(100)
+        self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.tree.customContextMenuRequested.connect(self.context_menu)
         self.root = QTreeWidgetItem(self.tree, ["Projeto"])
         self.root.setExpanded(True)
         layout.addWidget(self.tree)
+        self.icons = {k: icon(k) for k in ("project", "file", "crystal", "energy", "orbital", "spectrum", "play", "view")}
+        self.root.setIcon(0, self.icons["project"])
         self.files = {}
         self.groups = {}
         self.search = search
@@ -51,6 +63,21 @@ class Explorer(QWidget):
         self.tree.itemClicked.connect(self.open_item)
         self.tree.itemActivated.connect(self.open_item)
         self.tree.itemExpanded.connect(self.expand_items)
+
+    def context_menu(self, pos):
+        node = self.tree.itemAt(pos)
+        if node is None:
+            return
+        menu = QMenu(self)
+        data = node.data(0, Qt.ItemDataRole.UserRole)
+        if data:
+            menu.addAction("Abrir resultado", lambda: self.open_item(node, 0))
+            menu.addAction("Copiar caminho do cálculo", lambda: QApplication.clipboard().setText(str(data[0][0])))
+        if node.childCount() or node.data(0, Qt.ItemDataRole.UserRole + 1):
+            menu.addAction("Recolher" if node.isExpanded() else "Expandir",
+                           lambda: node.setExpanded(not node.isExpanded()))
+        if menu.actions():
+            menu.exec(self.tree.viewport().mapToGlobal(pos))
 
     def register(self, calc, frame):
         if calc.metadata.get("edited") or calc.metadata.get("derived_reaction"):
@@ -66,8 +93,10 @@ class Explorer(QWidget):
             old.parent().removeChild(old)
         if group not in self.groups:
             self.groups[group] = QTreeWidgetItem(self.root, [group])
+            self.groups[group].setIcon(0, self.icons["project"])
         parent = self.groups[group]
         item = QTreeWidgetItem(parent, [Path(calc.source).name + (f" · execução {job}" if job else "")])
+        item.setIcon(0, self.icons["file"])
         self.files[key] = item
         reader = (calc.source, job, masses, neb)
         item.setData(0, Qt.ItemDataRole.UserRole, (reader, ("summary", None)))
@@ -75,6 +104,10 @@ class Explorer(QWidget):
 
         def tool(title, kind, argument=None, parent=item):
             node = QTreeWidgetItem(parent, [title])
+            symbol = {"trajectory": "play", "reaction": "energy", "convergence": "energy", "energies": "energy",
+                      "modes": "spectrum", "spectrum": "spectrum", "orbitals": "orbital",
+                      "thermo": "energy", "crystal": "crystal"}.get(kind, "view")
+            node.setIcon(0, self.icons[symbol])
             node.setData(0, Qt.ItemDataRole.UserRole, (reader, (kind, argument)))
             return node
 
@@ -83,6 +116,8 @@ class Explorer(QWidget):
             self.lazy(node, Branch(reader, kind, ids, values, 0, len(ids), spin))
             return node
 
+        if calc.metadata.get("pbc") == [True] * 3:
+            tool("Cristalografia · célula e planos", "crystal")
         n = len(calc.coords_angstrom)
         branch(f"Geometrias · {n}", "frame", range(n), action=("trajectory", None))
         rows = calc.metadata.get("geometry_steps", [])
