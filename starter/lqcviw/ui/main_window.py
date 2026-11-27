@@ -913,16 +913,28 @@ class Window(QMainWindow):
             self.vector_actor = None
 
     def mode_vectors(self, panel):
+        import numpy as np
         from ..render.annotations import displacement_arrows
 
         self.clear_vectors()
         calc = self.calculation
+        scene = self.viewer.scene
         if (panel.arrows.isChecked() and not self.mode_issue(panel.table.currentRow())
                 and self.frame == calc.metadata["vibration_frame"]):
             vectors = self.visual_displacement(panel)
-            self.vector_actor = displacement_arrows(calc.coords_angstrom[self.frame], vectors)
-            self.viewer.scene.renderer.AddActor(self.vector_actor)
-        self.viewer.scene.window.Render()
+            lengths = np.linalg.norm(vectors, axis=1)
+            moving = lengths > 1e-8
+            vectors = vectors[moving]
+            lengths = lengths[moving]
+            radii = np.array([scene.atom_radius(n) for n in calc.atomic_numbers[moving]])
+            # Place each arrow beyond the maximum excursion of its atom. Its length remains
+            # proportional to the displacement, including for the space-filling style.
+            anchors = calc.coords_angstrom[self.frame][moving] + vectors * (
+                1 + (radii + 0.08) / lengths
+            )[:, None]
+            self.vector_actor = displacement_arrows(anchors, vectors)
+            scene.renderer.AddActor(self.vector_actor)
+        scene.window.Render()
 
     def draw_mode(self):
         equilibrium = self.calculation.coords_angstrom[self.frame]

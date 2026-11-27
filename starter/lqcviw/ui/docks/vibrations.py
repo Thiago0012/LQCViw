@@ -60,6 +60,7 @@ class Vibrations(QWidget):
         self.rate.setSingleStep(0.1)
         controls.addWidget(self.rate)
         self.arrows = QCheckBox("Vetores")
+        self.arrows.setToolTip("Direções e amplitudes relativas, com setas deslocadas para fora das esferas")
         self.arrows.setEnabled("vibdisps" in props)
         controls.addWidget(self.arrows)
         for kind, key in (("IR", "vibirs"), ("Raman", "vibramans")):
