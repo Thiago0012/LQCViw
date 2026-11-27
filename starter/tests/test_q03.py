@@ -61,3 +61,20 @@ def test_water_orca_hessian_matches_native_frequencies():
     np.testing.assert_allclose(c.properties["vibfreqs"]["value"],
                                c.properties["reported_frequencies"]["value"][6:], atol=.011, rtol=0)
     assert c.properties["atommasses"]["origin"] == "ORCA:$atoms"
+
+
+def test_mode_reference_verifies_frequencies_vectors_and_order(corpus):
+    from cclib.io import ccread
+    from lqcviw.io.vibration_reference import frame_for_modes
+
+    for path, is_orca in (
+        (corpus / "Gaussian/basicGaussian09/dvb_ir.out", False),
+        (corpus / "ORCA/basicORCA5.0/dvb_ir.out", True),
+    ):
+        data = ccread(str(path))
+        original = frame_for_modes(path, data, orca=is_orca, standard=True)
+        assert original == (0, None)
+        data.vibdisps = data.vibdisps.copy()
+        data.vibdisps[0, 0, 0] += 0.5
+        frame, reason = frame_for_modes(path, data, orca=is_orca, standard=True)
+        assert frame is None and "mesma etapa vibracional" in reason

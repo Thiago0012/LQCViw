@@ -139,6 +139,8 @@ def read_harmonic_calculation(path, supplied_masses, *, cancel=None, progress=No
         metadata={
             "hessian_masses": supplied,
             "projected_rigid_modes": rigid,
+            "vibration_frame": 0,
+            "vibration_frame_origin": "geometria cartesiana da própria Hessiana",
             "force_constant_unit": "Eh/bohr²",
             "frequency_scale": 1.0,
             "relative_hessian_asymmetry": skew,

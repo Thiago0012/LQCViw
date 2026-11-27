@@ -16,3 +16,7 @@ Cada uma das dez origens foi materializada no ambiente de nuvem. O script de aqu
 | Critic2 1.7 · 1f8a6056a2 | busca de pontos críticos em autocp e integração em qtree | A02. Código e licença inspecionados, hashes no lock | Integrar por processo externo e comparar pontos críticos em campos reais |
 
 O catálogo contém 25 fontes. As candidatas restantes conservam seu modo de uso, prioridade e restrições no manifesto. A escolha de licença do produto e a revisão dos componentes internos das wheels são decisões pendentes de distribuição. [Manifesto](MANIFESTO_FONTES.json) · [Avisos de terceiros](../THIRD_PARTY_NOTICES)
+
+## Checkpoint 0.1.0.dev5
+
+cclib continua integrado para decodificar frequências e vetores. A validação acrescenta uma conferência das tabelas de origem e conserva as convenções documentadas do parser ORCA. VTK integra a atualização in situ das posições. PyQtGraph integra a conexão entre o marcador do espectro e o modo. Chemcraft e IQmol forneceram referências documentadas de navegação, vetores e seleção espectral. [Manual Chemcraft](https://www.chemcraftprog.com/help/ccbasicinfo.html) · [Manual IQmol](https://www.iqmol.org/downloads/IQmolUserGuide.pdf) · [Relatório](MELHORIAS-0.1.0.dev5.md)

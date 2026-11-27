@@ -60,3 +60,7 @@ Para investigar um clique na árvore, consulte [workbench](../starter/lqcviw/ui/
 ## Checkpoint 0.1.0.dev4
 
 Consulte o [leitor ORCA NEB](../starter/lqcviw/io/orca_neb.py) e o [parser de pontos IRC Gaussian](../starter/lqcviw/io/reaction_paths.py) para Q04. O cálculo de potencial e densidade de spin está em [estrutura eletrônica](../starter/lqcviw/analysis/electronic.py). [Resultados e limites](MELHORIAS-0.1.0.dev4.md)
+
+## Checkpoint 0.1.0.dev5
+
+Para Q01/Q03, a [verificação de origem dos modos](../starter/lqcviw/io/vibration_reference.py) confere as tabelas do arquivo. Para G01/G02, a [cena VTK](../starter/lqcviw/render/scene.py) atualiza posições sem recriar a molécula. Q08 integra a seleção no [espectro](../starter/lqcviw/ui/docks/spectra.py). [Resultados e ensaios](MELHORIAS-0.1.0.dev5.md)

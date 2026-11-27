@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev4. IRC Gaussian com geometrias aceitas, ORCA 6 NEB-TS, potencial eletrostático Molden e 70 testes aprovados.",
+  "checkpoint": "0.1.0.dev5. Animação vibracional verificada em Gaussian e ORCA com acesso direto pela árvore, sincronização de espectros e 71 testes.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674",
+  "implementation_commit": "7ec9990095e81dc56fe309ebc596166895baeb10",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -14,17 +14,18 @@
     "docs/AUDITORIA_FONTES.md",
     "docs/MELHORIAS-0.1.0.dev2.md",
     "docs/MELHORIAS-0.1.0.dev3.md",
-    "docs/MELHORIAS-0.1.0.dev4.md"
+    "docs/MELHORIAS-0.1.0.dev4.md",
+    "docs/MELHORIAS-0.1.0.dev5.md"
   ],
-  "next_action": "Parear ramos IRC em um perfil com verificação de geometria e método, e conferir geometrias NEB com os arquivos auxiliares do ORCA. Expandir Q07 e QTAIM com corpus externo e validar a licença e o hardware do LQC.",
+  "next_action": "Estender o corpus de Link1 e HESS com espectros nativos. Consolidar o perfil IRC unificado e os auxiliares ORCA NEB na próxima etapa de Q04. Medir a dev5 no notebook com o corpus autorizado do LQC.",
   "phase_checkpoints": {
     "F0": "Dez revisões de fontes fixadas, incluindo Critic2 1.7, e SBOM da distribuição. Licenças internas e decisão do LQC abertas.",
-    "F1": "Árvore de resultados individuais, iluminação persistente, sobreposição Kabsch e regressões de seleção e trajetória. Medições no notebook abertas.",
-    "F2": "Convergência, energias e SCAN sincronizados com geometrias verificadas. Mais versões e cálculos compostos abertos.",
-    "F3": "IRC Gaussian Forward e Reverse em arquivos reais, perfil nativo ORCA 6 NEB-TS, ASE e SCAN pela GUI. Perfil IRC unificado, geometrias NEB auxiliares e RRHO integral abertos.",
-    "F4": "Potencial eletrostático Molden de todos os elétrons com carga explícita e referência numérica. Geração e reabertura CUBE de spin verificadas. MEP com ECP, novas bases e RMN abertos.",
+    "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
+    "F2": "O adaptador cclib confere orientação, frequências e vetores impressos de Gaussian e ORCA, com diagnóstico quando a associação não é identificável.",
+    "F3": "Q03 anima o modo escolhido na árvore e confere a geometria de referência. Gaussian Opt+Freq e Link1, ORCA OUT/HESS e uma frequência imaginária ensaiados. Q04 e Q05 mantêm o estágio dev4.",
+    "F4": "IR e Raman com transições clicáveis e cursor sincronizado. Mantém superfícies, spin e potencial eletrostático. Intensidades da Hessiana ORCA requerem validação.",
     "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos.",
-    "F6": "70 testes na distribuição dev4 com wheel instalada em display virtual no Ubuntu 24.04.5. Aceite no notebook e Windows abertos."
+    "F6": "71 testes na wheel para Ubuntu 24.04.5 e benchmark Qt/VTK em display virtual. Teste físico da dev5 e Windows abertos."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
@@ -47,19 +48,19 @@
       "status": "partial",
       "evidence": "starter/tests/test_g01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
     },
     "G02": {
       "status": "partial",
       "evidence": "starter/tests/test_g02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
+      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
     },
     "Q01": {
       "status": "partial",
       "evidence": "starter/tests/test_q01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
+      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
     },
     "Q02": {
       "status": "partial",
@@ -77,7 +78,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_q03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
     },
     "Q04": {
       "status": "partial",
@@ -107,7 +108,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_q08.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
     },
     "A01": {
       "status": "partial",
@@ -155,7 +156,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
+      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
     }
   },
   "audit_dev2": {
@@ -257,5 +258,14 @@
     ],
     "relatorio": "docs/MELHORIAS-0.1.0.dev4.md",
     "validacao_fisica": "pendente"
+  },
+  "audit_dev5": {
+    "baseline": "fc271ba2d832f5b1499b45fadc8d7f6750405639",
+    "testes_focados": 27,
+    "testes_wheel_ubuntu": 71,
+    "teste_fisico_dev4": "Usuário confirmou abertura de cálculos reais, funcionamento no Ubuntu 24.04 e fluidez de manipulação. Apontou dificuldades na seleção e animação vibracional.",
+    "teste_fisico_dev5": "Pendente",
+    "benchmark": "benchmarks/vibracoes.py",
+    "relatorio": "docs/MELHORIAS-0.1.0.dev5.md"
   }
 }

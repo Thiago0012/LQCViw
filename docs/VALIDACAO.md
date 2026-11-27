@@ -95,3 +95,7 @@ O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessi
 ## Checkpoint 0.1.0.dev4
 
 21 testes focados e 70 na suíte da wheel instalada passaram no Ubuntu 24.04.5 sob Xvfb. O ensaio adicional comparou 102 registros IRC dos dois ramos do Gaussian e verificou pela janela a seleção de estruturas, o painel ORCA 6 NEB-TS, o CUBE de spin e as superfícies do potencial da água. [Evidências e critérios numéricos](MELHORIAS-0.1.0.dev4.md)
+
+## Checkpoint 0.1.0.dev5
+
+A dev5 aprovou 27 testes focados e 71 na suíte da wheel em Ubuntu 24.04.5. Os ensaios incluíram início pela árvore, pausa, retomada, câmera, seleção e sincronização em IR/Raman. O benchmark usa a janela Qt/VTK, mede os eventos EndEvent e compara sistemas reais de 3 e 20 átomos no mesmo ambiente de nuvem. [Detalhes do benchmark](MELHORIAS-0.1.0.dev5.md)

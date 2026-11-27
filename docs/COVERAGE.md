@@ -1,4 +1,4 @@
-# Cobertura científica da versão 0.1.0.dev4
+# Cobertura científica da versão 0.1.0.dev5
 
 ## O que abrir e o que conferir
 
@@ -29,12 +29,12 @@ Cada ID tem implementação parcial e um arquivo de teste executável. O mapa es
 | Q01 | cclib por adaptador, xTB e CREST por leitores locais, metadados e valores ausentes | Vincular cada etapa interna Link1 a propriedades e geometria, mais versões e recuperação de arquivos truncados |
 | Q02 | Séries e limiares de otimização, gráfico e seleção interativa dos passos com correspondência confirmada | Convenções e vínculo com cada etapa em mais motores |
 | G03 | Edição cartesiana, desfazer/refazer uma edição, invalidação de resultados derivados e exportação XYZ | Construtor por fragmentos, histórico completo e escritores de inputs |
-| Q03 | Hessianas FCHK/ORCA, modos cartesianos, vetores e animação Opt+Freq na GUI | Mais emissores, isótopos e jobs compostos com múltiplos blocos harmônicos |
+| Q03 | Hessianas FCHK/ORCA e modos verificados de Gaussian Opt+Freq, Link1 e ORCA OUT. Árvore, pausa, retomada, vetores e sincronização IR/Raman | Mais emissores, isótopos, blocos ambíguos e intensidades de .hess |
 | Q04 | SCAN e IRC Gaussian por geometria aceita, NEB ASE .traj, perfil ORCA 6 NEB-TS e barreiras discretas | Combinação de ramos IRC e trajetórias auxiliares do ORCA |
 | Q05 | Perfis SCF/H/G entre cálculos compatíveis, componente vibracional harmônica pela GUI | Reconstrução RRHO/quase-RRHO, misturas e estados padrão adicionais |
 | Q06 | Leitura de ensemble CREST, energias/pesos de Boltzmann e RMSD por Kabsch | Clustering com permutação de átomos, degenerescência e docking |
 | Q07 | Molden → orbital alfa/beta, densidade total ou densidade de spin → CUBE, integral em caixa finita, potencial eletrostático de todos os elétrons, isosuperfície VTK e VTP | Convergência de densidade em outras moléculas e equivalência AO em mais bases e formatos |
-| Q08 | Perfis IR, atividade Raman e força de oscilador UV-vis com largura explícita e área verificada | Conversão de atividade Raman em intensidade experimental, NMR, ECD e outras técnicas |
+| Q08 | Perfis IR, atividade Raman e força de oscilador UV-vis. Transições IR/Raman clicáveis abrem o modo | Conversão de atividade Raman em intensidade experimental, NMR, ECD e outras técnicas |
 | A01 | Cargas por esquema presente no output, acessíveis na GUI | Mayer/Wiberg e comparação quantitativa entre esquemas |
 | A02 | Amostragem NCI por gradiente reduzido e sinal de λ₂ em grade, conferida com função analítica | QTAIM, ELF, LOL, IGMH, comparação NCI em corpus e convergência de grade |
 | A03 | MSD em Å² sobre trajetória já desembrulhada e RDF parcial com normalização por pares elegíveis e célula por quadro | Médias por origem temporal, RDF triclínica, VACF e coeficiente de difusão |
@@ -53,3 +53,7 @@ A dev3 acrescenta validação com arquivos reais Gaussian e ORCA e um ensaio qua
 ## Checkpoint 0.1.0.dev4
 
 Os arquivos completos Gaussian e ORCA do ARC exercitam pontos de caminhos reacionais, geometria aceita, disponibilidade parcial de imagens e energia do TS refinado. O potencial em Eh/e foi comparado a integrais de referência. [Resultados da dev4](MELHORIAS-0.1.0.dev4.md)
+
+## Checkpoint 0.1.0.dev5
+
+A associação vibracional exige que o arquivo confirme as frequências, o quadro e os vetores. Os modos de Hessiana usam as coordenadas armazenadas na própria Hessiana. As medições de quadros por segundo são da nuvem. [Relatório](MELHORIAS-0.1.0.dev5.md)

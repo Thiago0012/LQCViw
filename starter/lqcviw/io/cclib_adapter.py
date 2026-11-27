@@ -137,12 +137,17 @@ def read_cclib(path, *, cancel=None, progress=None):
             mapping = scan_frames(data)
             if mapping:
                 metadata["scan_frames"] = mapping
-    if engine == "Gaussian" and hasattr(data,"vibdisps") and hasattr(data,"vibfreqs"):
-        from .reaction_paths import gaussian_vibration_frame
-        verified = gaussian_vibration_frame(path,data,stream.standard_orientation,cancel)
-        if verified is not None:
+    if engine in ("Gaussian", "ORCA") and hasattr(data, "vibdisps") and hasattr(data, "vibfreqs"):
+        from .vibration_reference import frame_for_modes
+
+        verified, issue = frame_for_modes(
+            path, data, orca=engine == "ORCA", standard=stream.standard_orientation, cancel=cancel
+        )
+        if issue:
+            metadata["vibration_frame_issue"] = issue
+        else:
             metadata["vibration_frame"] = verified
-            metadata["vibration_frame_origin"] = "Gaussian: orientação e frequências da seção harmônica conferidas"
+            metadata["vibration_frame_origin"] = f"{engine}: coordenadas, frequências e vetores impressos"
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
     return Calculation(
         str(path), metadata.get("package", type(parser).__name__),

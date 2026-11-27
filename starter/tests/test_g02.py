@@ -75,7 +75,7 @@ def test_surface_and_raman_plot_in_desktop(corpus, desktop_settings):
         window.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
         wait_for_jobs()
         window.show_spectrum("Raman")
-        (curve,) = window.results.currentWidget().listDataItems()
+        curve = window.results.currentWidget().profile
         grid, intensity = curve.getData()
         assert np.all(np.diff(grid) > 0) and intensity.max() > 0
     finally:
@@ -206,20 +206,42 @@ def test_graph_to_geometry_and_vibration_controls(corpus, tmp_path, desktop_sett
         panel.arrows.setChecked(True)
         assert window.vector_actor is not None
         assert np.max(np.linalg.norm(window.visual_displacement(panel), axis=1)) == pytest.approx(0.6)
+        window.pick_atom(1)
+        scene = window.viewer.scene
+        molecule = scene.molecule
+        camera = scene.renderer.GetActiveCamera()
+        eye = camera.GetPosition()
         panel.play.click()
         QTest.qWait(130)
         assert window.mode_timer.isActive()
+        assert scene.molecule is molecule and camera.GetPosition() == eye
+        assert window.selected == [1] and 1 in scene.mode_marks
+        np.testing.assert_allclose(scene.molecule.GetAtomPosition(0), scene.positions[0], atol=1e-6)
         assert (
             np.max(np.abs(window.viewer.scene.positions - window.calculation.coords_angstrom[window.frame]))
             > 0
         )
         panel.play.click()
-        assert not window.mode_timer.isActive()
+        assert not window.mode_timer.isActive() and panel.play.text() == "Retomar"
+        paused = window.viewer.scene.positions.copy()
+        phase = window.mode_phase
+        QTest.qWait(55)
+        np.testing.assert_array_equal(window.viewer.scene.positions, paused)
+        panel.play.click()
+        assert window.mode_timer.isActive() and window.mode_phase == phase
+        panel.stop.click()
+        assert not window.mode_timer.isActive() and panel.play.text() == "Animar"
         np.testing.assert_allclose(
             window.viewer.scene.positions, window.calculation.coords_angstrom[window.frame]
         )
         panel.open_spectrum("IR")
-        assert window.results.currentWidget().listDataItems()
+        spectrum = window.results.currentWidget()
+        assert spectrum.listDataItems()
+        assert spectrum.cursor.value() == pytest.approx(window.calculation.properties["vibfreqs"]["value"][2])
+        spot = spectrum.peaks.points()[4]
+        spectrum.pick_peak(spectrum.peaks, [spot], None)
+        assert window.mode_timer.isActive() and panel.table.currentRow() == int(spot.data())
+        assert spectrum.cursor.value() == pytest.approx(spot.pos().x())
     finally:
         window.close()
         app.processEvents()
@@ -377,6 +399,9 @@ def test_explorer_routes_individual_results_across_documents(corpus, desktop_set
         assert modes.childCount() == 54
         click(modes.child(3))
         assert w.mode_panel.table.currentRow() == 3
+        assert w.mode_timer.isActive()
+        assert w.mode_index == 3
+        w.mode_panel.stop.click()
         orbitals = branch(file, "Orbitais")
         orbitals.setExpanded(True)
         if orbitals.child(0).childIndicatorPolicy() == orbitals.ChildIndicatorPolicy.ShowIndicator:

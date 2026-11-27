@@ -3,6 +3,7 @@
 from PySide6.QtWidgets import (
     QCheckBox,
     QDoubleSpinBox,
+    QFileDialog,
     QHBoxLayout,
     QHeaderView,
     QLabel,
@@ -40,9 +41,12 @@ class Vibrations(QWidget):
         controls = QHBoxLayout()
         layout.addLayout(controls)
         self.play = QPushButton("Animar")
-        self.play.setEnabled("vibdisps" in props)
         self.play.clicked.connect(self.toggle)
         controls.addWidget(self.play)
+        self.stop = QPushButton("Encerrar")
+        self.stop.setToolTip("Retorna à geometria de equilíbrio")
+        self.stop.clicked.connect(window.stop_mode)
+        controls.addWidget(self.stop)
         controls.addWidget(QLabel("Amplitude (Å)"))
         self.amplitude = QDoubleSpinBox()
         self.amplitude.setRange(0.01, 3)
@@ -56,6 +60,7 @@ class Vibrations(QWidget):
         self.rate.setSingleStep(0.1)
         controls.addWidget(self.rate)
         self.arrows = QCheckBox("Vetores")
+        self.arrows.setToolTip("Direções e amplitudes relativas, com setas deslocadas para fora das esferas")
         self.arrows.setEnabled("vibdisps" in props)
         controls.addWidget(self.arrows)
         for kind, key in (("IR", "vibirs"), ("Raman", "vibramans")):
@@ -63,6 +68,11 @@ class Vibrations(QWidget):
                 button = QPushButton(kind)
                 button.clicked.connect(lambda _, k=kind: self.open_spectrum(k))
                 controls.addWidget(button)
+        if calc.engine == "ORCA" and window.mode_issue(0):
+            hessian = QPushButton("Abrir Hessiana…")
+            hessian.setToolTip("Abre o resultado vibracional do arquivo ORCA .hess")
+            hessian.clicked.connect(self.open_hessian)
+            controls.addWidget(hessian)
         controls.addStretch()
         imaginary = sum(f is not None and f < 0 for f in frequencies)
         classification = (
@@ -74,33 +84,54 @@ class Vibrations(QWidget):
         )
         if any(f is None for f in frequencies):
             classification = "lista incompleta"
-        self.note = QLabel(
+        self.summary = QLabel(
             f"{imaginary} frequência(s) imaginária(s) · {classification}. Confira estacionariedade e direção do modo."
         )
-        self.note.setToolTip(props["vibfreqs"]["origin"])
+        self.summary.setToolTip(props["vibfreqs"]["origin"])
+        self.note = QLabel()
+        self.note.setWordWrap(True)
         layout.addWidget(self.note)
+        layout.addWidget(self.summary)
         self.table.selectRow(0)
         self.table.currentCellChanged.connect(self.selection_changed)
-        self.amplitude.valueChanged.connect(self.refresh_vectors)
+        self.amplitude.valueChanged.connect(self.window.adjust_mode)
         self.arrows.toggled.connect(self.refresh_vectors)
+        self.update_state()
 
     def selection_changed(self, row, *_):
         if row >= 0:
-            self.window.mode_index = row
-            self.refresh_vectors()
+            self.window.change_mode(row)
+
+    def update_state(self, issue=None):
+        window = self.window
+        issue = issue or window.mode_issue(self.table.currentRow())
+        animating = window.mode_direction is not None
+        running = window.mode_timer.isActive()
+        self.play.setText("Pausar" if running else "Retomar" if animating else "Animar")
+        self.play.setEnabled(not issue)
+        self.stop.setEnabled(animating or self.arrows.isChecked())
+        self.arrows.setEnabled(not issue)
+        if issue:
+            self.note.setText(issue)
+            return
+        reference = window.calculation.metadata["vibration_frame"] + 1
+        state = "Em reprodução" if running else "Pausado" if animating else "Geometria de equilíbrio"
+        self.note.setText(f"{state} · quadro {reference} · amplitude visual · medidas no equilíbrio")
 
     def refresh_vectors(self, *_):
         self.window.mode_vectors(self)
+        self.update_state()
+
+    def open_hessian(self):
+        filename, _ = QFileDialog.getOpenFileName(self, "Abrir Hessiana ORCA", "", "Hessiana ORCA (*.hess)")
+        if filename:
+            self.window.start_job(filename, tree_action=("modes", None))
 
     def open_spectrum(self, kind):
         self.window.show_spectrum(kind)
-        plot = self.window.results.currentWidget()
-        f = self.window.calculation.properties["vibfreqs"]["value"][self.table.currentRow()]
-        if hasattr(plot, "addLine") and f is not None and f > 0:
-            plot.addLine(x=f, pen="#bf580e")
 
     def toggle(self):
         if self.window.mode_timer.isActive():
-            self.window.stop_mode()
+            self.window.pause_mode()
         else:
             self.window.start_mode(self.table.currentRow())

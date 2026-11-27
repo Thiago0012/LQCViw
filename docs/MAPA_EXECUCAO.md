@@ -59,3 +59,7 @@ Q02/Q04 usam a associação explícita de pontos a quadros, Q03 confere a geomet
 ## Checkpoint 0.1.0.dev4
 
 Q04 associa a geometria corrigida ao ponto aceito em Gaussian e expõe o resumo ORCA NEB-TS. Q07 usa processos isolados para gerar CUBE de spin e potencial eletrostático. O próximo passo usa os arquivos auxiliares de ORCA para ampliar a associação de geometrias. [Resultados e limites](MELHORIAS-0.1.0.dev4.md)
+
+## Checkpoint 0.1.0.dev5
+
+O primeiro ciclo operacional consolidou o fluxo da árvore ao modo vibracional e ao espectro. A próxima evolução de Q03 exige mais variantes Link1 e espectros nativos HESS. A sequência original F0–F6 e os portões de Q04, Q05 e módulos avançados permanecem em vigor. [Cobertura e benchmark](MELHORIAS-0.1.0.dev5.md)
