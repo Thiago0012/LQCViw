@@ -63,3 +63,7 @@ Q04 associa a geometria corrigida ao ponto aceito em Gaussian e expõe o resumo 
 ## Checkpoint 0.1.0.dev5
 
 O primeiro ciclo operacional consolidou o fluxo da árvore ao modo vibracional e ao espectro. A próxima evolução de Q03 exige mais variantes Link1 e espectros nativos HESS. A sequência original F0–F6 e os portões de Q04, Q05 e módulos avançados permanecem em vigor. [Cobertura e benchmark](MELHORIAS-0.1.0.dev5.md)
+
+## Checkpoint 0.1.0.dev6
+
+O ciclo C2 integra IRC ORCA, união Gaussian, SCAN, NEB e trajetória com seleção de pontos, reprodução e exportação. Os ciclos C1–C8 complementam os portões F0–F6 e estão na [matriz de fontes](MATRIZ_FONTES.md). Os próximos critérios e limites constam no [relatório da dev6](MELHORIAS-0.1.0.dev6.md).

@@ -118,7 +118,9 @@ def test_aluminium_trajectory_desktop(tmp_path, desktop_settings):
         assert len(w.calculation.atom_ids) == 24
         assert app.palette().color(QPalette.ColorRole.Window).lightness() > 210
         assert w.viewer.axes.GetEnabled() and w.viewer.scene.renderer.GetUseFXAA()
-        assert w.results.currentWidget() is w.trajectory and len(w.props.trees) == 6
+        current = w.results.currentWidget()
+        assert current.profile["kind"] == "Trajetória" and current.index == 51
+        assert "Energia reportada no XYZ" in current.series and len(w.props.trees) == 6
         assert w.explorer.groups["ORCA"].child(0).child(0).text(0) == "Geometrias · 52"
         w.pick_atom(20)
         w.pick_atom(18)

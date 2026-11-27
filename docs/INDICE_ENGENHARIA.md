@@ -64,3 +64,7 @@ Consulte o [leitor ORCA NEB](../starter/lqcviw/io/orca_neb.py) e o [parser de po
 ## Checkpoint 0.1.0.dev5
 
 Para Q01/Q03, a [verificação de origem dos modos](../starter/lqcviw/io/vibration_reference.py) confere as tabelas do arquivo. Para G01/G02, a [cena VTK](../starter/lqcviw/render/scene.py) atualiza posições sem recriar a molécula. Q08 integra a seleção no [espectro](../starter/lqcviw/ui/docks/spectra.py). [Resultados e ensaios](MELHORIAS-0.1.0.dev5.md)
+
+## Checkpoint 0.1.0.dev6
+
+Para C2/Q04, consulte o [leitor de IRC ORCA](../starter/lqcviw/io/orca_irc.py), a [análise de caminhos](../starter/lqcviw/analysis/reaction.py) e o [painel de mecanismos](../starter/lqcviw/ui/docks/reaction.py). A [matriz de fontes](MATRIZ_FONTES.md) registra bibliotecas integradas e referências por ciclo.

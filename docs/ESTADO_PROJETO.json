@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev5. Animação vibracional verificada em Gaussian e ORCA com acesso direto pela árvore, sincronização de espectros e 71 testes.",
+  "checkpoint": "0.1.0.dev6. Mecanismos e trajetórias interativos, IRC ORCA, união validada de ramos Gaussian e 76 testes.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "7ec9990095e81dc56fe309ebc596166895baeb10",
+  "implementation_commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -15,17 +15,19 @@
     "docs/MELHORIAS-0.1.0.dev2.md",
     "docs/MELHORIAS-0.1.0.dev3.md",
     "docs/MELHORIAS-0.1.0.dev4.md",
-    "docs/MELHORIAS-0.1.0.dev5.md"
+    "docs/MELHORIAS-0.1.0.dev5.md",
+    "docs/MELHORIAS-0.1.0.dev6.md",
+    "docs/MATRIZ_FONTES.md"
   ],
-  "next_action": "Estender o corpus de Link1 e HESS com espectros nativos. Consolidar o perfil IRC unificado e os auxiliares ORCA NEB na próxima etapa de Q04. Medir a dev5 no notebook com o corpus autorizado do LQC.",
+  "next_action": "Ampliar a cobertura real de sidecars ORCA e união de ramos em orientações diferentes. Consolidar intensidade espectral nativa HESS e bases de campos eletrônicos conforme C1, C3 e C6. Validar a dev6 no laboratório.",
   "phase_checkpoints": {
-    "F0": "Dez revisões de fontes fixadas, incluindo Critic2 1.7, e SBOM da distribuição. Licenças internas e decisão do LQC abertas.",
+    "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
-    "F2": "O adaptador cclib confere orientação, frequências e vetores impressos de Gaussian e ORCA, com diagnóstico quando a associação não é identificável.",
-    "F3": "Q03 anima o modo escolhido na árvore e confere a geometria de referência. Gaussian Opt+Freq e Link1, ORCA OUT/HESS e uma frequência imaginária ensaiados. Q04 e Q05 mantêm o estágio dev4.",
+    "F2": "Diagnóstico de IRC Gaussian com SCF do corretor separado dos pontos aceitos. Preserva a associação vibracional da dev5.",
+    "F3": "Painel C2 para IRC, SCAN, NEB e trajetórias, ORCA PATH SUMMARY, verificação de auxiliares, união Gaussian e medidas ao longo do caminho. RRHO e formatos adicionais abertos.",
     "F4": "IR e Raman com transições clicáveis e cursor sincronizado. Mantém superfícies, spin e potencial eletrostático. Intensidades da Hessiana ORCA requerem validação.",
     "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos.",
-    "F6": "71 testes na wheel para Ubuntu 24.04.5 e benchmark Qt/VTK em display virtual. Teste físico da dev5 e Windows abertos."
+    "F6": "76 testes na wheel Ubuntu 24.04.5 com GUI e corpus local. Ensaio físico da dev5 informado pelo laboratório. Validação da dev6 e Windows abertos."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
@@ -36,7 +38,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "INF02": {
       "status": "partial",
@@ -48,25 +50,25 @@
       "status": "partial",
       "evidence": "starter/tests/test_g01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "G02": {
       "status": "partial",
       "evidence": "starter/tests/test_g02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "Q01": {
       "status": "partial",
       "evidence": "starter/tests/test_q01.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "Q02": {
       "status": "partial",
       "evidence": "starter/tests/test_q02.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "e539470200e95aedbe4bcc44cb2a4301f3ce5567"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "G03": {
       "status": "partial",
@@ -84,13 +86,13 @@
       "status": "partial",
       "evidence": "starter/tests/test_q04.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "1d0b106b6c6da81ea08b3c4390504cd04bff121d"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "Q05": {
       "status": "partial",
       "evidence": "starter/tests/test_q05.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "c99a4ac79b178d183a89f01cf26b68bbf52d3674"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     },
     "Q06": {
       "status": "partial",
@@ -156,7 +158,7 @@
       "status": "partial",
       "evidence": "starter/tests/test_inf03.py",
       "coverage": "docs/COVERAGE.md",
-      "commit": "7ec9990095e81dc56fe309ebc596166895baeb10"
+      "commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67"
     }
   },
   "audit_dev2": {
@@ -267,5 +269,20 @@
     "teste_fisico_dev5": "Pendente",
     "benchmark": "benchmarks/vibracoes.py",
     "relatorio": "docs/MELHORIAS-0.1.0.dev5.md"
+  },
+  "audit_dev6": {
+    "baseline": "3ab884925c12455809a6d0d5d46361035ad4062f",
+    "testes_focados": 29,
+    "testes_wheel_ubuntu": 76,
+    "corpus_laboratorio": "Seis arquivos validados em ambiente local. O Git usa exemplos públicos ou sintéticos.",
+    "interface": [
+      "clique no ponto abre a geometria verificada",
+      "cursor segue a reprodução",
+      "energia, gradientes e medidas em gráficos contextuais",
+      "comparação de perfis e exportação"
+    ],
+    "matriz_fontes": "docs/MATRIZ_FONTES.md",
+    "relatorio": "docs/MELHORIAS-0.1.0.dev6.md",
+    "validacao_fisica": "pendente"
   }
 }

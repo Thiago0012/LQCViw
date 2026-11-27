@@ -53,7 +53,7 @@ class Explorer(QWidget):
         self.tree.itemExpanded.connect(self.expand_items)
 
     def register(self, calc, frame):
-        if calc.metadata.get("edited"):
+        if calc.metadata.get("edited") or calc.metadata.get("derived_reaction"):
             return
         fmt, engine, _ = identity(calc, frame)
         group = engine if engine != "Indisponível" else fmt
@@ -122,6 +122,23 @@ class Explorer(QWidget):
             )
         elif "scfenergies" in props:
             tool("Resultados SCF", "energies")
+        orca_irc = calc.metadata.get("orca_irc_profile")
+        if orca_irc is not None:
+            points = orca_irc["points"]
+            labels = [
+                f"Ponto {row['step']}" + (f" · {row['role']}" if row.get("role") else "")
+                + (" · sem geometria" if row["frame"] is None else "")
+                for row in points
+            ]
+            if points:
+                branch("Mecanismos · IRC ORCA", "reaction_point", range(len(points)), labels,
+                       action=("reaction", None))
+            else:
+                tool("Diagnóstico do IRC ORCA", "reaction")
+        elif "gaussian_irc" in calc.metadata:
+            tool("Mecanismos · IRC Gaussian", "reaction")
+        elif any(key in props for key in ("scanenergies", "nebenergies")) or "orca_neb_profile" in calc.metadata:
+            tool("Mecanismos · perfil", "reaction")
         if calc.metadata.get("scan_frames"):
             branch(
                 "Caminho SCAN",
@@ -196,6 +213,8 @@ class Explorer(QWidget):
                 )
             elif data.kind == "orbital":
                 text = f"MO {index + 1} · " + (f"{value:.4f} eV" if value is not None else "indisponível")
+            elif data.kind == "reaction_point":
+                text = value
             elif data.kind == "energy":
                 text = f"Quadro {index + 1} · {value:.8f} Eh"
             elif data.kind in ("scan", "irc", "ensemble"):

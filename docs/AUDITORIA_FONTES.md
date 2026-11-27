@@ -20,3 +20,7 @@ O catálogo contém 25 fontes. As candidatas restantes conservam seu modo de uso
 ## Checkpoint 0.1.0.dev5
 
 cclib continua integrado para decodificar frequências e vetores. A validação acrescenta uma conferência das tabelas de origem e conserva as convenções documentadas do parser ORCA. VTK integra a atualização in situ das posições. PyQtGraph integra a conexão entre o marcador do espectro e o modo. Chemcraft e IQmol forneceram referências documentadas de navegação, vetores e seleção espectral. [Manual Chemcraft](https://www.chemcraftprog.com/help/ccbasicinfo.html) · [Manual IQmol](https://www.iqmol.org/downloads/IQmolUserGuide.pdf) · [Relatório](MELHORIAS-0.1.0.dev5.md)
+
+## Checkpoint 0.1.0.dev6
+
+A [matriz de fontes e uso](MATRIZ_FONTES.md) detalha a integração científica por ciclo. A validação de formato seguiu o [manual IRC do ORCA](https://www.faccts.de/docs/orca/6.1/manual/contents/structurereactivity/irc.html). A apresentação por trajetória, energia, etapa e parâmetro geométrico tomou como referência as [ferramentas documentadas do Chemcraft](https://www.chemcraftprog.com/help/jobtoolsmenu.html).

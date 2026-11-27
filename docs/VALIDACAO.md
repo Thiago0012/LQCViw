@@ -99,3 +99,7 @@ O diagnóstico gráfico (INF03), a seleção e a trajetória (G01/G02), as Hessi
 ## Checkpoint 0.1.0.dev5
 
 A dev5 aprovou 27 testes focados e 71 na suíte da wheel em Ubuntu 24.04.5. Os ensaios incluíram início pela árvore, pausa, retomada, câmera, seleção e sincronização em IR/Raman. O benchmark usa a janela Qt/VTK, mede os eventos EndEvent e compara sistemas reais de 3 e 20 átomos no mesmo ambiente de nuvem. [Detalhes do benchmark](MELHORIAS-0.1.0.dev5.md)
+
+## Checkpoint 0.1.0.dev6
+
+Passaram 29 testes focados e 76 na suíte completa do Ubuntu 24.04.5. Foram conferidos sequência de geometrias, pontos sem geometrias, cursor durante reprodução, medidas, união de IRC e distinção entre estados convergidos e intermediários do corretor. Seis arquivos de laboratório foram usados em ambiente local. A imagem de distribuição usa um SCAN público do cclib. [Detalhes](MELHORIAS-0.1.0.dev6.md)
