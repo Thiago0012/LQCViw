@@ -237,7 +237,7 @@ class ReactionPanel(QWidget):
         self.structure.setEnabled(frame is not None)
 
     def step(self, delta, *, playback=False):
-        if self.window.jobs or not self.order:
+        if self.window.closed or self.window.jobs or not self.order:
             return
         if self.index in self.order:
             i = self.order.index(self.index) + delta
