@@ -51,7 +51,7 @@ def identity(calc, frame):
     return fmt, engine or _MISSING, origin
 
 
-def summaries(calc, frame, selected, contacts=None, composition=None):
+def summaries(calc, frame, selected, contacts=None, composition=None, bond_origin=None):
     fmt, engine, origin = identity(calc, frame)
     meta, props = calc.metadata, calc.properties
     data = {category: [] for category in CATEGORIES}
@@ -286,20 +286,20 @@ def summaries(calc, frame, selected, contacts=None, composition=None):
         "Interações",
         "Conectividade",
         "Origem",
-        "tabela do arquivo"
-        if calc.bonds is not None
-        else ("célula periódica" if meta.get("pbc") else "inferência por distância"),
+        bond_origin or ("tabela do arquivo" if calc.bonds is not None else "inferência por distância"),
         "leitor e preparação da cena",
     )
-    mayer = meta.get("mayer_frames", {}).get(frame)
-    if mayer:
-        add("Interações", "Índices de Mayer", "Pares impressos", len(mayer["pairs"]),
-            f"ORCA · tabela do quadro {frame + 1} com limite {mayer['threshold']:g}")
+    from ...model.abp import electronic_pairs
+
+    _, title, entry = electronic_pairs(calc, frame)
+    if entry:
+        add("Interações", title, "Pares impressos", len(entry["pairs"]),
+            f"{title} · quadro {frame + 1} com limite {entry['threshold']:g}")
         if len(selected) == 2:
             pair = sorted(i - 1 for i in selected)
-            index = next((v for a, b, v in mayer["pairs"] if [a, b] == pair), None)
-            add("Interações", "Índices de Mayer", "Par selecionado", index,
-                "Tabela de Mayer no output ORCA. Pares omitidos pelo programa têm índice indisponível.")
+            index = next((v for a, b, v in entry["pairs"] if [a, b] == pair), None)
+            add("Interações", title, "Par selecionado", index,
+                f"{title}. Pares omitidos têm índice indisponível.")
     for key, label in (("hydrogen", "Candidatos D–H···A"), ("contact", "Contatos próximos")):
         add(
             "Interações",
@@ -351,9 +351,9 @@ class Properties(QWidget):
         if item and item.parent():
             self.source.setText(item.toolTip(1))
 
-    def show_record(self, calc, frame, selected, contacts, composition=None):
+    def show_record(self, calc, frame, selected, contacts, composition=None, bond_origin=None):
         self.source.setText("Selecione uma propriedade para consultar a origem.")
-        for category, rows in summaries(calc, frame, selected, contacts, composition).items():
+        for category, rows in summaries(calc, frame, selected, contacts, composition, bond_origin).items():
             tree = self.trees[category]
             collapsed = {
                 tree.topLevelItem(i).text(0)

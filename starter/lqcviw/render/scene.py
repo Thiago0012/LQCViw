@@ -55,11 +55,15 @@ class Scene:
         self.fast_actor.PickableOff()
         self.fast_actor.VisibilityOff()
         self.renderer.AddActor(self.fast_actor)
+        self.transition_actor = None
         self.molecule = None
         self.atom_ids = ()
         self.style = next(iter(STYLES))
 
     def show(self, numbers, positions, bonds, atom_ids, *, reset=True, render=True):
+        if self.transition_actor is not None:
+            self.renderer.RemoveActor(self.transition_actor)
+            self.transition_actor = None
         self.positions, self.numbers = np.asarray(positions), np.asarray(numbers)
         points = vtkPoints()
         # Rendering works in float32. Original coordinates remain in the record.

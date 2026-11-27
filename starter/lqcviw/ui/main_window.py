@@ -37,7 +37,7 @@ from ..editor.commands import move_atom
 from ..io.input_writer import write_xyz
 from ..io.registry import load
 from ..io.xyz import ELEMENTS
-from ..model.connectivity import infer_bonds
+from ..model.abp import perceive
 from ..render.camera import set_orthographic
 from ..render.styles import STYLES
 from ..services.tasks import Cancellation
@@ -66,8 +66,11 @@ class LoadJob(QRunnable):
         neb_images=None,
     ):
         super().__init__()
+        self.perception_mode = "auto"
+        self.perception = None
         self.pair_limits = {}
         self.valence_charge = None
+        self.periodic_site = None
         self.rdf = None
         self.profile = None
         self.irc_pair = None
@@ -96,6 +99,12 @@ class LoadJob(QRunnable):
                 result = perceive_bond_orders(self.calculation, self.frame, self.valence_charge)
                 self.cancel.check()
                 self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.periodic_site is not None:
+                from ..analysis.crystals import periodic_shell
+
+                shell = periodic_shell(self.calculation, self.frame, *self.periodic_site, cancel=self.cancel)
+                self.signals.finished.emit(self.ticket, shell, "")
                 return
             if self.rdf is not None:
                 from ..analysis.dynamics import pair_rdf
@@ -153,17 +162,11 @@ class LoadJob(QRunnable):
             if not 0 <= frame < len(calculation.coords_angstrom):
                 raise ValueError("quadro de projeto indisponível")
             self.report(65, 0, 0)
-            bonds = calculation.bonds
-            if bonds is None and calculation.metadata.get("pbc"):
-                bonds = ()
-            if bonds is None:
-                bonds = infer_bonds(
-                    calculation.atomic_numbers,
-                    calculation.coords_angstrom[frame],
-                    cancel=self.cancel,
-                    progress=lambda fraction: self.report(65, 34, fraction),
-                    pair_limits=self.pair_limits,
-                )
+            self.perception = perceive(
+                calculation, frame, mode=self.perception_mode, pair_limits=self.pair_limits,
+                cancel=self.cancel, progress=lambda fraction: self.report(65, 34, fraction),
+            )
+            bonds = self.perception.pairs
             if self.compare_with is not None:
                 from ..analysis.geometry import compare_structures
 
@@ -248,6 +251,7 @@ class Window(QMainWindow):
         self.left = self._dock("Projeto", self.explorer, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.right = self._dock("Propriedades científicas", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
         self.results = Results()
+        self.shell_panel = None
         self.bond_panel = None
         self.crystal_panel = None
         self.field_job = None
@@ -321,6 +325,8 @@ class Window(QMainWindow):
         self.mode_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.mode_timer.setInterval(17)
         self.mode_timer.timeout.connect(self.advance_mode)
+        self.perception_mode = "auto"
+        self.perception = None
         self.pair_limits = {}
         self.current_bonds = ()
         self._menus()
@@ -382,6 +388,10 @@ class Window(QMainWindow):
         view.addAction("Ampliar área 3D", self.toggle_canvas, "F11")
         view.addAction("Enquadrar", self.reset_camera, "Home")
         view.addAction("Orientar pelo plano médio", self.orient_plane)
+        self.transition_action = QAction("Mostrar conectividade geométrica contínua", self, checkable=True)
+        self.transition_action.setToolTip("Opacidade segundo C geom. do ABP para pares calibrados da trajetória")
+        self.transition_action.toggled.connect(self.change_transition)
+        view.addAction(self.transition_action)
         projection = QAction("Projeção ortográfica", self, checkable=True)
         projection.toggled.connect(self.set_projection)
         view.addAction(projection)
@@ -490,6 +500,7 @@ class Window(QMainWindow):
         self.toolbar_actions["orbital"].setEnabled(calc is not None and "moenergies" in calc.properties)
         moving = calc is not None and len(calc.coords_angstrom) > 1
         self.toolbar_actions["play"].setEnabled(moving)
+        self.transition_action.setEnabled(bool(moving and self.perception and self.perception.geometry is not None))
         for button in self.track_controls:
             button.setEnabled(moving)
         self.contacts_action.setEnabled(calc is not None and not calc.metadata.get("pbc"))
@@ -588,6 +599,20 @@ class Window(QMainWindow):
     def play_step(self):
         if self.calculation and not self.jobs:
             self.frame_slider.setValue((self.frame + 1) % len(self.calculation.coords_angstrom))
+
+    def change_transition(self, enabled):
+        if self.calculation is not None:
+            self.start_job(self.calculation.source, self.calculation, self.frame)
+
+    def stop_transition(self):
+        if self.transition_action.isChecked():
+            self.transition_action.blockSignals(True)
+            self.transition_action.setChecked(False)
+            self.transition_action.blockSignals(False)
+            if self.calculation is not None:
+                self.viewer.scene.show(self.calculation.atomic_numbers, self.calculation.coords_angstrom[self.frame],
+                                       self.current_bonds, self.calculation.atom_ids, reset=False, render=False)
+                self.viewer.scene.annotate(self.selected, self.contacts)
 
     def change_contacts(self, enabled):
         if self.calculation:
@@ -991,6 +1016,9 @@ class Window(QMainWindow):
             self.viewer.scene.window.Render()
 
     def result_closing(self, widget):
+        if widget is self.shell_panel:
+            widget.detach()
+            self.shell_panel = None
         if widget is self.bond_panel:
             self.bond_panel.clear_preview()
             self.bond_panel = None
@@ -1063,6 +1091,7 @@ class Window(QMainWindow):
         if self.mode_timer.isActive() and self.mode_index == row:
             return
         self.stop_play()
+        self.stop_transition()
         self.mode_index = row
         self.mode_direction = self.normalized_mode(row)
         self.mode_clock = monotonic()
@@ -1292,8 +1321,10 @@ class Window(QMainWindow):
         mechanism_comparison=None,
         tree_action=None,
         rdf=None,
+        periodic_site=None,
         valence_charge=None,
         pair_limits=None,
+        perception_mode=None,
     ):
         self.stop_mode()
         if calculation is not self.calculation or calculation is None:
@@ -1312,8 +1343,10 @@ class Window(QMainWindow):
             neb_images,
         )
         if calculation is not None and calculation is self.calculation:
+            job.perception_mode = self.perception_mode if perception_mode is None else perception_mode
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
         job.valence_charge = valence_charge
+        job.periodic_site = periodic_site
         job.rdf = rdf
         job.tree_action = tree_action
         job.profile = profile
@@ -1362,6 +1395,14 @@ class Window(QMainWindow):
             if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:
                 self.bond_panel.accept_valence(result)
                 self.statusBar().showMessage("Ordens de valência atribuídas ao quadro atual.")
+            return
+        if job and job.periodic_site is not None:
+            from .docks.materials import CoordinationPanel
+
+            panel = CoordinationPanel(self, result)
+            self.set_analysis("Coordenação periódica", panel)
+            self.shell_panel = panel
+            self.statusBar().showMessage("Vizinhança geométrica calculada incluindo imagens periódicas.")
             return
         if job and job.rdf:
             from .docks.materials import PairDistribution
@@ -1423,14 +1464,33 @@ class Window(QMainWindow):
             if self.bond_panel is not None:
                 self.bond_panel.clear_preview(restore=False)
             self.viewer.scene.set_cell(frame_cell(calculation, frame))
+            geom = job.perception.geometry
+            active = (self.transition_action.isChecked() and geom is not None
+                      and not is_new and len(calculation.coords_angstrom) > 1)
+            displayed = bonds
+            if active:
+                import numpy as np
+
+                calibrated = np.isfinite(geom.scores)
+                displayed = geom.indices[geom.accepted & ~calibrated]
+            elif self.transition_action.isChecked():
+                self.transition_action.blockSignals(True)
+                self.transition_action.setChecked(False)
+                self.transition_action.blockSignals(False)
             self.viewer.scene.show(
                 calculation.atomic_numbers,
                 calculation.coords_angstrom[frame],
-                bonds,
+                displayed,
                 calculation.atom_ids,
                 reset=is_new,
                 render=False,
             )
+            if active and calibrated.any():
+                from ..render.annotations import transition_lines
+
+                scene = self.viewer.scene
+                scene.transition_actor = transition_lines(scene.positions, geom.indices[calibrated], geom.scores[calibrated])
+                scene.renderer.AddActor(scene.transition_actor)
             if meshes or self.viewer.scene.surfaces:
                 self.viewer.scene.set_surfaces(meshes)
                 if is_new:
@@ -1450,7 +1510,9 @@ class Window(QMainWindow):
             self.explorer.register(calculation, frame)
             if len(calculation.coords_angstrom) > 1:
                 self.results.setCurrentWidget(self.trajectory)
-        self.pair_limits = job.pair_limits if job else {}
+        self.perception = job.perception
+        self.perception_mode = job.perception_mode
+        self.pair_limits = job.pair_limits
         self.calculation, self.frame, self.current_bonds, self.contacts = calculation, frame, bonds, contacts
         self.sync_controls()
         self.sync_slider()
@@ -1460,7 +1522,7 @@ class Window(QMainWindow):
         elif calculation.metadata.get("pbc"):
             message = "Célula periódica · coordenadas da célula primária"
         else:
-            message = f"{len(bonds)} ligações inferidas por distância"
+            message = f"{len(bonds)} pares · {self.perception.origin}"
         self.statusBar().showMessage(
             message + (f" · Busca de contatos interrompida: {contact_warning}" if contact_warning else "")
         )
@@ -1496,7 +1558,8 @@ class Window(QMainWindow):
         calculation = self.calculation
         if calculation is None:
             return
-        self.props.show_record(calculation, self.frame, self.selected, self.contacts, self.composition)
+        self.props.show_record(calculation, self.frame, self.selected, self.contacts, self.composition,
+                               self.perception.origin if self.perception else None)
         fmt, engine, origin = identity(calculation, self.frame)
         self.document_title.setText(Path(calculation.source).name)
         self.document_title.setToolTip(str(calculation.source))

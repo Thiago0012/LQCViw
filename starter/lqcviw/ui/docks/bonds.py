@@ -6,15 +6,16 @@ from PySide6.QtCore import Qt, QAbstractTableModel
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
                                QInputDialog, QPushButton, QTableView, QVBoxLayout, QWidget)
 from ...io.xyz import ELEMENTS
+from ...model.abp import PAIR_EVIDENCE, geometric_score, electronic_pairs
 
 
 class BondTable(QAbstractTableModel):
-    headers = ("Átomo A", "Átomo B", "Distância (Å)", "Ordem / índice")
+    headers = ("Átomo A", "Átomo B", "Distância (Å)", "Ordem / índice", "C geom.", "Fonte do par")
     def rowCount(self, parent=None):
         return 0 if parent is not None and parent.isValid() else len(self.pairs)
 
     def columnCount(self, parent=None):
-        return 4
+        return len(self.headers)
 
     def headerData(self, section, orientation, role):
         if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
@@ -33,8 +34,21 @@ class BondTable(QAbstractTableModel):
         order = None if len(pair) < 3 else pair[2]
         if self.kind == "arquivo" and self.calc.engine == "MDL V2000" and order == 4:
             order = "aromática"
-        return (f"{ELEMENTS[self.calc.atomic_numbers[a]]}{a+1}", f"{ELEMENTS[self.calc.atomic_numbers[b]]}{b+1}",
-                float(np.linalg.norm(coords[a] - coords[b])), order)
+        z, t = map(int, self.calc.atomic_numbers[[a, b]])
+        distance = float(np.linalg.norm(coords[a] - coords[b]))
+        score, origin = None, self.kind
+        if self.kind == "distância" and self.decision is not None:
+            origin = self.decision.origin
+            if self.decision.method == "geometry":
+                key = tuple(sorted((z, t)))
+                if key in self.limits:
+                    origin = "Intervalo manual"
+                elif key in PAIR_EVIDENCE:
+                    score = geometric_score(distance, *PAIR_EVIDENCE[key][:2])
+                    origin = "ABP-G1 · calibrado"
+                else:
+                    origin = "ABP-G1 · extrapolado por raios"
+        return (f"{ELEMENTS[z]}{a+1}", f"{ELEMENTS[t]}{b+1}", distance, order, score, origin)
 
     def data(self, index, role):
         if index.isValid() and role == Qt.ItemDataRole.DisplayRole:
@@ -53,6 +67,14 @@ class Bonds(QWidget):
         self.model.pairs = ()
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
+        self.method = QComboBox()
+        for title, key in (("Automático · ABP", "auto"), ("Geometria · ABP", "geometry"), ("Legado · dev7", "legacy")):
+            self.method.addItem(title, key)
+        self.method.setCurrentIndex(self.method.findData(window.perception_mode))
+        self.method.setEnabled(self.calc.bonds is None and not self.calc.metadata.get("pbc"))
+        self.method.setToolTip("Escolher a conectividade exibida na cena para este cálculo.")
+        self.method.activated.connect(self.change_method)
+        bar.addWidget(self.method)
         self.sources = QComboBox()
         bar.addWidget(self.sources)
         save = QPushButton("Exportar CSV…")
@@ -99,13 +121,13 @@ class Bonds(QWidget):
         self.frame = frame
         self.sources.blockSignals(True)
         self.sources.clear()
-        self.record = self.calc.metadata.get("mayer_frames", {}).get(frame)
+        self.electronic_kind, self.electronic_title, self.record = electronic_pairs(self.calc, frame)
         if self.record:
-            self.sources.addItem("Índices de Mayer · ORCA", "mayer")
+            self.sources.addItem(self.electronic_title, self.electronic_kind)
         if self.calc.bonds is not None:
             self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
         else:
-            self.sources.addItem("Pares exibidos · geometria", "distância")
+            self.sources.addItem("Pares exibidos na cena", "distância")
         if self.valence is not None:
             self.sources.addItem("Valência atribuída · RDKit", "valência")
         index = self.sources.findData(previous) if same else -1
@@ -116,10 +138,10 @@ class Bonds(QWidget):
     def refresh(self):
         self.clear_preview()
         kind = self.sources.currentData()
-        self.preview.setEnabled(kind in ("mayer", "valência"))
-        if kind == "mayer":
+        self.preview.setEnabled(kind in ("mayer", "wbo", "valência"))
+        if kind in ("mayer", "wbo"):
             pairs = self.record["pairs"]
-            origin = f"ORCA · Mayer bond orders larger than {self.record['threshold']:g} · índices adimensionais impressos"
+            origin = f"{self.electronic_title} · limite de impressão {self.record['threshold']:g} · índice adimensional"
         elif kind == "valência":
             pairs = [(a - 1, b - 1, val) for a, b, val in self.valence["bonds"]]
             origin = self.valence["origin"] + f" · carga total {self.valence['charge_e']:+d} e"
@@ -127,6 +149,8 @@ class Bonds(QWidget):
             pairs = self.window.current_bonds
             origin = (self.calc.metadata.get("bond_origin", "Tabela MDL V2000 · ordem explícita do arquivo") if kind == "arquivo" else
                       "Raios covalentes de Cordero · distância > 0,3 Å e ≤ 1,20 × soma dos raios")
+            if kind == "distância" and self.window.perception:
+                origin = self.window.perception.origin
             if kind != "arquivo" and self.calc.metadata.get("pbc"):
                 origin = "Inferência de pares periódicos indisponível nesta visualização."
         self.clear_limits.setEnabled(bool(self.window.pair_limits))
@@ -138,7 +162,13 @@ class Bonds(QWidget):
             origin += " · " + self.calc.metadata["bond_table_issue"]
         self.origin = origin
         self.note.setText(f"Quadro {self.frame + 1} · {len(pairs)} pares · {origin}")
+        self.model.decision = self.window.perception
+        self.model.limits = self.window.pair_limits
         self.model.set_pairs(self.calc, self.frame, pairs, kind)
+
+    def change_method(self, index):
+        self.window.stop_play()
+        self.window.start_job(self.calc.source, self.calc, self.frame, perception_mode=self.method.itemData(index))
 
     def edit_limits(self):
         selected = self.window.selected
@@ -198,7 +228,8 @@ class Bonds(QWidget):
 
         scene = self.window.viewer.scene
         positions = self.calc.coords_angstrom[self.frame]
-        if self.model.kind == "mayer":
+        self.window.stop_transition()
+        if self.model.kind in ("mayer", "wbo"):
             # Overlay the printed pairs with a distinct colour; the index is continuous.
             if len(self.model.pairs) > 10000:
                 self.preview.setChecked(False)
@@ -219,6 +250,13 @@ class Bonds(QWidget):
         self.window.selected = [int(a) + 1, int(b) + 1]
         self.window.describe()
         self.window.measure()
+        first, second, d, order, score, origin = self.model.values(index.row())
+        parts = [f"{first}–{second}", f"d = {d:.5f} Å", origin]
+        if order is not None:
+            parts.append(f"Ordem / índice: {order}")
+        if score is not None:
+            parts.append(f"C geom. = {score:.4f} (ABP-G1, adimensional)")
+        self.note.setText(" · ".join(parts))
 
     def export_to(self, path):
         with Path(path).open("w", encoding="utf8", newline="") as stream:

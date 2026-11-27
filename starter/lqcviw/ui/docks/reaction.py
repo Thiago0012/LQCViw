@@ -275,6 +275,14 @@ class ReactionPanel(QWidget):
             self.note.setText("Nenhuma geometria permite calcular esta medida.")
             return
         self.register(name, unit, values)
+        if len(self.window.selected) == 2:
+            from ...model.abp import PAIR_EVIDENCE, geometric_score
+
+            key = tuple(sorted(int(self.calc.atomic_numbers[i - 1]) for i in self.window.selected))
+            if key in PAIR_EVIDENCE:
+                lo, hi, _, _ = PAIR_EVIDENCE[key]
+                scores = [None if v is None else float(geometric_score(v, lo, hi)) for v in values]
+                self.register("C geom. ABP · " + name.removeprefix("Distância "), "1", scores)
         self.observable.setCurrentText(name)
 
     def add_bond(self):

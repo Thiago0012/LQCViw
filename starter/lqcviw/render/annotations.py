@@ -186,3 +186,31 @@ def periodic_actor(points, cells, *, surface=False):
     material.SetOpacity(0.30 if surface else 0.85)
     material.SetLineWidth(1.5)
     return actor
+
+
+def transition_lines(coords, pairs, strengths):
+    """One VTK actor with independent RGBA per calibrated pair."""
+    from vtkmodules.util.numpy_support import numpy_to_vtk, numpy_to_vtkIdTypeArray
+
+    points = vtkPoints()
+    points.SetData(numpy_to_vtk(np.asarray(coords, dtype=np.float32), deep=True))
+    lines = vtkCellArray()
+    lines.SetData(2, numpy_to_vtkIdTypeArray(np.asarray(pairs, dtype=np.int64).ravel(), deep=True))
+    data = vtkPolyData()
+    data.SetPoints(points)
+    data.SetLines(lines)
+    rgba = np.empty((len(pairs), 4), dtype=np.uint8)
+    rgba[:, :3] = (28, 116, 124)
+    rgba[:, 3] = np.rint(255 * np.clip((strengths - 0.1) / 0.8, 0, 1))
+    data.GetCellData().SetScalars(numpy_to_vtk(rgba, deep=True))
+    mapper = vtkPolyDataMapper()
+    mapper.SetInputData(data)
+    mapper.SetScalarModeToUseCellData()
+    mapper.SetColorModeToDirectScalars()
+    actor = vtkActor()
+    actor.SetMapper(mapper)
+    actor.GetProperty().SetLineWidth(3)
+    actor.GetProperty().LightingOff()
+    actor.ForceTranslucentOn()
+    actor.PickableOff()
+    return actor
