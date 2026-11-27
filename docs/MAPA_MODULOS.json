@@ -216,7 +216,8 @@
         "starter/lqcviw/io/hessian.py",
         "starter/lqcviw/ui/docks/vibrations.py",
         "starter/lqcviw/io/vibration_reference.py",
-        "starter/lqcviw/render/scene.py"
+        "starter/lqcviw/render/scene.py",
+        "starter/lqcviw/io/hessian_spectra.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/hessian.py",
@@ -357,7 +358,8 @@
       "current_paths": [
         "starter/lqcviw/analysis/spectra.py",
         "starter/lqcviw/ui/docks/spectra.py",
-        "starter/lqcviw/ui/docks/vibrations.py"
+        "starter/lqcviw/ui/docks/vibrations.py",
+        "starter/lqcviw/io/hessian_spectra.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/spectra.py",
