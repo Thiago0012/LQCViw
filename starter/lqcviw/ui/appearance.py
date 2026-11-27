@@ -149,3 +149,19 @@ def restore_appearance(settings, viewer):
                 scene.mapper.GetLookupTable().SetTableValue(number, *value, 1.0)
     except (AttributeError, KeyError, TypeError, ValueError):
         settings.remove("render-v2")
+
+
+# VTK mapper, relative radii, lighting and specular strength. Element colours stay user-defined.
+PRESETS = {
+    "Estrutura analítica": ("Bolas e varetas", 0.85, 0.85, "Estúdio", 0.24),
+    "Volume molecular": ("Esferas vdW", 1.0, 1.0, "Lateral", 0.18),
+    "Traçado de ligações": ("Licorice", 0.80, 0.80, "Estúdio", 0.32),
+}
+
+
+def apply_preset(window, name):
+    scene = window.viewer.scene
+    style, scene.atom_scale, scene.bond_scale, light, gloss = PRESETS[name]
+    scene.set_lighting(light)
+    scene.actor.GetProperty().SetSpecular(gloss)
+    scene.set_style(style)

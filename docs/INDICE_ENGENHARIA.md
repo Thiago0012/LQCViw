@@ -68,3 +68,7 @@ Para Q01/Q03, a [verificação de origem dos modos](../starter/lqcviw/io/vibrati
 ## Checkpoint 0.1.0.dev6
 
 Para C2/Q04, consulte o [leitor de IRC ORCA](../starter/lqcviw/io/orca_irc.py), a [análise de caminhos](../starter/lqcviw/analysis/reaction.py) e o [painel de mecanismos](../starter/lqcviw/ui/docks/reaction.py). A [matriz de fontes](MATRIZ_FONTES.md) registra bibliotecas integradas e referências por ciclo.
+
+## Checkpoint 0.1.0.dev7
+
+Para G01/A01 consulte [leitura de Mayer](../starter/lqcviw/io/orca_bonds.py), [inspetor de ligações](../starter/lqcviw/ui/docks/bonds.py) e [inferência](../starter/lqcviw/model/connectivity.py). Para A03/A04 consulte [painel periódico](../starter/lqcviw/ui/docks/materials.py) e [seção de Miller](../starter/lqcviw/analysis/crystals.py). [Resultados por operação](MELHORIAS-0.1.0.dev7.md)

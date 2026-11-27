@@ -53,3 +53,13 @@ def test_geometric_contacts_require_explicit_h_and_direction():
     assert (0, 2) in result["contact"]
     assert (0, 1) not in result["contact"]
     assert not geometric_contacts(numbers[:3], coords[:3], [(0, 1), (0, 2)])["hydrogen"]
+
+
+def test_pair_limits_only_change_selected_elements():
+    from lqcviw.model.connectivity import infer_bonds
+    xyz = [[0, 0, 0], [2.55, 0, 0], [3.50, 0, 0]]
+    z = [13, 8, 1]
+    default = infer_bonds(z, xyz).tolist()
+    assert default == [[1, 2]]
+    assert infer_bonds(z, xyz, pair_limits={(8, 13): (2.2, 2.55)}).tolist() == [[0, 1], [1, 2]]
+    assert infer_bonds(z, xyz, pair_limits={(8, 13): (2.55, 3.0)}).tolist() == default

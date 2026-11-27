@@ -32,3 +32,24 @@ def frame_all(renderer, bounds=None):
 def set_orthographic(renderer, enabled):
     renderer.GetActiveCamera().SetParallelProjection(enabled)
     renderer.ResetCameraClippingRange()
+
+
+def molecular_plane(renderer, positions):
+    """Orient along the least-squares plane normal, keeping the longest axis horizontal."""
+    points = np.asarray(positions)
+    if len(points) < 3:
+        raise ValueError("O plano médio requer pelo menos três átomos não colineares.")
+    centered = points - points.mean(axis=0)
+    values, axes = np.linalg.eigh(centered.T @ centered)
+    if values[1] <= 1e-12 or values[1] - values[0] <= 1e-8 * values[2]:
+        raise ValueError("A geometria não define uma normal única para o plano médio.")
+    camera = renderer.GetActiveCamera()
+    normal, up = axes[:, 0], axes[:, 1]
+    if np.dot(normal, camera.GetDirectionOfProjection()) > 0:
+        normal = -normal
+    if np.dot(up, camera.GetViewUp()) < 0:
+        up = -up
+    center = points.mean(axis=0)
+    camera.SetFocalPoint(*center)
+    camera.SetPosition(*(center + normal * max(camera.GetDistance(), 1)))
+    camera.SetViewUp(*up)

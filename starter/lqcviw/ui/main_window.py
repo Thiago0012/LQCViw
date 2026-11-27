@@ -13,6 +13,8 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
     QMainWindow,
+    QMenu,
+    QSizePolicy,
     QPlainTextEdit,
     QProgressBar,
     QInputDialog,
@@ -64,6 +66,9 @@ class LoadJob(QRunnable):
         neb_images=None,
     ):
         super().__init__()
+        self.pair_limits = {}
+        self.valence_charge = None
+        self.rdf = None
         self.profile = None
         self.irc_pair = None
         self.mechanism_comparison = None
@@ -85,6 +90,20 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.valence_charge is not None:
+                from ..model.connectivity import perceive_bond_orders
+
+                result = perceive_bond_orders(self.calculation, self.frame, self.valence_charge)
+                self.cancel.check()
+                self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.rdf is not None:
+                from ..analysis.dynamics import pair_rdf
+
+                result = pair_rdf(self.calculation, *self.rdf, cancel=self.cancel,
+                                  progress=lambda f: self.report(0, 100, f))
+                self.signals.finished.emit(self.ticket, result, "")
+                return
             if self.mechanism_comparison is not None:
                 records = [
                     load(path, cancel=self.cancel, progress=lambda f: self.report(50 * i, 50, f))
@@ -143,6 +162,7 @@ class LoadJob(QRunnable):
                     calculation.coords_angstrom[frame],
                     cancel=self.cancel,
                     progress=lambda fraction: self.report(65, 34, fraction),
+                    pair_limits=self.pair_limits,
                 )
             if self.compare_with is not None:
                 from ..analysis.geometry import compare_structures
@@ -194,10 +214,33 @@ class Window(QMainWindow):
         super().__init__()
         apply_light_theme()
         self.setWindowTitle("LQCViw")
+        self.setWindowIcon(icon("logo"))
         self.setDockNestingEnabled(True)
         self.resize(1180, 740)
         self.viewer = Viewer(self)
-        self.setCentralWidget(self.viewer)
+        central = QWidget()
+        body = QVBoxLayout(central)
+        body.setContentsMargins(0, 0, 0, 0)
+        body.setSpacing(0)
+        self.document_bar = QWidget()
+        self.document_bar.setObjectName("documentBar")
+        heading = QHBoxLayout(self.document_bar)
+        heading.setContentsMargins(12, 4, 8, 4)
+        self.document_title = QLabel("Área molecular")
+        self.document_title.setObjectName("documentTitle")
+        self.document_title.setTextFormat(Qt.TextFormat.PlainText)
+        self.document_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        heading.addWidget(self.document_title, 1)
+        self.tools_button = QToolButton()
+        self.tools_button.setText("Analisar cálculo")
+        self.tools_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.context_tools = QMenu(self.tools_button)
+        self.context_tools.aboutToShow.connect(self.populate_context_tools)
+        self.tools_button.setMenu(self.context_tools)
+        heading.addWidget(self.tools_button)
+        body.addWidget(self.document_bar)
+        body.addWidget(self.viewer, 1)
+        self.setCentralWidget(central)
         self.viewer.picked.connect(self.pick_atom)
         self.explorer = Explorer()
         self.explorer.activate.connect(self.activate_result)
@@ -205,6 +248,8 @@ class Window(QMainWindow):
         self.left = self._dock("Projeto", self.explorer, Qt.DockWidgetArea.LeftDockWidgetArea)
         self.right = self._dock("Propriedades científicas", self.props, Qt.DockWidgetArea.RightDockWidgetArea)
         self.results = Results()
+        self.bond_panel = None
+        self.crystal_panel = None
         self.field_job = None
         self.overlay_actor = None
         self.overlay_panel = None
@@ -276,6 +321,7 @@ class Window(QMainWindow):
         self.mode_timer.setTimerType(Qt.TimerType.PreciseTimer)
         self.mode_timer.setInterval(17)
         self.mode_timer.timeout.connect(self.advance_mode)
+        self.pair_limits = {}
         self.current_bonds = ()
         self._menus()
         self._toolbar()
@@ -283,12 +329,25 @@ class Window(QMainWindow):
         self.settings = QSettings("LQC", "LQCViw")
         from .appearance import restore_appearance
 
-        restore_appearance(self.settings, self.viewer)
+        if self.settings.contains("render-v2"):
+            restore_appearance(self.settings, self.viewer)
+        else:
+            from .appearance import apply_preset
+
+            apply_preset(self, "Estrutura analítica")
         if self.settings.contains("layout-v2"):
             self.restoreState(self.settings.value("layout-v2"))
         else:
             self.resizeDocks([self.left, self.right], [205, 325], Qt.Orientation.Horizontal)
             self.resizeDocks([self.analysis_dock], [165], Qt.Orientation.Vertical)
+        from .preferences import ShortcutPreferences
+
+        self.shortcuts = ShortcutPreferences(self, {
+            key: (self.toolbar_actions[key], default) for key, default in (
+                ("distance", "Alt+D"), ("angle", "Alt+A"), ("orbital", "Alt+O"),
+                ("spectrum", "Alt+E"), ("play", "Alt+T"), ("surface", "Alt+S"),
+            )
+        })
         self.viewer.Initialize()
 
     def _dock(self, title, widget, area):
@@ -322,6 +381,7 @@ class Window(QMainWindow):
             view.addAction(dock.toggleViewAction())
         view.addAction("Ampliar área 3D", self.toggle_canvas, "F11")
         view.addAction("Enquadrar", self.reset_camera, "Home")
+        view.addAction("Orientar pelo plano médio", self.orient_plane)
         projection = QAction("Projeção ortográfica", self, checkable=True)
         projection.toggled.connect(self.set_projection)
         view.addAction(projection)
@@ -330,25 +390,34 @@ class Window(QMainWindow):
             styles.addAction(style, lambda checked=False, style=style: self.viewer.scene.set_style(style))
         self.analysis_menu = menus["Análise"]
         self.menus = menus
-        menus["Análise"].addAction("Medir seleção (2 a 4 átomos)", self.measure)
-        menus["Análise"].addAction("Frequências e modos normais", self.select_mode)
-        menus["Análise"].addAction("Encerrar animação", self.stop_mode)
-        menus["Análise"].addAction("Mecanismos e trajetórias", self.show_reaction)
-        menus["Análise"].addAction("Unir ramos IRC Gaussian…", self.join_irc_dialog)
-        menus["Análise"].addAction("Comparar perfis de mecanismos…", self.mechanism_comparison_dialog)
-        menus["Análise"].addAction("Perfil de energias", self.show_energies)
-        menus["Análise"].addAction("Comparar com outro quadro…", self.compare_frame)
-        menus["Análise"].addAction("Comparar com outro arquivo…", self.compare_file)
-        menus["Análise"].addAction("Termoquímica", self.show_thermo)
-        menus["Análise"].addAction("Comparar energias de cálculos…", self.profile_dialog)
-        menus["Análise"].addAction("Cargas atômicas…", self.show_charges)
-        menus["Análise"].addAction("Convergência da otimização", lambda: self.show_energies(True))
-        menus["Análise"].addAction("Isosuperfície CUBE…", self.show_cube)
+        geometry = self.analysis_menu.addMenu("Estrutura e comparação")
+        self.geometry_menu = geometry
+        reactions = self.analysis_menu.addMenu("Otimização e mecanismos")
+        spectra = self.analysis_menu.addMenu("Vibrações e espectros")
+        thermo = self.analysis_menu.addMenu("Termodinâmica")
+        fields = self.analysis_menu.addMenu("Campos eletrônicos")
+        materials = self.analysis_menu.addMenu("Materiais e dinâmica")
+        geometry.addAction("Inspecionar ligações e ordens", self.show_bonds)
+        materials.addAction("Célula, planos de Miller e distribuição radial", self.show_crystal)
+        geometry.addAction("Medir seleção (2 a 4 átomos)", self.measure)
+        spectra.addAction("Frequências e modos normais", self.select_mode)
+        spectra.addAction("Encerrar animação", self.stop_mode)
+        reactions.addAction("Mecanismos e trajetórias", self.show_reaction)
+        reactions.addAction("Unir ramos IRC Gaussian…", self.join_irc_dialog)
+        reactions.addAction("Comparar perfis de mecanismos…", self.mechanism_comparison_dialog)
+        reactions.addAction("Perfil de energias", self.show_energies)
+        geometry.addAction("Comparar com outro quadro…", self.compare_frame)
+        geometry.addAction("Comparar com outro arquivo…", self.compare_file)
+        thermo.addAction("Termoquímica", self.show_thermo)
+        thermo.addAction("Comparar energias de cálculos…", self.profile_dialog)
+        fields.addAction("Cargas atômicas…", self.show_charges)
+        reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
+        fields.addAction("Isosuperfície CUBE…", self.show_cube)
         for kind in ("IR", "Raman", "UV-vis"):
-            menus["Análise"].addAction(
+            spectra.addAction(
                 f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind)
             )
-        fields = menus["Análise"].addMenu("Campos eletrônicos")
+        fields.addAction("Níveis de orbitais", self.show_orbitals)
         from .docks.orbitals import choose_field
 
         for kind, title in (
@@ -361,6 +430,12 @@ class Window(QMainWindow):
             fields.addAction(title, lambda checked=False, k=kind: choose_field(self, k))
         menus["Ferramentas"].addAction("Ajustar à janela", self.reset_camera)
         menus["Ferramentas"].addAction("Representação molecular…", self.appearance)
+        menus["Ferramentas"].addAction("Atalhos de teclado…", lambda: self.shortcuts.edit())
+        presets = view.addMenu("Acabamento da cena")
+        from .appearance import PRESETS, apply_preset
+
+        for name in PRESETS:
+            presets.addAction(name, lambda _=False, n=name: apply_preset(self, n))
         menus["Ajuda"].addAction("Diagnóstico gráfico", self.diagnostics)
         menus["Ajuda"].addAction(
             "Como medir",
@@ -373,6 +448,13 @@ class Window(QMainWindow):
         bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
         bar.setIconSize(QSize(24, 24))
         self.addToolBar(bar)
+        emblem = QLabel()
+        emblem.setPixmap(icon("logo").pixmap(28, 28))
+        bar.addWidget(emblem)
+        mark = QLabel("LQCViw")
+        mark.setObjectName("brandMark")
+        bar.addWidget(mark)
+        bar.addSeparator()
         self.toolbar_actions = {}
         for key, title, tip, callback in (
             ("open", "Abrir", "Abrir estrutura ou cálculo", self.open_file),
@@ -381,6 +463,7 @@ class Window(QMainWindow):
             ("angle", "Ângulo", "Selecionar três átomos", lambda: self.begin_measure(3)),
             ("fit", "Enquadrar", "Centralizar a molécula", self.reset_camera),
             ("surface", "Superfície", "Isosuperfície de um campo CUBE", self.show_cube),
+            ("orbital", "Orbitais", "Examinar níveis, canais de spin e ocupações", self.show_orbitals),
             ("spectrum", "Espectros", "Inspecionar transições e traçar perfil", self.choose_spectrum),
             ("play", "Trajetória", "Abrir controles de trajetória", self.show_track),
             ("view", "Aparência", "Ajustar cores, raios, iluminação e rótulos", self.appearance),
@@ -393,21 +476,51 @@ class Window(QMainWindow):
         self.contacts_action = QAction("Contatos geométricos", self, checkable=True)
         self.contacts_action.setToolTip("Exibir candidatos D–H···A e contatos entre átomos pesados")
         self.contacts_action.toggled.connect(self.change_contacts)
-        self.analysis_menu.addAction(self.contacts_action)
+        self.geometry_menu.addAction(self.contacts_action)
 
     def sync_controls(self):
         calc = self.calculation
+        self.tools_button.setEnabled(calc is not None)
         for key in ("save", "distance", "angle", "fit"):
             self.toolbar_actions[key].setEnabled(calc is not None)
         self.toolbar_actions["surface"].setEnabled(calc is not None and calc.volume is not None)
         self.toolbar_actions["spectrum"].setEnabled(
             calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs"))
         )
+        self.toolbar_actions["orbital"].setEnabled(calc is not None and "moenergies" in calc.properties)
         moving = calc is not None and len(calc.coords_angstrom) > 1
         self.toolbar_actions["play"].setEnabled(moving)
         for button in self.track_controls:
             button.setEnabled(moving)
         self.contacts_action.setEnabled(calc is not None and not calc.metadata.get("pbc"))
+
+    def populate_context_tools(self):
+        menu = self.context_tools
+        menu.clear()
+        calc = self.calculation
+        if calc is None:
+            return
+        props = calc.properties
+        meta = calc.metadata
+        menu.addAction("Ligações e ordens", self.show_bonds)
+        menu.addAction("Propriedades do cálculo", lambda: self.open_analysis(("summary", None)))
+        if len(calc.coords_angstrom) > 1 or meta.get("orca_irc_profile"):
+            menu.addAction("Trajetória e mecanismos", self.show_reaction if meta.get("orca_irc_profile") else self.show_track)
+        if "vibfreqs" in props:
+            menu.addAction("Frequências e modos normais", self.select_mode)
+        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs")):
+            if prop in props:
+                menu.addAction("Espectro " + kind, lambda checked=False, k=kind: self.open_analysis(("spectrum", k)))
+        if "moenergies" in props:
+            menu.addAction("Diagrama de orbitais", self.show_orbitals)
+        if "atomcharges" in props:
+            menu.addAction("Cargas atômicas", self.show_charges)
+        if any(key in props for key in ("enthalpy", "freeenergy", "zpve", "entropy")):
+            menu.addAction("Termoquímica", self.show_thermo)
+        if calc.volume is not None:
+            menu.addAction("Isosuperfície", self.show_cube)
+        if meta.get("pbc") == [True] * 3:
+            menu.addAction("Cristalografia e distribuição radial", self.show_crystal)
 
     def appearance(self):
         from .appearance import edit_appearance
@@ -426,6 +539,12 @@ class Window(QMainWindow):
     def begin_measure(self, count):
         self.clear_selection()
         self.statusBar().showMessage(f"Selecione {count} átomos na ordem da medida.")
+
+    def show_orbitals(self):
+        if self.calculation is None or "moenergies" not in self.calculation.properties:
+            self.statusBar().showMessage("Abra um output com níveis de energia dos orbitais impressos.")
+            return
+        self.open_analysis(("orbitals", None))
 
     def choose_spectrum(self):
         available = [
@@ -499,6 +618,13 @@ class Window(QMainWindow):
             "orbitals": "Orbitais",
         }.get(kind, "Estrutura")
         self.props.group.button(CATEGORIES.index(category)).click()
+        if kind == "summary":
+            self.analysis_dock.show()
+            self.results.setCurrentWidget(self.results.info)
+        if kind == "bonds":
+            self.show_bonds()
+        if kind == "crystal":
+            self.show_crystal()
         if kind in ("trajectory", "frame"):
             self.show_track()
         if kind in ("reaction", "reaction_point"):
@@ -538,6 +664,19 @@ class Window(QMainWindow):
                         break
         elif kind == "spectrum":
             self.show_spectrum(arg)
+
+    def orient_plane(self):
+        from ..render.camera import molecular_plane
+
+        if self.calculation is None:
+            self.statusBar().showMessage("Abra uma geometria para orientar a cena.")
+            return
+        try:
+            molecular_plane(self.viewer.scene.renderer, self.calculation.coords_angstrom[self.frame])
+        except ValueError as error:
+            self.statusBar().showMessage(str(error))
+        else:
+            self.reset_camera()
 
     def reset_camera(self):
         scene = self.viewer.scene
@@ -760,6 +899,34 @@ class Window(QMainWindow):
         if answer == QMessageBox.StandardButton.Yes:
             self.start_job(paths[0], profile=(paths, quantities[label]))
 
+    def show_bonds(self):
+        if self.calculation is None:
+            self.statusBar().showMessage("Abra uma estrutura ou um cálculo com coordenadas atômicas.")
+            return
+        self.right.show()
+        self.props.group.button(CATEGORIES.index("Interações")).click()
+        if self.bond_panel is None:
+            from .docks.bonds import Bonds
+
+            self.bond_panel = Bonds(self)
+            self.set_analysis("Ligações", self.bond_panel)
+        else:
+            self.results.setCurrentWidget(self.bond_panel)
+            self.analysis_dock.show()
+
+    def show_crystal(self):
+        if self.calculation is None or self.calculation.metadata.get("pbc") != [True] * 3:
+            self.statusBar().showMessage("Abra um CIF, POSCAR ou EXTXYZ com célula periódica tridimensional.")
+            return
+        if self.crystal_panel is None:
+            from .docks.materials import CrystalPanel
+
+            self.crystal_panel = CrystalPanel(self)
+            self.set_analysis("Cristalografia", self.crystal_panel)
+        else:
+            self.analysis_dock.show()
+            self.results.setCurrentWidget(self.crystal_panel)
+
     def show_thermo(self):
         if self.calculation is not None:
             from .docks.thermo import Thermochemistry
@@ -824,6 +991,13 @@ class Window(QMainWindow):
             self.viewer.scene.window.Render()
 
     def result_closing(self, widget):
+        if widget is self.bond_panel:
+            self.bond_panel.clear_preview()
+            self.bond_panel = None
+        if widget is self.crystal_panel:
+            self.viewer.scene.set_plane(None)
+            self.viewer.scene.window.Render()
+            self.crystal_panel = None
         if widget is self.field_job:
             widget.cancel()
             self.field_job = None
@@ -1117,6 +1291,9 @@ class Window(QMainWindow):
         irc_pair=None,
         mechanism_comparison=None,
         tree_action=None,
+        rdf=None,
+        valence_charge=None,
+        pair_limits=None,
     ):
         self.stop_mode()
         if calculation is not self.calculation or calculation is None:
@@ -1134,6 +1311,10 @@ class Window(QMainWindow):
             self.contacts_action.isChecked(),
             neb_images,
         )
+        if calculation is not None and calculation is self.calculation:
+            job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
+        job.valence_charge = valence_charge
+        job.rdf = rdf
         job.tree_action = tree_action
         job.profile = profile
         job.irc_pair = irc_pair
@@ -1176,6 +1357,17 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.valence_charge is not None:
+            if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:
+                self.bond_panel.accept_valence(result)
+                self.statusBar().showMessage("Ordens de valência atribuídas ao quadro atual.")
+            return
+        if job and job.rdf:
+            from .docks.materials import PairDistribution
+
+            self.set_analysis("Distribuição radial", PairDistribution(job.calculation, job.rdf, result))
+            self.statusBar().showMessage("Distribuição parcial calculada sobre todos os quadros.")
             return
         if job and job.mechanism_comparison:
             from .docks.reaction import MechanismComparison
@@ -1226,6 +1418,11 @@ class Window(QMainWindow):
         calculation, frame, bonds, meshes, contacts, contact_warning = result
         is_new = calculation is not self.calculation
         try:
+            from ..analysis.crystals import frame_cell
+
+            if self.bond_panel is not None:
+                self.bond_panel.clear_preview(restore=False)
+            self.viewer.scene.set_cell(frame_cell(calculation, frame))
             self.viewer.scene.show(
                 calculation.atomic_numbers,
                 calculation.coords_angstrom[frame],
@@ -1253,6 +1450,7 @@ class Window(QMainWindow):
             self.explorer.register(calculation, frame)
             if len(calculation.coords_angstrom) > 1:
                 self.results.setCurrentWidget(self.trajectory)
+        self.pair_limits = job.pair_limits if job else {}
         self.calculation, self.frame, self.current_bonds, self.contacts = calculation, frame, bonds, contacts
         self.sync_controls()
         self.sync_slider()
@@ -1300,6 +1498,8 @@ class Window(QMainWindow):
             return
         self.props.show_record(calculation, self.frame, self.selected, self.contacts, self.composition)
         fmt, engine, origin = identity(calculation, self.frame)
+        self.document_title.setText(Path(calculation.source).name)
+        self.document_title.setToolTip(str(calculation.source))
         self.file_summary.setText(
             f"{len(calculation.atom_ids)} átomos  ·  {fmt}  ·  Quadro {self.frame + 1}/{len(calculation.coords_angstrom)}"
         )

@@ -155,3 +155,34 @@ def comparison_actor(positions, bonds):
     actor.GetProperty().LightingOff()
     actor.PickableOff()
     return actor
+
+
+def periodic_actor(points, cells, *, surface=False):
+    from vtkmodules.vtkCommonCore import vtkPoints
+    from vtkmodules.vtkCommonDataModel import vtkPolyData, vtkCellArray
+    from vtkmodules.vtkRenderingCore import vtkActor, vtkPolyDataMapper
+
+    vertices = vtkPoints()
+    for xyz in points:
+        vertices.InsertNextPoint(*xyz)
+    connectivity = vtkCellArray()
+    for ids in cells:
+        connectivity.InsertNextCell(len(ids))
+        for vertex in ids:
+            connectivity.InsertCellPoint(int(vertex))
+    data = vtkPolyData()
+    data.SetPoints(vertices)
+    if surface:
+        data.SetPolys(connectivity)
+    else:
+        data.SetLines(connectivity)
+    mapper = vtkPolyDataMapper()
+    mapper.SetInputData(data)
+    actor = vtkActor()
+    actor.SetMapper(mapper)
+    actor.PickableOff()
+    material = actor.GetProperty()
+    material.SetColor(*((0.20, 0.54, 0.76) if surface else (0.26, 0.36, 0.48)))
+    material.SetOpacity(0.30 if surface else 0.85)
+    material.SetLineWidth(1.5)
+    return actor

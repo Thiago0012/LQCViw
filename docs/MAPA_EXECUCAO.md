@@ -67,3 +67,7 @@ O primeiro ciclo operacional consolidou o fluxo da árvore ao modo vibracional e
 ## Checkpoint 0.1.0.dev6
 
 O ciclo C2 integra IRC ORCA, união Gaussian, SCAN, NEB e trajetória com seleção de pontos, reprodução e exportação. Os ciclos C1–C8 complementam os portões F0–F6 e estão na [matriz de fontes](MATRIZ_FONTES.md). Os próximos critérios e limites constam no [relatório da dev6](MELHORIAS-0.1.0.dev6.md).
+
+## Checkpoint 0.1.0.dev7
+
+C3/C5 integram origens de ligação, C7 integra planos e RDF e C8 reorganiza os comandos por cálculo. O aceite de estados de spin adicionais, populações Gaussian e ligações periódicas permanece aberto. [Resultados por operação](MELHORIAS-0.1.0.dev7.md)

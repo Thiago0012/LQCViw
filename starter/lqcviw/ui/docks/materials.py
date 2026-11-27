@@ -1,0 +1,142 @@
+"""Interactive unit cell, Miller planes and partial pair distributions."""
+import csv
+from pathlib import Path
+
+import numpy as np
+import pyqtgraph as pg
+from PySide6.QtWidgets import (
+    QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QPushButton,
+    QSpinBox, QVBoxLayout, QWidget,
+)
+
+from ...analysis.crystals import frame_cell, miller_section
+from ...io.xyz import ELEMENTS
+
+
+class CrystalPanel(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        self.calc = window.calculation
+        layout = QVBoxLayout(self)
+        self.summary = QLabel()
+        self.summary.setWordWrap(True)
+        layout.addWidget(self.summary)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Plano de Miller"))
+        self.indices = []
+        for name in ("h", "k", "l"):
+            box = QSpinBox()
+            box.setRange(-99, 99)
+            box.setValue(1)
+            box.setAccessibleName(name)
+            box.setPrefix(name + "  ")
+            row.addWidget(box)
+            self.indices.append(box)
+            box.valueChanged.connect(self.update_plane)
+        self.distance = QLabel()
+        row.addWidget(self.distance, 1)
+        layout.addLayout(row)
+        rdf = QHBoxLayout()
+        rdf.addWidget(QLabel("Distribuição radial"))
+        self.species = []
+        symbols = [ELEMENTS[n] for n in sorted(set(self.calc.atomic_numbers))]
+        for i in range(2):
+            box = QComboBox()
+            box.addItems(symbols)
+            box.setCurrentIndex(min(i, len(symbols) - 1))
+            box.setAccessibleName("Espécie " + ("A", "B")[i])
+            self.species.append(box)
+            rdf.addWidget(box)
+        self.radius = QDoubleSpinBox()
+        self.radius.setDecimals(4)
+        self.radius.setRange(0.0001, 10000)
+        self.radius.setValue(np.linalg.norm(frame_cell(self.calc, window.frame), axis=1).min() * 0.49)
+        self.radius.setSuffix(" Å")
+        self.radius.setToolTip("Raio de corte em todos os quadros")
+        rdf.addWidget(self.radius)
+        self.bins = QSpinBox()
+        self.bins.setRange(1, 10000)
+        self.bins.setValue(80)
+        self.bins.setSuffix(" intervalos")
+        rdf.addWidget(self.bins)
+        button = QPushButton("Calcular g(r)")
+        button.clicked.connect(self.calculate)
+        rdf.addWidget(button)
+        rdf.addStretch()
+        layout.addLayout(rdf)
+        self.requirements = QLabel("A distribuição usa todos os quadros e requer periodicidade tridimensional ortorrômbica.")
+        self.requirements.setWordWrap(True)
+        layout.addWidget(self.requirements)
+        layout.addStretch()
+        self.sync_frame(window.frame)
+
+    def calculate(self):
+        args = tuple(ELEMENTS.index(box.currentText()) for box in self.species)
+        self.window.stop_play()
+        self.window.start_job(self.calc.source, self.calc, rdf=(*args, self.radius.value(), self.bins.value()))
+
+    def sync_frame(self, frame):
+        self.cell = frame_cell(self.calc, frame)
+        lengths = np.linalg.norm(self.cell, axis=1)
+        axes = self.cell / lengths[:, None]
+        angles = np.degrees(np.arccos(np.clip([axes[1] @ axes[2], axes[0] @ axes[2], axes[0] @ axes[1]], -1, 1)))
+        group = self.calc.metadata.get("space_group_symbol")
+        self.summary.setText("   ·   ".join([
+            f"Quadro {frame + 1}", *(f"{k} {v:.4f} Å" for k, v in zip("abc", lengths)),
+            *(f"{k} {v:.2f}°" for k, v in zip("αβγ", angles)),
+            f"V {abs(np.linalg.det(self.cell)):.4f} Å³", *([f"Grupo {group}"] if group else [])
+        ]))
+        self.update_plane()
+
+    def update_plane(self):
+        indices = [box.value() for box in self.indices]
+        try:
+            d, level, vertices = miller_section(self.cell, indices)
+        except ValueError as error:
+            self.distance.setText(str(error))
+            vertices = None
+        else:
+            self.distance.setText(f"d = {d:.6f} Å")
+            self.distance.setToolTip(f"Seção exibida em coordenadas fracionárias: hu + kv + lw = {level}.")
+        scene = self.window.viewer.scene
+        scene.set_plane(vertices)
+        scene.window.Render()
+
+
+class PairDistribution(QWidget):
+    def __init__(self, calc, args, result):
+        super().__init__()
+        a, b, self.radius, self.bins = args
+        self.radii, self.values = result
+        self.elements = (ELEMENTS[a], ELEMENTS[b])
+        self.frames = len(calc.coords_angstrom)
+        self.source = Path(calc.source).name
+        layout = QVBoxLayout(self)
+        bar = QHBoxLayout()
+        self.note = QLabel(f"{self.source} · média de {self.frames} quadro(s) · corte {self.radius:g} Å")
+        bar.addWidget(self.note, 1)
+        button = QPushButton("Exportar CSV…")
+        button.clicked.connect(self.save)
+        bar.addWidget(button)
+        layout.addLayout(bar)
+        self.plot = pg.PlotWidget(background="w")
+        self.plot.setLabel("bottom", "Distância entre átomos", units="Å")
+        self.plot.setLabel("left", "g(r) · " + "–".join(self.elements))
+        self.plot.plot(self.radii, self.values, pen=pg.mkPen("#235c89", width=2))
+        layout.addWidget(self.plot)
+
+    def export_to(self, path):
+        with Path(path).open("w", encoding="utf8", newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["arquivo", "quadros", "elemento_A", "elemento_B", "r_corte_A", "intervalos", "centro_A", "g_AB"])
+            for r, value in zip(self.radii, self.values):
+                writer.writerow([self.source, self.frames, *self.elements, self.radius, self.bins, r, value])
+
+    def save(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar distribuição radial", "", "Tabela (*.csv)")
+        if path:
+            try:
+                self.export_to(path)
+            except OSError as error:
+                self.note.setText(str(error))

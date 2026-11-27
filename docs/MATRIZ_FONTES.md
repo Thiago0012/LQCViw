@@ -51,3 +51,14 @@ O [manifesto](MANIFESTO_FONTES.json) registra a origem e o modo de consulta de c
 | C8 · Ergonomia, desempenho e distribuição | G02, INF03, A05/A07 | Releases Ubuntu, medições na nuvem e relatos físicos. Ampliar projetos, aceitação no laboratório e Windows. |
 
 Os portões F0–F6 e os testes por módulo continuam no [mapa de execução](MAPA_EXECUCAO.md).
+
+## Fontes consultadas e integradas na dev7
+
+| Fonte | Uso e evidência |
+|---|---|
+| Chemcraft | Referência operacional para distinguir pares impressos e detecção por distância, ajuste de pares e consulta contextual. As licenças das builds 132 e 816bt foram consultadas. Implementação independente. [Manual](https://www.chemcraftprog.com/help/ccbasicinfo.html) |
+| Cordero et al., periodictable e SciPy | Raios covalentes de Cordero via biblioteca e consulta espacial cKDTree. O adaptador aceita intervalos específicos por par e registra a escolha. [Publicação dos raios](https://doi.org/10.1039/B801115J) |
+| ORCA e cclib | Leitor independente da tabela impressa de Mayer por coordenadas verificadas. Corpus público do cclib como referência numérica. |
+| RDKit | Integração com DetermineBondOrders na janela, escopo de camada fechada e origem da atribuição explícitos. |
+| ASE, VTK, PyQtGraph | Células dos leitores ASE, geometria de Miller própria desenhada como polígono VTK e gráfico g_AB(r) a partir do núcleo científico. |
+

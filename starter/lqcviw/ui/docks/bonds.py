@@ -1,0 +1,234 @@
+"""Inspect the origin of a pair independently of drawn bond multiplicities."""
+import csv
+from pathlib import Path
+import numpy as np
+from PySide6.QtCore import Qt, QAbstractTableModel
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
+                               QInputDialog, QPushButton, QTableView, QVBoxLayout, QWidget)
+from ...io.xyz import ELEMENTS
+
+
+class BondTable(QAbstractTableModel):
+    headers = ("Átomo A", "Átomo B", "Distância (Å)", "Ordem / índice")
+    def rowCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else len(self.pairs)
+
+    def columnCount(self, parent=None):
+        return 4
+
+    def headerData(self, section, orientation, role):
+        if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
+            return self.headers[section]
+        return super().headerData(section, orientation, role)
+
+    def set_pairs(self, calc, frame, pairs, kind):
+        self.beginResetModel()
+        self.calc, self.frame, self.pairs, self.kind = calc, frame, pairs, kind
+        self.endResetModel()
+
+    def values(self, row):
+        pair = self.pairs[row]
+        a, b = map(int, pair[:2])
+        coords = self.calc.coords_angstrom[self.frame]
+        order = None if len(pair) < 3 else pair[2]
+        if self.kind == "arquivo" and order == 4:
+            order = "aromática"
+        return (f"{ELEMENTS[self.calc.atomic_numbers[a]]}{a+1}", f"{ELEMENTS[self.calc.atomic_numbers[b]]}{b+1}",
+                float(np.linalg.norm(coords[a] - coords[b])), order)
+
+    def data(self, index, role):
+        if index.isValid() and role == Qt.ItemDataRole.DisplayRole:
+            val = self.values(index.row())[index.column()]
+            return "Indisponível" if val is None else (f"{val:.5f}" if isinstance(val, float) else str(val))
+
+
+class Bonds(QWidget):
+    def __init__(self, window):
+        super().__init__()
+        self.window = window
+        self.calc = window.calculation
+        self.frame = self.valence = self.preview_actor = None
+        self.previewing = False
+        self.model = BondTable(self)
+        self.model.pairs = ()
+        layout = QVBoxLayout(self)
+        bar = QHBoxLayout()
+        self.sources = QComboBox()
+        bar.addWidget(self.sources)
+        save = QPushButton("Exportar CSV…")
+        bar.addWidget(save)
+        self.preview = QPushButton("Mostrar na estrutura")
+        self.preview.setCheckable(True)
+        self.preview.clicked.connect(self.draw_preview)
+        bar.addWidget(self.preview)
+        valence = QPushButton("Atribuir valência…")
+        valence.setEnabled(self.calc.bonds is None and not self.calc.metadata.get("pbc"))
+        valence.clicked.connect(self.request_valence)
+        bar.addWidget(valence)
+        adjust = QPushButton("Intervalo por par…")
+        adjust.setEnabled(valence.isEnabled())
+        adjust.setToolTip("Selecione dois átomos para definir o intervalo de distâncias do par de elementos neste documento.")
+        adjust.clicked.connect(self.edit_limits)
+        bar.addWidget(adjust)
+        clear = QPushButton("Restaurar raios")
+        clear.clicked.connect(lambda: self.apply_limits({}))
+        self.clear_limits = clear
+        bar.addWidget(clear)
+        bar.addStretch()
+        layout.addLayout(bar)
+        self.note = QLabel()
+        self.note.setWordWrap(True)
+        layout.addWidget(self.note)
+        self.table = QTableView()
+        self.table.setModel(self.model)
+        self.table.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
+        self.table.setAlternatingRowColors(True)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.verticalHeader().hide()
+        layout.addWidget(self.table)
+        self.table.clicked.connect(self.pick)
+        self.sources.currentIndexChanged.connect(self.refresh)
+        save.clicked.connect(self.export_dialog)
+        self.sync_frame(window.frame)
+
+    def sync_frame(self, frame):
+        previous = self.sources.currentData()
+        same = self.frame is not None
+        if frame != self.frame:
+            self.valence = None
+        self.frame = frame
+        self.sources.blockSignals(True)
+        self.sources.clear()
+        self.record = self.calc.metadata.get("mayer_frames", {}).get(frame)
+        if self.record:
+            self.sources.addItem("Índices de Mayer · ORCA", "mayer")
+        if self.calc.bonds is not None:
+            self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
+        else:
+            self.sources.addItem("Pares exibidos · geometria", "distância")
+        if self.valence is not None:
+            self.sources.addItem("Valência atribuída · RDKit", "valência")
+        index = self.sources.findData(previous) if same else -1
+        self.sources.setCurrentIndex(max(0, index))
+        self.sources.blockSignals(False)
+        self.refresh()
+
+    def refresh(self):
+        self.clear_preview()
+        kind = self.sources.currentData()
+        self.preview.setEnabled(kind in ("mayer", "valência"))
+        if kind == "mayer":
+            pairs = self.record["pairs"]
+            origin = f"ORCA · Mayer bond orders larger than {self.record['threshold']:g} · índices adimensionais impressos"
+        elif kind == "valência":
+            pairs = [(a - 1, b - 1, val) for a, b, val in self.valence["bonds"]]
+            origin = self.valence["origin"] + f" · carga total {self.valence['charge_e']:+d} e"
+        else:
+            pairs = self.window.current_bonds
+            origin = ("Tabela MDL V2000 · ordem explícita do arquivo" if kind == "arquivo" else
+                      "Raios covalentes de Cordero · distância > 0,3 Å e ≤ 1,20 × soma dos raios")
+            if kind != "arquivo" and self.calc.metadata.get("pbc"):
+                origin = "Inferência de pares periódicos indisponível nesta visualização."
+        self.clear_limits.setEnabled(bool(self.window.pair_limits))
+        if kind == "distância" and self.window.pair_limits:
+            overrides = ", ".join(f"{ELEMENTS[a]}–{ELEMENTS[b]} ({lo:g}, {hi:g}] Å"
+                                  for (a, b), (lo, hi) in self.window.pair_limits.items())
+            origin += " · intervalos definidos pelo usuário: " + overrides
+        self.origin = origin
+        self.note.setText(f"Quadro {self.frame + 1} · {len(pairs)} pares · {origin}")
+        self.model.set_pairs(self.calc, self.frame, pairs, kind)
+
+    def edit_limits(self):
+        selected = self.window.selected
+        if len(selected) != 2:
+            self.note.setText("Selecione dois átomos na estrutura para ajustar esse par de elementos.")
+            return
+        a, b = sorted(int(self.calc.atomic_numbers[i - 1]) for i in selected)
+        from periodictable import elements
+
+        default = 1.20 * sum((elements[z].covalent_radius or 0) for z in (a, b))
+        low, high = self.window.pair_limits.get((a, b), (0.3, default))
+        name = f"{ELEMENTS[a]}–{ELEMENTS[b]} · neste documento"
+        low, ok = QInputDialog.getDouble(self, name, "Distância mínima, exclusiva (Å)", low, 0, 19.999, 3)
+        if not ok:
+            return
+        high, ok = QInputDialog.getDouble(self, name, "Distância máxima, inclusiva (Å)",
+                                          max(low + 0.001, high), low + 0.001, 20, 3)
+        if ok:
+            self.apply_limits({**self.window.pair_limits, (a, b): (low, high)})
+
+    def apply_limits(self, limits):
+        self.window.stop_play()
+        self.window.start_job(self.calc.source, self.calc, self.frame, pair_limits=limits)
+
+    def request_valence(self):
+        charge, ok = QInputDialog.getInt(
+            self, "Atribuição de valência",
+            "Para molécula isolada de camada fechada com hidrogênios explícitos. Carga total (e)",
+            self.calc.properties.get("charge", {}).get("value") or 0, -100, 100)
+        if ok:
+            self.window.stop_play()
+            self.window.start_job(self.calc.source, self.calc, self.frame, valence_charge=charge)
+
+    def accept_valence(self, result):
+        self.valence = result
+        self.sync_frame(self.frame)
+        self.sources.setCurrentIndex(self.sources.findData("valência"))
+        self.preview.click()
+
+    def clear_preview(self, restore=True):
+        scene = self.window.viewer.scene
+        if self.preview_actor is not None:
+            scene.renderer.RemoveActor(self.preview_actor)
+            self.preview_actor = None
+        if self.previewing and restore:
+            scene.show(self.calc.atomic_numbers, self.calc.coords_angstrom[self.frame], self.window.current_bonds,
+                       self.calc.atom_ids, reset=False, render=False)
+            scene.annotate(self.window.selected, self.window.contacts)
+        self.previewing = False
+        self.preview.setChecked(False)
+
+    def draw_preview(self, enabled):
+        if not enabled:
+            self.clear_preview()
+            return
+        from ...render.annotations import segments
+
+        scene = self.window.viewer.scene
+        positions = self.calc.coords_angstrom[self.frame]
+        if self.model.kind == "mayer":
+            # Overlay the printed pairs with a distinct colour; the index is continuous.
+            if len(self.model.pairs) > 10000:
+                self.preview.setChecked(False)
+                self.note.setText("A prévia 3D admite até 10.000 pares. A tabela e a exportação estão completas.")
+                return
+            scene.show(self.calc.atomic_numbers, positions, (), self.calc.atom_ids, reset=False, render=False)
+            self.preview_actor = segments(((positions[a], positions[b]) for a, b, _ in self.model.pairs),
+                                          (0.04, 0.55, 0.54), dashed=True)
+            scene.renderer.AddActor(self.preview_actor)
+        else:
+            scene.show(self.calc.atomic_numbers, positions, self.model.pairs, self.calc.atom_ids,
+                       reset=False, render=False)
+        self.previewing = True
+        scene.annotate(self.window.selected, self.window.contacts)
+
+    def pick(self, index):
+        a, b = self.model.pairs[index.row()][:2]
+        self.window.selected = [int(a) + 1, int(b) + 1]
+        self.window.describe()
+        self.window.measure()
+
+    def export_to(self, path):
+        with Path(path).open("w", encoding="utf8", newline="") as stream:
+            out = csv.writer(stream)
+            out.writerow(("arquivo", "quadro", "origem", *self.model.headers))
+            for i in range(self.model.rowCount()):
+                out.writerow((Path(self.calc.source).name, self.frame + 1, self.origin, *self.model.values(i)))
+
+    def export_dialog(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar pares", "", "Tabela (*.csv)")
+        if path:
+            try:
+                self.export_to(path)
+            except OSError as error:
+                self.note.setText(str(error))

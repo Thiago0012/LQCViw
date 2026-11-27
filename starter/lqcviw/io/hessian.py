@@ -130,6 +130,18 @@ def read_harmonic_calculation(path, supplied_masses, *, cancel=None, progress=No
             "unit": "cm^-1",
             "origin": "ORCA:$vibrational_frequencies (inclui modos rígidos)",
         }
+    spectral_issue = None
+    if orca and not supplied:
+        from .hessian_spectra import hessian_ir
+
+        intensities, spectral_issue = hessian_ir(Path(path), reported, nu, modes, cancel)
+        if intensities is not None:
+            props["vibirs"] = {
+                "value": intensities, "unit": "km/mol",
+                "origin": "ORCA:$ir_spectrum, conferido com $normal_modes e $vibrational_frequencies",
+            }
+    elif orca:
+        spectral_issue = "Intensidades IR nativas indisponíveis com massas alteradas."
     return Calculation(
         str(path),
         "ORCA .hess" if orca else "FCHK · Hessiana",
@@ -144,6 +156,7 @@ def read_harmonic_calculation(path, supplied_masses, *, cancel=None, progress=No
             "force_constant_unit": "Eh/bohr²",
             "frequency_scale": 1.0,
             "relative_hessian_asymmetry": skew,
+            "hessian_spectral_issue": spectral_issue,
         },
     )
 

@@ -88,6 +88,9 @@ class Vibrations(QWidget):
             f"{imaginary} frequência(s) imaginária(s) · {classification}. Confira estacionariedade e direção do modo."
         )
         self.summary.setToolTip(props["vibfreqs"]["origin"])
+        if calc.metadata.get("hessian_spectral_issue"):
+            self.summary.setText(self.summary.text() + " " + calc.metadata["hessian_spectral_issue"])
+            self.summary.setWordWrap(True)
         self.note = QLabel()
         self.note.setWordWrap(True)
         layout.addWidget(self.note)

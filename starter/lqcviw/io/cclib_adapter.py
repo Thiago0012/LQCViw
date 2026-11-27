@@ -47,6 +47,7 @@ class _ProgressStream:
         self.engine_starts = 0
         self.standard_orientation = False
         self.irc = False
+        self.mayer = False
         self.orca_neb = False
         self.orca_irc = False
         self.irc_points_printed = 0
@@ -71,6 +72,8 @@ class _ProgressStream:
         if self.cancel:
             self.cancel.check()
         line = next(self.source)
+        if "Mayer bond orders larger than" in line:
+            self.mayer = True
         if line.strip() == "Standard orientation:":
             self.standard_orientation = True
         if line.lstrip().startswith("Number of images (incl. end points)"):
@@ -165,6 +168,10 @@ def read_cclib(path, *, cancel=None, progress=None, companion_directory=None):
 
         profile, frames = read_orca_irc(path, data.atomnos, frames, directory=companion_directory, cancel=cancel)
         metadata["orca_irc_profile"] = profile
+    if engine == "ORCA" and stream.mayer and not stream.orca_irc:
+        from .orca_bonds import read_mayer
+
+        metadata["mayer_frames"] = read_mayer(path, data.atomnos, frames, cancel=cancel)
     if engine == "Gaussian" and stream.irc:
         accepted = sum(row.get("irc", {}).get("point", 0) > 0 for row in metadata.get("geometry_steps", ()))
         metadata["gaussian_irc"] = {

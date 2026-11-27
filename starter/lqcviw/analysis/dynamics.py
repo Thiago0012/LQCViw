@@ -11,7 +11,7 @@ def mean_square_displacement(positions):
     return np.mean(np.sum(displacement ** 2, axis=-1), axis=1)
 
 
-def pair_rdf(calculation, atomic_a, atomic_b, radius, bins=80):
+def pair_rdf(calculation, atomic_a, atomic_b, radius, bins=80, *, cancel=None, progress=None):
     """Partial g_AB(r) with finite-size normalization for fully periodic orthorhombic cells."""
     from scipy.spatial import cKDTree
 
@@ -30,7 +30,9 @@ def pair_rdf(calculation, atomic_a, atomic_b, radius, bins=80):
     edges = np.linspace(0, radius, bins + 1)
     shells = (4 * np.pi / 3) * np.diff(edges**3)
     profile = np.zeros(bins)
-    for positions, cell in zip(calculation.coords_angstrom, cells, strict=True):
+    for frame, (positions, cell) in enumerate(zip(calculation.coords_angstrom, cells, strict=True)):
+        if cancel:
+            cancel.check()
         cell = np.asarray(cell)
         lengths = np.linalg.norm(cell, axis=1)
         directions = cell / lengths[:, None]
@@ -46,4 +48,6 @@ def pair_rdf(calculation, atomic_a, atomic_b, radius, bins=80):
         if same:
             counts[0] -= int(mask_a.sum())
         profile += counts * lengths.prod() / (pairs * shells)
+        if progress:
+            progress((frame + 1) / len(cells))
     return (edges[:-1] + edges[1:]) / 2, profile / len(cells)

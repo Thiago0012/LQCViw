@@ -103,3 +103,11 @@ A dev5 aprovou 27 testes focados e 71 na suíte da wheel em Ubuntu 24.04.5. Os e
 ## Checkpoint 0.1.0.dev6
 
 Passaram 29 testes focados e 76 na suíte completa do Ubuntu 24.04.5. Foram conferidos sequência de geometrias, pontos sem geometrias, cursor durante reprodução, medidas, união de IRC e distinção entre estados convergidos e intermediários do corretor. Seis arquivos de laboratório foram usados em ambiente local. A imagem de distribuição usa um SCAN público do cclib. [Detalhes](MELHORIAS-0.1.0.dev6.md)
+
+## Checkpoint posterior à dev6
+
+O código importa as intensidades IR nativas de um ORCA HESS quando confirma frequência e vetor com correspondência única, com tolerância de 0,2 cm⁻¹ e sobreposição absoluta mínima de 0,995. As intensidades ficam indisponíveis quando a correspondência falha ou as massas são alteradas. A água do exemplo público forneceu três intensidades em km/mol. O clique na segunda transição abriu o modo correto na janela. [Hessiana pública do vibAnalysis](https://github.com/teixeirafilipe/vibAnalysis/blob/97b9a54149264e9e86ea65a15599843ea9450610/examples_orca/h2o-opthess.hess)
+
+## Checkpoint 0.1.0.dev7
+
+22 testes focados em G01/G02/A01/A04 e 82 testes na suíte do código-fonte em Ubuntu 24.04.5, Python 3.12 e Xvfb. Ensaios públicos verificaram a onda IR HESS, dois outputs ORCA 5 e o CIF da COD. O LQC confirmou a instalação e o uso físico da dev6. O aceite físico da dev7 está aberto. [Resultados por operação](MELHORIAS-0.1.0.dev7.md)
