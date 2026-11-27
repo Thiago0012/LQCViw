@@ -48,6 +48,9 @@ class _ProgressStream:
         self.standard_orientation = False
         self.irc = False
         self.orca_neb = False
+        self.orca_irc = False
+        self.irc_points_printed = 0
+        self.irc_error = None
         self.internal_steps = set()
 
     def __getattr__(self, name):
@@ -58,6 +61,7 @@ class _ProgressStream:
         if pos == 0:
             self.engine_starts = 0
             self.internal_steps.clear()
+            self.irc_points_printed = 0
         return pos
 
     def __iter__(self):
@@ -71,7 +75,15 @@ class _ProgressStream:
             self.standard_orientation = True
         if line.lstrip().startswith("Number of images (incl. end points)"):
             self.orca_neb = True
-        if "Rxn path following direction" in line:
+        if line.strip() in {"Intrinsic Reaction Coordinate Calculation", "IRC PATH SUMMARY"}:
+            self.orca_irc = True
+        if "NET REACTION COORDINATE UP TO THIS POINT" in line:
+            self.irc_points_printed += 1
+        if "Maximum number of corrector steps" in line:
+            self.irc_error = "O integrador excedeu o limite de passos do corretor."
+        elif "Error termination via Lnk1e" in line and not self.irc_error:
+            self.irc_error = "O Gaussian registrou término com erro."
+        if "Rxn path following direction" in line or line.lstrip().startswith("IRC-IRC-IRC-"):
             self.irc = True
         if line.lstrip().startswith("Entering Gaussian System, Link 0=") or line.strip() == "* O   R   C   A *":
             self.engine_starts += 1
@@ -88,7 +100,7 @@ class _ProgressStream:
         return line
 
 
-def read_cclib(path, *, cancel=None, progress=None):
+def read_cclib(path, *, cancel=None, progress=None, companion_directory=None):
     import cclib
     from cclib.io import ccopen
 
@@ -148,6 +160,20 @@ def read_cclib(path, *, cancel=None, progress=None):
         else:
             metadata["vibration_frame"] = verified
             metadata["vibration_frame_origin"] = f"{engine}: coordenadas, frequências e vetores impressos"
+    if engine == "ORCA" and stream.orca_irc:
+        from .orca_irc import read_orca_irc
+
+        profile, frames = read_orca_irc(path, data.atomnos, frames, directory=companion_directory, cancel=cancel)
+        metadata["orca_irc_profile"] = profile
+    if engine == "Gaussian" and stream.irc:
+        accepted = sum(row.get("irc", {}).get("point", 0) > 0 for row in metadata.get("geometry_steps", ()))
+        metadata["gaussian_irc"] = {
+            "accepted": accepted, "printed_points": stream.irc_points_printed,
+            "scf_evaluations": len(properties.get("scfenergies", {}).get("value", [])),
+            "termination": "interrompido" if stream.irc_error else
+                           "normal" if metadata.get("success") else "indeterminado",
+            "reason": stream.irc_error,
+        }
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
     return Calculation(
         str(path), metadata.get("package", type(parser).__name__),
@@ -197,7 +223,7 @@ def read_selected_job(path, number, *, cancel=None, progress=None):
                 output.write(chunk)
                 remaining -= len(chunk)
         report = (lambda value: progress(0.25 + 0.75 * value)) if progress else None
-        calc = read_cclib(isolated, cancel=cancel, progress=report)
+        calc = read_cclib(isolated, cancel=cancel, progress=report, companion_directory=path.parent)
     calc.source = str(path)
     calc.metadata["source_job"] = number
     calc.metadata["source_byte_range"] = [start, end]

@@ -65,6 +65,8 @@ class LoadJob(QRunnable):
     ):
         super().__init__()
         self.profile = None
+        self.irc_pair = None
+        self.mechanism_comparison = None
         self.compare_with = None
         self.neb_images = neb_images
         self.analyze_contacts = analyze_contacts
@@ -83,6 +85,13 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.mechanism_comparison is not None:
+                records = [
+                    load(path, cancel=self.cancel, progress=lambda f: self.report(50 * i, 50, f))
+                    for i, path in enumerate(self.mechanism_comparison)
+                ]
+                self.signals.finished.emit(self.ticket, records, "")
+                return
             if self.profile:
                 from ..analysis.thermo import relative_profile
 
@@ -101,6 +110,14 @@ class LoadJob(QRunnable):
                 self.signals.finished.emit(self.ticket, (records, key), "")
                 return
             calculation = self.calculation
+            if self.irc_pair is not None:
+                from ..analysis.reaction import join_gaussian_irc
+
+                first, second = self.irc_pair
+                calculation = join_gaussian_irc(
+                    load(first, cancel=self.cancel, progress=lambda f: self.report(0, 32, f)),
+                    load(second, cancel=self.cancel, progress=lambda f: self.report(32, 32, f)),
+                )
             if calculation is None:
                 calculation = load(
                     self.path,
@@ -112,6 +129,8 @@ class LoadJob(QRunnable):
                 )
             self.cancel.check()
             frame = len(calculation.coords_angstrom) - 1 if self.frame is None else self.frame
+            if self.irc_pair is not None:
+                frame = calculation.metadata["joined_irc_profile"]["ts"]
             if not 0 <= frame < len(calculation.coords_angstrom):
                 raise ValueError("quadro de projeto indisponível")
             self.report(65, 0, 0)
@@ -314,6 +333,9 @@ class Window(QMainWindow):
         menus["Análise"].addAction("Medir seleção (2 a 4 átomos)", self.measure)
         menus["Análise"].addAction("Frequências e modos normais", self.select_mode)
         menus["Análise"].addAction("Encerrar animação", self.stop_mode)
+        menus["Análise"].addAction("Mecanismos e trajetórias", self.show_reaction)
+        menus["Análise"].addAction("Unir ramos IRC Gaussian…", self.join_irc_dialog)
+        menus["Análise"].addAction("Comparar perfis de mecanismos…", self.mechanism_comparison_dialog)
         menus["Análise"].addAction("Perfil de energias", self.show_energies)
         menus["Análise"].addAction("Comparar com outro quadro…", self.compare_frame)
         menus["Análise"].addAction("Comparar com outro arquivo…", self.compare_file)
@@ -421,6 +443,9 @@ class Window(QMainWindow):
                 self.show_spectrum(kind)
 
     def show_track(self):
+        if self.calculation is not None and 1 < len(self.calculation.coords_angstrom) <= 50000:
+            self.show_reaction()
+            return
         self.analysis_dock.show()
         self.results.setCurrentWidget(self.trajectory)
 
@@ -476,6 +501,8 @@ class Window(QMainWindow):
         self.props.group.button(CATEGORIES.index(category)).click()
         if kind in ("trajectory", "frame"):
             self.show_track()
+        if kind in ("reaction", "reaction_point"):
+            self.show_reaction(point=arg)
         if kind in ("opt", "convergence"):
             self.show_energies(True)
         elif kind in ("scan", "irc", "energy", "ensemble", "energies"):
@@ -666,6 +693,9 @@ class Window(QMainWindow):
         )
 
     def save_current_project(self):
+        if self.calculation and self.calculation.metadata.get("derived_reaction"):
+            self.statusBar().showMessage("Use Exportar no painel Mecanismos para salvar o IRC unido.")
+            return
         if self.calculation and self.calculation.metadata.get("edited"):
             self.statusBar().showMessage("Exporte e abra o XYZ editado antes de salvar o projeto.")
             return
@@ -973,10 +1003,60 @@ class Window(QMainWindow):
         elif had_vectors:
             scene.window.Render()
 
+    def mechanism_comparison_dialog(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Perfis para comparação", "", "Cálculos (*.log *.out)")
+        if len(paths) == 2:
+            self.start_job(paths[0], mechanism_comparison=paths)
+        elif paths:
+            self.statusBar().showMessage("Selecione dois cálculos com perfis eletrônicos.")
+
+    def join_irc_dialog(self):
+        paths, _ = QFileDialog.getOpenFileNames(self, "Dois ramos IRC do mesmo cálculo",
+                                                 "", "Gaussian (*.log *.out)")
+        if not paths:
+            return
+        if len(paths) != 2:
+            self.statusBar().showMessage("Selecione exatamente dois ramos IRC.")
+            return
+        answer = QMessageBox.question(
+            self, "Mesmo protocolo eletrônico",
+            "Os dois arquivos usam o mesmo protocolo, meio, dispersão e tratamento de elétrons de caroço?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer == QMessageBox.StandardButton.Yes:
+            self.start_job(paths[0], irc_pair=paths)
+
+    def show_reaction(self, checked=False, *, point=None):
+        from .docks.reaction import ReactionPanel
+
+        if self.calculation is None:
+            self.statusBar().showMessage("Abra um cálculo ou uma trajetória.")
+            return
+        panel = next((self.results.widget(i) for i in range(self.results.count())
+                      if isinstance(self.results.widget(i), ReactionPanel)
+                      and self.results.widget(i).calc is self.calculation), None)
+        if panel is None:
+            try:
+                panel = ReactionPanel(self)
+            except ValueError as error:
+                self.statusBar().showMessage(str(error))
+                return
+            self.set_analysis("Mecanismos", panel)
+        else:
+            self.analysis_dock.show()
+            self.results.setCurrentWidget(panel)
+        if point is not None:
+            panel.pause()
+            panel.select(point)
+
     def show_energies(self, convergence=False):
         from .docks.convergence import FramePlot
 
         if self.calculation is None:
+            return
+        if not convergence and any(k in self.calculation.metadata for k in ("orca_irc_profile", "gaussian_irc", "joined_irc_profile")):
+            self.show_reaction()
             return
         try:
             plot = FramePlot(self.calculation, self.frame, convergence)
@@ -1034,6 +1114,8 @@ class Window(QMainWindow):
         neb_images=None,
         compare=False,
         profile=None,
+        irc_pair=None,
+        mechanism_comparison=None,
         tree_action=None,
     ):
         self.stop_mode()
@@ -1054,6 +1136,8 @@ class Window(QMainWindow):
         )
         job.tree_action = tree_action
         job.profile = profile
+        job.irc_pair = irc_pair
+        job.mechanism_comparison = mechanism_comparison
         if compare:
             self.stop_play()
             job.compare_with = (self.calculation, self.frame, self.current_bonds)
@@ -1092,6 +1176,17 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.mechanism_comparison:
+            from .docks.reaction import MechanismComparison
+
+            try:
+                panel = MechanismComparison(self, result)
+            except ValueError as error:
+                self.statusBar().showMessage(str(error))
+                return
+            self.set_analysis("Comparação de mecanismos", panel)
+            self.statusBar().showMessage("Perfis com referência eletrônica individual.")
             return
         if job and job.profile:
             from .docks.thermo import EnergyProfile
@@ -1174,6 +1269,11 @@ class Window(QMainWindow):
 
         if job and job.tree_action:
             self.open_analysis(job.tree_action)
+        elif is_new and (
+            any(k in calculation.metadata for k in ("orca_irc_profile", "gaussian_irc", "joined_irc_profile"))
+            or calculation.engine == "XYZ" and 1 < len(calculation.coords_angstrom) <= 50000
+        ):
+            self.show_reaction()
 
     def sync_slider(self):
         if self.calculation is None:
