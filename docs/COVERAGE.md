@@ -1,4 +1,4 @@
-# Cobertura científica da versão 0.1.0.dev6
+# Cobertura científica da versão 0.1.0.dev7
 
 ## O que abrir e o que conferir
 
@@ -65,3 +65,7 @@ O gráfico do painel Mecanismos é navegável e sincronizado com a reprodução.
 ## Checkpoint posterior à dev6
 
 O código importa as intensidades IR nativas de um ORCA HESS quando confirma frequência e vetor com correspondência única, com tolerância de 0,2 cm⁻¹ e sobreposição absoluta mínima de 0,995. As intensidades ficam indisponíveis quando a correspondência falha ou as massas são alteradas. A água do exemplo público forneceu três intensidades em km/mol. O clique na segunda transição abriu o modo correto na janela. [Hessiana pública do vibAnalysis](https://github.com/teixeirafilipe/vibAnalysis/blob/97b9a54149264e9e86ea65a15599843ea9450610/examples_orca/h2o-opthess.hess)
+
+## Checkpoint 0.1.0.dev7
+
+G01/A01 consultam pares por quadro, ordens explícitas, valência RDKit, índices de Mayer ORCA e intervalos por elementos. A03/A04 levam célula, seção de Miller e g_AB(r) à GUI. Q03/Q08 usam intensidades IR HESS verificadas. [Resultados por operação](MELHORIAS-0.1.0.dev7.md)

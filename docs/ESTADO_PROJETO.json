@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev6. Mecanismos e trajetórias interativos, IRC ORCA, união validada de ramos Gaussian e 76 testes.",
+  "checkpoint": "0.1.0.dev7. Inspetor de ligações, IR HESS, análise periódica e navegação contextual.",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "381af0a34e062b0677d2c9a827abbf67c1d01b67",
+  "implementation_commit": "27257e49d3571fb9d28afc97d073e735ce960c45",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -17,17 +17,18 @@
     "docs/MELHORIAS-0.1.0.dev4.md",
     "docs/MELHORIAS-0.1.0.dev5.md",
     "docs/MELHORIAS-0.1.0.dev6.md",
-    "docs/MATRIZ_FONTES.md"
+    "docs/MATRIZ_FONTES.md",
+    "docs/MELHORIAS-0.1.0.dev7.md"
   ],
-  "next_action": "Ampliar os testes de intensidades HESS para moléculas maiores e Raman. Seguimento de C2 em geometrias auxiliares reais e C3 em bases e emissores Molden.",
+  "next_action": "Ampliar populações e conectividade com corpus independente, validar controles da visualização no hardware do LQC e avançar em projetos multiarquivo, espectros e topologia conforme F0–F6.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
     "F2": "Diagnóstico de IRC Gaussian com SCF do corretor separado dos pontos aceitos. Preserva a associação vibracional da dev5.",
     "F3": "Painel C2 para IRC, SCAN, NEB e trajetórias, ORCA PATH SUMMARY, verificação de auxiliares, união Gaussian e medidas ao longo do caminho. RRHO e formatos adicionais abertos.",
     "F4": "IR e Raman com transições clicáveis e cursor sincronizado. Mantém superfícies, spin e potencial eletrostático. Intensidades da Hessiana ORCA requerem validação.",
-    "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos.",
-    "F6": "76 testes na wheel Ubuntu 24.04.5 com GUI e corpus local. Ensaio físico da dev5 informado pelo laboratório. Validação da dev6 e Windows abertos."
+    "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos. A01 e A03/A04 passam pelo inspetor de ligações e análise periódica com exportação.",
+    "F6": "Suíte de 82 testes no Ubuntu 24.04.5. Validação física da dev6 informada pelo LQC. Aceite da dev7 e Windows abertos."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
@@ -283,7 +284,7 @@
     ],
     "matriz_fontes": "docs/MATRIZ_FONTES.md",
     "relatorio": "docs/MELHORIAS-0.1.0.dev6.md",
-    "validacao_fisica": "pendente"
+    "validacao_fisica": "Instalação e uso em cálculos reais confirmados pelo laboratório."
   },
   "desenvolvimento_posterior_dev6": {
     "C6": {
@@ -294,5 +295,21 @@
         "starter/tests/test_q03.py"
       ]
     }
+  },
+  "audit_dev7": {
+    "base": "eb641f121ac39f65255219ef98fca53790d07ac3",
+    "testes_focados": 22,
+    "testes_fonte_ubuntu": 82,
+    "aceite_fisico": "pendente",
+    "inventario_operacional": "docs/MELHORIAS-0.1.0.dev7.md",
+    "materiais_redistribuidos_do_laboratorio": false,
+    "escopo_mayer": "tabela impressa ORCA, somente com geometria unívoca e par identificado",
+    "pendentes": [
+      "Wiberg e análise por quadro em outputs Gaussian",
+      "ligação periódica através das faces",
+      "editor de fragmentos e sessões com múltiplos documentos persistentes",
+      "QTAIM, ELF, LOL, IGMH, RMN e ECD",
+      "RDF triclínica e testes de desempenho em sistemas maiores"
+    ]
   }
 }

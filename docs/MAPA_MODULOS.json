@@ -65,7 +65,8 @@
         "starter/lqcviw/model/connectivity.py",
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/analysis/interactions.py",
-        "starter/lqcviw/ui/docks/workbench.py"
+        "starter/lqcviw/ui/docks/workbench.py",
+        "starter/lqcviw/ui/docks/bonds.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/xyz.py",
@@ -383,7 +384,9 @@
       "current_paths": [
         "starter/lqcviw/analysis/populations.py",
         "starter/lqcviw/__main__.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/io/orca_bonds.py",
+        "starter/lqcviw/ui/docks/bonds.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/populations.py",
@@ -435,7 +438,8 @@
         "starter/lqcviw/analysis/dynamics.py",
         "starter/lqcviw/io/xyz.py",
         "starter/lqcviw/__main__.py",
-        "starter/lqcviw/io/trajectories.py"
+        "starter/lqcviw/io/trajectories.py",
+        "starter/lqcviw/ui/docks/materials.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/trajectories.py",
@@ -463,7 +467,8 @@
         "starter/lqcviw/io/crystals.py",
         "starter/lqcviw/analysis/crystals.py",
         "starter/lqcviw/__main__.py",
-        "starter/lqcviw/io/trajectories.py"
+        "starter/lqcviw/io/trajectories.py",
+        "starter/lqcviw/ui/docks/materials.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/crystals.py",
