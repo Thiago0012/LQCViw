@@ -16,3 +16,7 @@ Arquivos SDF das coordenadas ideais e ligações curadas obtidos do RCSB PDB. O 
 | PLP | [PLP_ideal.sdf](https://files.rcsb.org/ligands/download/PLP_ideal.sdf) | `af90feb1c13161f2bca5e75b58bed06ce4071cc5dc5997d8be1743fb4972a0c8` |
 | SAM | [SAM_ideal.sdf](https://files.rcsb.org/ligands/download/SAM_ideal.sdf) | `257518db3fd927c60e1ed80febbd21e99e5edebf068a62dabeb79f090962bfc3` |
 | SF4 | [SF4_ideal.sdf](https://files.rcsb.org/ligands/download/SF4_ideal.sdf) | `843a964d07fa21ada9c338abf5242cb9ce2ff4f3f0e76f2d152531ef9620ed9a` |
+
+## Estudo metálico exploratório
+
+Os subdiretórios `calibration/` e `external/` registram os downloads para um estudo posterior. Cada arquivo provém de https://files.rcsb.org/ligands/download/ seguido pelo nome publicado e sua integridade consta em SHA256SUMS. O ajuste exploratório rejeita estruturas coincidentes, grafos repetidos e identidades presentes na avaliação. O modelo em distribuição não incorpora o resultado deste ajuste adicional.

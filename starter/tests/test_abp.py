@@ -340,3 +340,21 @@ def test_public_stacked_benzene_and_face_ions(tmp_path, desktop_settings):
     sites = np.vstack((ring, center+3*normal, center-3*normal))
     hit = geometric_contacts([6]*6+[11,17], sites, edges[:6], formal_charges=[0]*6+[1,-1], mdl_aromatic=True)
     assert len(hit["cation_pi"]) == len(hit["anion_pi"]) == 1
+
+
+def test_ccd_reference_is_preserved_and_distance_benchmark_is_reproducible():
+    from collections import Counter
+    from lqcviw.model.abp import pair_report
+    base = Path(__file__).resolve().parents[2] / "benchmarks/data/ccd"
+    for names, expected in ((("HEM","HEC","B12","CNC","FES","SF4"), (561,8,5)),
+                            (("ATP","NAD","FAD","GSH","SAM","PLP"), (328,0,0))):
+        totals = Counter()
+        for name in names:
+            calc = load(base / f"{name}_ideal.sdf")
+            reference = {tuple(sorted((a,b))) for a,b,_ in calc.bonds}
+            assert pair_report(calc, 0)["method"] == "explicit"
+            assert len(perceive(calc,0).pairs) == len(reference)
+            inferred = set(map(tuple,adaptive_pairs(calc.atomic_numbers,calc.coords_angstrom[0],
+                                                    include_prior=True).connected()))
+            totals.update(tp=len(reference & inferred), fp=len(inferred-reference), fn=len(reference-inferred))
+        assert (totals["tp"],totals["fp"],totals["fn"]) == expected

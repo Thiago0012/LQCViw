@@ -111,3 +111,7 @@ O código importa as intensidades IR nativas de um ORCA HESS quando confirma fre
 ## Checkpoint 0.1.0.dev7
 
 22 testes focados em G01/G02/A01/A04 e 82 testes na suíte do código-fonte em Ubuntu 24.04.5, Python 3.12 e Xvfb. Ensaios públicos verificaram a onda IR HESS, dois outputs ORCA 5 e o CIF da COD. O LQC confirmou a instalação e o uso físico da dev6. O aceite físico da dev7 está aberto. [Resultados por operação](MELHORIAS-0.1.0.dev7.md)
+
+## Checkpoint 0.1.0.dev8
+
+92 testes da árvore de fontes no Ubuntu 24.04.5, XCB e VTK. Comparação geométrica em 78 estruturas e evidências Qt/CSV por classe. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)
