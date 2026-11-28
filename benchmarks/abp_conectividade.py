@@ -71,6 +71,17 @@ def main():
         reference = {(i, j) for i in (0, half) for j in range(i+1, i+half)}
         cases.append((atoms.numbers, atoms.positions, reference))
     compare(cases)
+    for label, entries in {
+        "wwPDB CCD · centros metálicos": ["HEM", "HEC", "B12", "CNC", "FES", "SF4"],
+        "wwPDB CCD · cofatores e peptídeo": ["ATP", "NAD", "FAD", "GSH", "SAM", "PLP"],
+    }.items():
+        cases = []
+        for entry in entries:
+            source = Path(__file__).parent / "data/ccd" / f"{entry}_ideal.sdf"
+            calc = load(source)
+            cases.append((calc.atomic_numbers, calc.coords_angstrom[0], {tuple(sorted(row[:2])) for row in calc.bonds}))
+        print(label)
+        compare(cases)
     for name in ("water_ccsd.fchk", "dvb_gopt.fchk", "Mo4OCl4-sp.fchk"):
         calc = load(args.fchk / name)
         reference = {tuple(row[:2]) for row in calc.bonds}

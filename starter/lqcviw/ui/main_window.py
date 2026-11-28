@@ -195,6 +195,7 @@ class LoadJob(QRunnable):
                     contacts = geometric_contacts(
                         calculation.atomic_numbers, calculation.coords_angstrom[frame], bonds, self.cancel,
                         formal_charges=calculation.metadata.get("formal_charges_e"),
+                        mdl_aromatic=calculation.engine == "MDL V2000",
                     )
                 except ContactLimitError as error:
                     contact_warning = str(error)
@@ -1497,6 +1498,7 @@ class Window(QMainWindow):
 
             if self.bond_panel is not None:
                 self.bond_panel.clear_preview(restore=False)
+            self.viewer.scene.mdl_aromatic = calculation.engine == "MDL V2000"
             self.viewer.scene.set_cell(frame_cell(calculation, frame))
             geom = job.perception.geometry
             if is_new:

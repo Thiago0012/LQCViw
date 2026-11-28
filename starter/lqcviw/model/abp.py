@@ -184,6 +184,18 @@ def electronic_pairs(calc, frame):
     return None, None, None
 
 
+_TRANSITION_METALS = frozenset((*range(21,31), *range(39,49), *range(72,81), *range(104,113)))
+
+
+def geometric_environment(a, b):
+    """Qualify geometric candidates without asserting metal valence or formal order."""
+    if a in _TRANSITION_METALS and b in _TRANSITION_METALS:
+        return "Candidato metal–metal"
+    if a in _TRANSITION_METALS or b in _TRANSITION_METALS:
+        return "Candidato metal–ligante"
+    return "Par geométrico"
+
+
 def pair_report(calc, frame, mode="auto"):
     decision = perceive(calc, frame, mode=mode)
     kind, _, electronic = electronic_pairs(calc, frame)
@@ -198,6 +210,7 @@ def pair_report(calc, frame, mode="auto"):
         if decision.method == "explicit":
             item["file_bond_code"] = pair[2] if len(pair) > 2 else None
         if decision.method == "geometry":
+            item["environment"] = geometric_environment(*calc.atomic_numbers[[a,b]])
             item["calibration"] = "ABP-G1" if limits else "extrapolated radii"
             item["geometric_score"] = float(geometric_score(distance, *limits[:2])) if limits else None
         if electronic:

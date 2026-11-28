@@ -43,15 +43,17 @@ def molden_bond_indices(path, calculation, frame, *, cancel=None):
     if cancel:
         cancel.check()
     slices = mol.aoslice_by_atom()[:, 2:]
-    mayer, wiberg = [], []
+    mayer, wiberg, mulliken = [], [], []
     for a, (start, stop) in enumerate(slices):
         if cancel:
             cancel.check()
         left = slice(start, stop)
         for b in range(a + 1, len(slices)):
             right = slice(*slices[b])
+            mulliken.append((a, b, 2 * float(np.sum(density[left,right] * overlap[left,right]))))
             mayer.append((a, b, float(np.einsum("ij,ji->", ps[left,right], ps[right,left]))))
             wiberg.append((a, b, float(np.sum(orth[left,right] ** 2))))
     return {"source": str(Path(path).resolve()), "engine": f"PySCF {pyscf.__version__}",
             "frame": frame, "mayer_matrix": mayer, "wiberg_lowdin": wiberg,
+            "overlap_population": mulliken,
             "electrons": int(occ.sum()), "trace_PS": float(np.trace(ps))}

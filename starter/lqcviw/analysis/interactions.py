@@ -17,12 +17,15 @@ CONTACT_LABELS = {
     "hydrogen": "Candidatos D–H···A",
     "halogen": "Candidatos R–X···A (halogênio)",
     "chalcogen": "Candidatos R–Ch···A (calcogênio)",
+    "stack": "Candidatos π–π paralelos",
+    "cation_pi": "Candidatos cátion–π",
+    "anion_pi": "Candidatos ânion–π",
     "salt": "Pares de cargas formais opostas",
     "contact": "Contatos próximos",
 }
 
 
-def geometric_contacts(numbers, coords, bonds, cancel=None, *, formal_charges=None):
+def geometric_contacts(numbers, coords, bonds, cancel=None, *, formal_charges=None, mdl_aromatic=False):
     numbers = np.asarray(numbers)
     coords = np.asarray(coords, dtype=float)
     neighbors = [set() for _ in numbers]
@@ -78,4 +81,67 @@ def geometric_contacts(numbers, coords, bonds, cancel=None, *, formal_charges=No
                 if dh @ delta <= -0.5 * np.linalg.norm(dh) * length:
                     result["hydrogen"].append((i, j))
                     break
+    if mdl_aromatic and any(order == 4 for _,_,order in bonds):
+        aromatic_contacts(numbers, coords, bonds, neighbors, charges, result, cancel)
     return result
+
+
+def contact_point(coords, site):
+    """A ring endpoint is its geometric centroid; an atomic endpoint is its coordinate."""
+    return coords[list(site)].mean(axis=0) if isinstance(site, tuple) else coords[site]
+
+
+def aromatic_contacts(numbers, coords, bonds, neighbors, charges, result, cancel):
+    # Ring candidates are restricted to explicit aromatic MDL edges, never inferred from proximity.
+    from rdkit import Chem
+
+    graph = Chem.RWMol()
+    aromatic = [(a, b) for a, b, order in bonds if order == 4]
+    atoms = sorted({i for pair in aromatic for i in pair})
+    lookup = {i: graph.AddAtom(Chem.Atom(int(numbers[i]))) for i in atoms}
+    for a, b in aromatic:
+        graph.AddBond(lookup[a], lookup[b], Chem.BondType.AROMATIC)
+    rings, centers, normals = [], [], []
+    for cycle in Chem.GetSymmSSSR(graph):
+        if len(cycle) not in (5, 6):
+            continue
+        ring = tuple(atoms[i] for i in cycle)
+        points = coords[list(ring)]
+        center = points.mean(axis=0)
+        _, s, axes = np.linalg.svd(points - center, full_matrices=False)
+        # Reject collinear/warped geometry. Planarity tolerance is 5 degrees (PLIP).
+        if s[1] < 1e-6 or s[2] > s[1] * np.tan(np.deg2rad(5)):
+            continue
+        rings.append(ring)
+        centers.append(center)
+        normals.append(axes[-1])
+    if not rings:
+        return
+    tree = cKDTree(centers)
+    charged = np.flatnonzero(charges) if charges is not None else []
+    ion_tree = cKDTree(coords[charged]) if len(charged) else None
+    visits = 0
+    for i, ring in enumerate(rings):
+        if cancel:
+            cancel.check()
+        near = tree.query_ball_point(centers[i], 5.5)
+        ions = ion_tree.query_ball_point(centers[i], 6.) if ion_tree else ()
+        visits += len(near) + len(ions)
+        if visits > 200000:
+            raise ContactLimitError("muitos centros aromáticos próximos para a análise")
+        bonded = set(ring).union(*(neighbors[a] for a in ring))
+        for j in near:
+            if j <= i or bonded.intersection(rings[j]):
+                continue
+            delta = centers[j] - centers[i]
+            cosine = abs(normals[i] @ normals[j])
+            offsets = [np.linalg.norm(delta - (delta @ axis) * axis) for axis in (normals[i], normals[j])]
+            if np.linalg.norm(delta) > 0.5 and max(offsets) <= 2 and cosine >= np.cos(np.deg2rad(30)):
+                result["stack"].append((ring, rings[j]))
+        for idx in ions:
+            j = int(charged[idx])
+            delta = coords[j] - centers[i]
+            height = abs(delta @ normals[i])
+            offset = np.linalg.norm(delta - (delta @ normals[i]) * normals[i])
+            if j not in bonded and height > 0.5 and offset <= 2 and height > offset:
+                result["cation_pi" if charges[j] > 0 else "anion_pi"].append((ring, j))

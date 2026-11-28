@@ -69,14 +69,15 @@ def annotations(numbers, points, selected, all_labels, contacts):
         except ValueError:
             pass
     if contacts:
-        from ..analysis.interactions import DISPLAY_LIMIT
+        from ..analysis.interactions import DISPLAY_LIMIT, contact_point
 
         for key, color in (("contact", (0.62, 0.34, 0.71)), ("hydrogen", (0.05, 0.48, 0.64)),
                            ("halogen", (0.24, 0.55, 0.33)), ("chalcogen", (0.75, 0.48, 0.08)),
-                           ("salt", (0.77, 0.24, 0.31))):
+                           ("stack", (0.26, 0.36, 0.69)), ("cation_pi", (0.73, 0.29, 0.40)),
+                           ("anion_pi", (0.10, 0.53, 0.57)), ("salt", (0.77, 0.24, 0.31))):
             if contacts.get(key):
                 actors.append(
-                    segments(((points[i], points[j]) for i, j in contacts[key][:DISPLAY_LIMIT]), color, True)
+                    segments(((contact_point(points,i), contact_point(points,j)) for i,j in contacts[key][:DISPLAY_LIMIT]), color, True)
                 )
     return actors
 
@@ -216,3 +217,30 @@ def transition_lines(coords, pairs, strengths):
     actor.ForceTranslucentOn()
     actor.PickableOff()
     return actor
+
+def aromatic_marks(points, bonds):
+    """Offset dashed marks towards the aromatic network in an explicit MDL table."""
+    edges = [(int(row[0]), int(row[1])) for row in bonds if len(row) == 3 and row[2] == 4]
+    if not edges:
+        return None
+    from collections import defaultdict
+
+    adjacent = defaultdict(set)
+    for i, j in edges:
+        adjacent[i].add(j)
+        adjacent[j].add(i)
+    marks = []
+    for i, j in edges:
+        others = (adjacent[i] | adjacent[j]) - {i,j}
+        direction = points[j] - points[i]
+        length = np.linalg.norm(direction)
+        if not others or length < 1e-6:
+            continue
+        axis = direction / length
+        inward = points[list(others)].mean(axis=0) - (points[i] + points[j])/2
+        inward -= (inward @ axis) * axis
+        norm = np.linalg.norm(inward)
+        if norm > 1e-6:
+            offset = 0.18 * inward / norm
+            marks.append((points[i] + 0.12 * direction + offset, points[j] - 0.12 * direction + offset))
+    return segments(marks, (0.25, 0.34, 0.42), dashed=True) if marks else None

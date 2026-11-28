@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, QAbstractTableModel
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
                                QInputDialog, QMenu, QPushButton, QTableView, QVBoxLayout, QWidget)
 from ...io.xyz import ELEMENTS
-from ...model.abp import PAIR_EVIDENCE, geometric_score, electronic_pairs
+from ...model.abp import PAIR_EVIDENCE, geometric_score, electronic_pairs, geometric_environment
 
 
 class BondTable(QAbstractTableModel):
@@ -19,6 +19,8 @@ class BondTable(QAbstractTableModel):
 
     def headerData(self, section, orientation, role):
         if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
+            if section == 3 and getattr(self, "kind", None) == "overlap_population":
+                return "População (e)"
             return self.headers[section]
         return super().headerData(section, orientation, role)
 
@@ -29,8 +31,18 @@ class BondTable(QAbstractTableModel):
 
     def values(self, row):
         pair = self.pairs[row]
-        a, b = map(int, pair[:2])
         coords = self.calc.coords_angstrom[self.frame]
+        if any(isinstance(site, tuple) for site in pair[:2]):
+            from ...analysis.interactions import CONTACT_LABELS, contact_point
+
+            def site_label(site):
+                if isinstance(site, tuple):
+                    return "π(" + ", ".join(str(i+1) for i in site) + ")"
+                return f"{ELEMENTS[self.calc.atomic_numbers[site]]}{site+1}"
+            a, b = pair
+            distance = np.linalg.norm(contact_point(coords, a) - contact_point(coords, b))
+            return site_label(a), site_label(b), float(distance), None, None, CONTACT_LABELS[self.kind]
+        a, b = map(int, pair[:2])
         order = None if len(pair) < 3 else pair[2]
         if self.kind == "arquivo" and self.calc.engine == "MDL V2000" and order == 4:
             order = "aromática"
@@ -48,6 +60,9 @@ class BondTable(QAbstractTableModel):
                     origin = "ABP-G1 · calibrado"
                 else:
                     origin = "ABP-G1 · extrapolado por raios"
+                environment = geometric_environment(z, t)
+                if environment != "Par geométrico":
+                    origin += " · " + environment
         return (f"{ELEMENTS[z]}{a+1}", f"{ELEMENTS[t]}{b+1}", distance, order, score, origin)
 
     def data(self, index, role):
@@ -134,6 +149,7 @@ class Bonds(QWidget):
         if self.populations is not None:
             self.sources.addItem("Mayer · matriz Molden", "mayer_matrix")
             self.sources.addItem("Wiberg · Löwdin simétrico", "wiberg_lowdin")
+            self.sources.addItem("População de sobreposição · Mulliken", "overlap_population")
         if self.valence is not None:
             self.sources.addItem("Valência atribuída · RDKit", "valência")
         index = self.sources.findData(previous) if same else -1
@@ -148,7 +164,7 @@ class Bonds(QWidget):
         if kind in ("mayer", "wbo"):
             pairs = self.record["pairs"]
             origin = f"{self.electronic_title} · limite de impressão {self.record['threshold']:g} · índice adimensional"
-        elif kind in ("mayer_matrix", "wiberg_lowdin"):
+        elif kind in ("mayer_matrix", "wiberg_lowdin", "overlap_population"):
             pairs = self.populations[kind]
             origin = (f"{self.populations['engine']} · {self.sources.currentText()} · "
                       f"{Path(self.populations['source']).name} · todos os pares, sem corte")
@@ -189,9 +205,11 @@ class Bonds(QWidget):
             self.note.setText("Selecione dois átomos na estrutura para ajustar esse par de elementos.")
             return
         a, b = sorted(int(self.calc.atomic_numbers[i - 1]) for i in selected)
-        from periodictable import elements
+        from ...model.abp import radius_prior, RADIUS_SCALE
 
-        default = 1.20 * sum((elements[z].covalent_radius or 0) for z in (a, b))
+        limits = PAIR_EVIDENCE.get((a, b))
+        ref, scale = radius_prior()
+        default = (limits[0] + limits[1]) / 2 if limits else ref[a,b] + RADIUS_SCALE * scale[a,b]
         low, high = self.window.pair_limits.get((a, b), (0.3, default))
         name = f"{ELEMENTS[a]}–{ELEMENTS[b]} · neste documento"
         low, ok = QInputDialog.getDouble(self, name, "Distância mínima, exclusiva (Å)", low, 0, 19.999, 3)
@@ -272,13 +290,25 @@ class Bonds(QWidget):
 
     def pick(self, index):
         a, b = self.model.pairs[index.row()][:2]
-        self.window.selected = [int(a) + 1, int(b) + 1]
-        self.window.describe()
-        self.window.measure()
+        if isinstance(a, tuple) or isinstance(b, tuple):
+            from ...analysis.interactions import contact_point
+            from ...render.annotations import segments
+
+            self.clear_preview()
+            scene = self.window.viewer.scene
+            line = (contact_point(scene.positions,a), contact_point(scene.positions,b))
+            self.preview_actor = segments([line], (0.1, 0.3, 0.86), dashed=True)
+            scene.renderer.AddActor(self.preview_actor)
+            scene.window.Render()
+        else:
+            self.window.selected = [int(a) + 1, int(b) + 1]
+            self.window.describe()
+            self.window.measure()
         first, second, d, order, score, origin = self.model.values(index.row())
         parts = [f"{first}–{second}", f"d = {d:.5f} Å", origin]
         if order is not None:
-            parts.append(f"Ordem / índice: {order}")
+            parts.append(f"População de sobreposição: {order:g} e" if self.model.kind == "overlap_population"
+                         else f"Ordem / índice: {order}")
         if score is not None:
             parts.append(f"C geom. = {score:.4f} (ABP-G1, adimensional)")
         self.note.setText(" · ".join(parts))
@@ -286,7 +316,9 @@ class Bonds(QWidget):
     def export_to(self, path):
         with Path(path).open("w", encoding="utf8", newline="") as stream:
             out = csv.writer(stream)
-            out.writerow(("arquivo", "quadro", "origem", *self.model.headers))
+            headers = [self.model.headerData(i, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole)
+                       for i in range(self.model.columnCount())]
+            out.writerow(("arquivo", "quadro", "origem", *headers))
             for i in range(self.model.rowCount()):
                 out.writerow((Path(self.calc.source).name, self.frame + 1, self.origin, *self.model.values(i)))
 

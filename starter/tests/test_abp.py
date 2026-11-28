@@ -93,6 +93,19 @@ def test_dynamic_and_periodic_workspaces(corpus, tmp_path, desktop_settings, mon
         window.go_frame(0)
         wait()
         assert alpha() > outer
+        window.hysteresis_width = .12
+        window.change_transition(True)
+        wait()
+        assert (0,1) in window.active_pairs
+        window.go_frame(1)
+        wait()
+        assert (0,1) in window.active_pairs
+        window.go_frame(2)
+        wait()
+        assert (0,1) not in window.active_pairs
+        window.go_frame(1)
+        wait()
+        assert (0,1) not in window.active_pairs
         window.selected = [1,2]
         window.show_reaction()
         reaction = window.results.currentWidget()
@@ -141,6 +154,8 @@ def test_electronic_indices_from_closed_shell_molden(tmp_path, corpus, desktop_s
     assert result["trace_PS"] == pytest.approx(2)
     for key in ("mayer_matrix", "wiberg_lowdin"):
         assert result[key][0][2] == pytest.approx(1, abs=1e-9)
+    overlap = mol.intor_symmetric("int1e_ovlp")[0,1]
+    assert result["overlap_population"][0][2] == pytest.approx(2*overlap/(1+overlap), abs=1e-9)
     offset = Calculation("shift", "XYZ", [1,1], calc.coords_angstrom + .01)
     with pytest.raises(ValueError, match="geometria"):
         molden_bond_indices(source, offset, 0)
@@ -263,3 +278,65 @@ def test_directional_contacts_and_formal_charge_overrides(tmp_path, desktop_sett
     finally:
         w.close()
         app.processEvents()
+
+
+def test_public_stacked_benzene_and_face_ions(tmp_path, desktop_settings):
+    from ase.collections import s22
+    from rdkit import Chem
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from time import monotonic
+    from lqcviw.gui import Window
+    from lqcviw.analysis.interactions import geometric_contacts
+    atoms = s22["Benzene_dimer_parallel_displaced"]
+    carbons = np.flatnonzero(atoms.numbers == 6)
+    xyz = atoms.positions[carbons]
+    # Use the known cyclic benzene graph for each monomer; ASE stores Cartesian coordinates.
+    graph = Chem.RWMol()
+    for _ in xyz:
+        graph.AddAtom(Chem.Atom(6))
+    edges = []
+    for start in (0,6):
+        for i in range(start,start+6):
+            for j in range(i+1,start+6):
+                if np.linalg.norm(xyz[i]-xyz[j]) < 1.6:
+                    graph.AddBond(i,j,Chem.BondType.AROMATIC)
+                    edges.append((i,j,4))
+    assert len(edges) == 12
+    conf = Chem.Conformer(12)
+    for i, pt in enumerate(xyz):
+        conf.SetAtomPosition(i, tuple(pt))
+    graph.AddConformer(conf)
+    file = tmp_path/"s22.mol"
+    file.write_text(Chem.MolToMolBlock(graph,kekulize=False))
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    def wait():
+        end=monotonic()+15
+        while w.jobs and monotonic()<end:
+            QTest.qWait(10)
+        assert not w.jobs
+    try:
+        w.show()
+        w.show_file(file)
+        wait()
+        w.contacts_action.trigger()
+        wait()
+        assert w.viewer.scene.aromatic_actor.GetMapper().GetInput().GetNumberOfLines() > 12
+        assert len(w.contacts["stack"]) == 1
+        w.show_bonds()
+        p = w.bond_panel
+        p.sources.setCurrentIndex(p.sources.findData("stack"))
+        p.pick(p.model.index(0,0))
+        assert p.preview_actor.GetMapper().GetInput().GetNumberOfLines() > 0
+        p.export_to(tmp_path/"stack.csv")
+        assert "π(" in (tmp_path/"stack.csv").read_text()
+    finally:
+        w.close()
+        app.processEvents()
+    ring = xyz[:6]
+    center = ring.mean(axis=0)
+    normal = np.linalg.svd(ring-center)[2][-1]
+    sites = np.vstack((ring, center+3*normal, center-3*normal))
+    hit = geometric_contacts([6]*6+[11,17], sites, edges[:6], formal_charges=[0]*6+[1,-1], mdl_aromatic=True)
+    assert len(hit["cation_pi"]) == len(hit["anion_pi"]) == 1

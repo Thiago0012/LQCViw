@@ -155,6 +155,10 @@ def restore_appearance(settings, viewer):
 PRESETS = {
     "Estrutura analítica": ("Bolas e varetas", 0.85, 0.85, "Estúdio", 0.24),
     "Volume molecular": ("Esferas vdW", 1.0, 1.0, "Lateral", 0.18),
+    "Complexo de coordenação": ("Bolas e varetas", 0.76, 0.67, "Estúdio", 0.26),
+    "Rede cristalina": ("Bolas e varetas", 0.66, 0.62, "Lateral", 0.20),
+    "Biomolécula compacta": ("Rápido", 0.62, 0.58, "Frontal", 0.15),
+    "Superfície eletrônica": ("Licorice", 0.60, 0.62, "Lateral", 0.18),
     "Traçado de ligações": ("Licorice", 0.80, 0.80, "Estúdio", 0.32),
 }
 
