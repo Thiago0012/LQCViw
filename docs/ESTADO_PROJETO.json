@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev7. Inspetor de ligações, IR HESS, análise periódica e navegação contextual.",
+  "checkpoint": "0.1.0.dev8 · ABP padrão, conectividade eletrônica e periódica, interações e auditoria quantitativa",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "27257e49d3571fb9d28afc97d073e735ce960c45",
+  "implementation_commit": "355e844b5184d25b32d95e06226ef631fdbde951",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -18,9 +18,12 @@
     "docs/MELHORIAS-0.1.0.dev5.md",
     "docs/MELHORIAS-0.1.0.dev6.md",
     "docs/MATRIZ_FONTES.md",
-    "docs/MELHORIAS-0.1.0.dev7.md"
+    "docs/MELHORIAS-0.1.0.dev7.md",
+    "docs/MELHORIAS-0.1.0.dev8.md",
+    "docs/MATRIZ_ABP.md",
+    "docs/OPERACOES_DEV8.md"
   ],
-  "next_action": "Ampliar populações e conectividade com corpus independente, validar controles da visualização no hardware do LQC e avançar em projetos multiarquivo, espectros e topologia conforme F0–F6.",
+  "next_action": "Avaliar a calibração em novas famílias metálicas e expandir as fontes eletrônicas, com validação independente antes de mudar os parâmetros padrão.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -28,7 +31,7 @@
     "F3": "Painel C2 para IRC, SCAN, NEB e trajetórias, ORCA PATH SUMMARY, verificação de auxiliares, união Gaussian e medidas ao longo do caminho. RRHO e formatos adicionais abertos.",
     "F4": "IR e Raman com transições clicáveis e cursor sincronizado. Mantém superfícies, spin e potencial eletrostático. Intensidades da Hessiana ORCA requerem validação.",
     "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos. A01 e A03/A04 passam pelo inspetor de ligações e análise periódica com exportação.",
-    "F6": "Suíte de 82 testes no Ubuntu 24.04.5. Validação física da dev6 informada pelo LQC. Aceite da dev7 e Windows abertos."
+    "F6": "92 testes do código-fonte na dev8. Aceite físico desta versão em aberto."
   },
   "blockers": [
     "LQC deve escolher a licença do projeto e autorizar os dados locais para o aceite científico.",
@@ -310,6 +313,23 @@
       "editor de fragmentos e sessões com múltiplos documentos persistentes",
       "QTAIM, ELF, LOL, IGMH, RMN e ECD",
       "RDF triclínica e testes de desempenho em sistemas maiores"
+    ]
+  },
+  "audit_dev8": {
+    "testes_fonte_ubuntu": 92,
+    "base_preservada_dev7": 82,
+    "comparacao_estruturas": 78,
+    "aceite_fisico": "pendente",
+    "matriz": "docs/MATRIZ_ABP.md",
+    "algoritmo_padrao": "ABP-G1 e evidência eletrônica/arquivos ou imagens periódicas, com rastreabilidade",
+    "pendentes": [
+      "NBO/NAO e matrizes irrestritas gerais",
+      "calibração externa de metais e ligações multicêntricas",
+      "QTAIM/ELF/IGMH",
+      "polímeros, macromoléculas e materiais amorfos",
+      "comparação de ergonomia com operadores",
+      "supercélulas e valência de ligação",
+      "validação física no notebook"
     ]
   }
 }

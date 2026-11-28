@@ -226,5 +226,22 @@
       "inspect": "examples/expl-3; CREGEN",
       "purpose": "Ensembles conformacionais e energias relativas"
     }
-  ]
+  ],
+  "abp_dev8": {
+    "evidencia": "docs/MATRIZ_FONTES.md",
+    "corpus_independente": "benchmarks/data/ccd/ORIGEM.md",
+    "referencias": [
+      "Cordero",
+      "Pyykkö e Atsumi",
+      "Proxima",
+      "Hoppe",
+      "PLIP",
+      "manuais públicos Chemcraft"
+    ],
+    "origens_eletronicas": [
+      "ORCA Mayer",
+      "xTB WBO",
+      "Molden/PySCF restrito"
+    ]
+  }
 }

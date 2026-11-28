@@ -55,11 +55,24 @@ class Scene:
         self.fast_actor.PickableOff()
         self.fast_actor.VisibilityOff()
         self.renderer.AddActor(self.fast_actor)
+        self.mdl_aromatic = False
+        self.aromatic_actor = None
+        self.periodic_neighbors_actor = None
+        self.transition_actor = None
         self.molecule = None
         self.atom_ids = ()
         self.style = next(iter(STYLES))
 
     def show(self, numbers, positions, bonds, atom_ids, *, reset=True, render=True):
+        if self.aromatic_actor is not None:
+            self.renderer.RemoveActor(self.aromatic_actor)
+            self.aromatic_actor = None
+        if self.periodic_neighbors_actor is not None:
+            self.renderer.RemoveActor(self.periodic_neighbors_actor)
+            self.periodic_neighbors_actor = None
+        if self.transition_actor is not None:
+            self.renderer.RemoveActor(self.transition_actor)
+            self.transition_actor = None
         self.positions, self.numbers = np.asarray(positions), np.asarray(numbers)
         points = vtkPoints()
         # Rendering works in float32. Original coordinates remain in the record.
@@ -76,6 +89,12 @@ class Scene:
             # Aromaticity stays in the connection table; draw a single cylinder.
             order = int(bond[2]) if len(bond) == 3 and bond[2] in (2, 3) else 1
             molecule.AppendBond(int(left), int(right), order)
+        if self.mdl_aromatic:
+            from .annotations import aromatic_marks
+
+            self.aromatic_actor = aromatic_marks(self.positions, bonds)
+            if self.aromatic_actor is not None:
+                self.renderer.AddActor(self.aromatic_actor)
         self.molecule = molecule
         self.atom_ids = tuple(map(int, atom_ids))
         self.fast_actor.VisibilityOff()
@@ -257,6 +276,8 @@ class Scene:
         self.mapper.SetAtomicRadiusScaleFactor(self.mapper.GetAtomicRadiusScaleFactor() * self.atom_scale)
         self.mapper.SetBondRadius(self.mapper.GetBondRadius() * self.bond_scale)
         self.mapper.SetUseMultiCylindersForBonds(self.multiple)
+        if self.aromatic_actor is not None:
+            self.aromatic_actor.SetVisibility(self.multiple and self.style != "Esferas vdW")
 
     def annotate(self, selection, contacts=None):
         self.last_annotation = (list(selection), contacts)

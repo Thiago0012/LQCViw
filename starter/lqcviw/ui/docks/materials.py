@@ -68,8 +68,24 @@ class CrystalPanel(QWidget):
         self.requirements = QLabel("A distribuição usa todos os quadros e requer periodicidade tridimensional ortorrômbica.")
         self.requirements.setWordWrap(True)
         layout.addWidget(self.requirements)
+        shell = QPushButton("Coordenação periódica do sítio selecionado…")
+        shell.setToolTip("Examina os vizinhos e suas imagens periódicas pelo método geométrico de Hoppe.")
+        shell.clicked.connect(self.shell)
+        layout.addWidget(shell)
         layout.addStretch()
         self.sync_frame(window.frame)
+
+    def shell(self):
+        from PySide6.QtWidgets import QInputDialog
+
+        if len(self.window.selected) != 1:
+            self.requirements.setText("Selecione um átomo na célula para calcular a coordenação do sítio.")
+            return
+        radius, ok = QInputDialog.getDouble(self, "Coordenação periódica", "Raio de busca (Å)", 10.0, 0.01, 50, 2)
+        if ok:
+            self.window.stop_play()
+            self.window.start_job(self.calc.source, self.calc, self.window.frame,
+                                  periodic_site=(self.window.selected[0] - 1, radius))
 
     def calculate(self):
         args = tuple(ELEMENTS.index(box.currentText()) for box in self.species)
@@ -140,3 +156,68 @@ class PairDistribution(QWidget):
                 self.export_to(path)
             except OSError as error:
                 self.note.setText(str(error))
+
+
+class CoordinationPanel(QWidget):
+    def __init__(self, window, record):
+        from ...render.annotations import segments
+        from PySide6.QtWidgets import QHeaderView, QTableWidget, QTableWidgetItem
+
+        super().__init__()
+        self.window, self.record = window, record
+        self.calc = window.calculation
+        calc = self.calc
+        frame, center = record["frame"], record["center"]
+        cell = frame_cell(calc, frame)
+        coords = calc.coords_angstrom[frame]
+        pairs = [(coords[center], coords[j] + np.asarray(shift) @ cell)
+                 for j, shift, _, _ in record["neighbors"]]
+        self.actor = segments(pairs, (0.16, 0.55, 0.62), dashed=True)
+        self.scene = window.viewer.scene
+        self.scene.renderer.AddActor(self.actor)
+        self.scene.window.Render()
+        layout = QVBoxLayout(self)
+        row = QHBoxLayout()
+        self.summary = QLabel(
+            f"{ELEMENTS[calc.atomic_numbers[center]]}{center + 1} · quadro {frame + 1} · "
+            f"ECoN {record['econ']:.4f} · {len(pairs)} imagens com peso > 0,2 · corte {record['cutoff']:g} Å"
+        )
+        self.summary.setWordWrap(True)
+        row.addWidget(self.summary, 1)
+        button = QPushButton("Exportar CSV…")
+        button.clicked.connect(self.save)
+        row.addWidget(button)
+        layout.addLayout(row)
+        table = QTableWidget(len(pairs), 4)
+        table.setHorizontalHeaderLabels(["Sítio vizinho", "Imagem (i, j, k)", "Distância (Å)", "Peso de Hoppe"])
+        table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for i, (j, shift, d, weight) in enumerate(record["neighbors"]):
+            for col, value in enumerate((f"{ELEMENTS[calc.atomic_numbers[j]]}{j+1}", str(shift), f"{d:.6f}", f"{weight:.6f}")):
+                table.setItem(i, col, QTableWidgetItem(value))
+        layout.addWidget(table)
+
+    def sync_frame(self, frame):
+        self.actor.SetVisibility(frame == self.record["frame"])
+
+    def detach(self):
+        self.scene.renderer.RemoveActor(self.actor)
+        self.scene.window.Render()
+
+    def export_to(self, path):
+        r = self.record
+        with Path(path).open("w", encoding="utf8", newline="") as stream:
+            out = csv.writer(stream)
+            out.writerow(("arquivo", "quadro", "centro", "vizinho", "i", "j", "k", "distância_A",
+                          "peso_Hoppe", "ECoN", "corte_A"))
+            for j, shift, d, weight in r["neighbors"]:
+                out.writerow((Path(self.calc.source).name, r["frame"]+1, r["center"]+1, j+1,
+                              *shift, d, weight, r["econ"], r["cutoff"]))
+
+    def save(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar vizinhança periódica", "", "Tabela (*.csv)")
+        if path:
+            try:
+                self.export_to(path)
+            except OSError as error:
+                self.summary.setText(str(error))

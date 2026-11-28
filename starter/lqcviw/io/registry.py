@@ -22,7 +22,12 @@ def load(path, *, cancel=None, progress=None, source_job=None, hessian_masses=No
         if source_job is not None:
             raise ValueError("a Hessiana FCHK corresponde a uma única geometria")
         from .hessian import read_harmonic_calculation
-        return read_harmonic_calculation(path, hessian_masses, cancel=cancel, progress=progress)
+        calc = read_harmonic_calculation(path, hessian_masses, cancel=cancel, progress=progress)
+        if path.suffix.lower() != ".hess":
+            from .fchk_bonds import attach_fchk_connectivity
+
+            attach_fchk_connectivity(calc, path, cancel)
+        return calc
     if source_job is not None:
         from .cclib_adapter import read_selected_job
         return read_selected_job(path, source_job, cancel=cancel, progress=progress)

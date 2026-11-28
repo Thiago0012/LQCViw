@@ -44,6 +44,9 @@ def main(argv=None):
         metavar="CARGA",
         help="inferir ordens e cargas formais no último quadro de molécula isolada de camada fechada com H explícitos",
     )
+    actions.add_argument("--abp", choices=("auto", "geometry", "legacy"),
+                         help="pares, distâncias e origem da percepção no quadro escolhido")
+    parser.add_argument("--frame", type=int, help="quadro de --abp, a partir de 1 (padrão: último)")
     actions.add_argument("--hkl", nargs=3, type=int, help="espaçamento interplanar em Å (POSCAR)")
     actions.add_argument("--charges", metavar="ESQUEMA", help="cargas atômicas extraídas")
     actions.add_argument(
@@ -124,6 +127,8 @@ def main(argv=None):
         )
     if options.masses is not None and not options.normal_modes:
         parser.error("--masses requer --normal-modes")
+    if options.frame is not None and not options.abp:
+        parser.error("--frame requer --abp")
     integral = options.density_integral or options.spin_density_integral
     if options.normal_modes and (export or integral or options.job is not None):
         parser.error("--normal-modes requer uma Hessiana FCHK")
@@ -169,6 +174,13 @@ def main(argv=None):
 
             frequencies = calculation.properties.get("vibfreqs", {}).get("value", [])
             result["harmonic_vibrational_thermo"] = vibrational_thermo(frequencies, options.vib_thermo)
+        if options.abp:
+            from .model.abp import pair_report
+
+            index = options.frame if options.frame is not None else len(calculation.coords_angstrom)
+            if not 1 <= index <= len(calculation.coords_angstrom):
+                raise ValueError("quadro fora da trajetória")
+            result["abp"] = pair_report(calculation, index - 1, options.abp)
         if options.perceive_bonds is not None:
             from .model.connectivity import perceive_bond_orders
 

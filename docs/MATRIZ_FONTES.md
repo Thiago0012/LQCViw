@@ -62,3 +62,15 @@ Os portões F0–F6 e os testes por módulo continuam no [mapa de execução](MA
 | RDKit | Integração com DetermineBondOrders na janela, escopo de camada fechada e origem da atribuição explícitos. |
 | ASE, VTK, PyQtGraph | Células dos leitores ASE, geometria de Miller própria desenhada como polígono VTK e gráfico g_AB(r) a partir do núcleo científico. |
 
+
+## Fontes do ABP
+
+| Fonte | Licença/uso e domínio |
+|---|---|
+| Cordero e Pyykkö–Atsumi | Raios em Å por periodictable. A tolerância extrapolada usa as incertezas e uma escala aprendida nos dados RDKit. [Cordero](https://doi.org/10.1039/B801115J) · [Pyykkö–Atsumi](https://doi.org/10.1002/chem.200800987) |
+| RDKit, SciPy | RDKit BSD, tabelas SDF, ciclos e atribuição de valência; SciPy BSD, cKDTree e função logística. Dois conjuntos de calibração e dois de avaliação em revisão RDKit 2351e36e8c3afd1edeead05601a3bef88a7ad637. |
+| wwPDB CCD | Referências CC0 com coordenadas ideais e grafos curados. Avaliação independente dos parâmetros distribuídos. [Corpus](../benchmarks/data/ccd/ORIGEM.md) |
+| Proxima, Chemcraft | Literatura e manual como referência operacional e científica. Implementação independente. [Proxima](https://doi.org/10.1021/acs.jcim.0c00076) · [Pares](https://www.chemcraftprog.com/help/ccbasicinfo.html) · [Edição](https://www.chemcraftprog.com/help/editmenu.html) · [Ferramentas](https://www.chemcraftprog.com/help/toolsmenu.html) · [Descrição](https://www.chemcraftprog.com/description.html) |
+| PySCF, cclib, ASE, VTK | PySCF Apache-2.0, conversão Molden e integral AO. cclib BSD, arquivos de referência. ASE LGPL, dados S22/G2 e raios vdW. VTK BSD, cena, opacidade e traços. Hoppe usa distância média iterada, pesos exp(1−(d/dm)⁶) e ECoN. [Hoppe](https://doi.org/10.1524/zkri.1979.150.14.23) |
+| PLIP | Referência para critérios geométricos de centros de anel (5,5 Å, 30°, desvio lateral 2 Å) e cátion–π (6 Å). Foram usados parâmetros publicados em implementação própria. Atri­buição de ânion–π requer potencial eletrônico para confirmação. [PLIP](https://doi.org/10.1093/nar/gkaf361) |
+

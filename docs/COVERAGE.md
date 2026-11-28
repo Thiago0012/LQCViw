@@ -69,3 +69,7 @@ O código importa as intensidades IR nativas de um ORCA HESS quando confirma fre
 ## Checkpoint 0.1.0.dev7
 
 G01/A01 consultam pares por quadro, ordens explícitas, valência RDKit, índices de Mayer ORCA e intervalos por elementos. A03/A04 levam célula, seção de Miller e g_AB(r) à GUI. Q03/Q08 usam intensidades IR HESS verificadas. [Resultados por operação](MELHORIAS-0.1.0.dev7.md)
+
+## Checkpoint 0.1.0.dev8
+
+ABP no caminho padrão. FCHK, MDL, Mayer ORCA, WBO xTB, Molden restrito e coordenação 3D com imagem periódica. Contatos direcionais e anéis explícitos em V2000. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)

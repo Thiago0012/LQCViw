@@ -66,7 +66,8 @@
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/analysis/interactions.py",
         "starter/lqcviw/ui/docks/workbench.py",
-        "starter/lqcviw/ui/docks/bonds.py"
+        "starter/lqcviw/ui/docks/bonds.py",
+        "starter/lqcviw/model/abp.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/xyz.py",
@@ -386,7 +387,9 @@
         "starter/lqcviw/__main__.py",
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/io/orca_bonds.py",
-        "starter/lqcviw/ui/docks/bonds.py"
+        "starter/lqcviw/ui/docks/bonds.py",
+        "starter/lqcviw/io/fchk_bonds.py",
+        "starter/lqcviw/io/xtb_bonds.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/populations.py",

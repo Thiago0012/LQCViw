@@ -72,3 +72,7 @@ Para C2/Q04, consulte o [leitor de IRC ORCA](../starter/lqcviw/io/orca_irc.py), 
 ## Checkpoint 0.1.0.dev7
 
 Para G01/A01 consulte [leitura de Mayer](../starter/lqcviw/io/orca_bonds.py), [inspetor de ligações](../starter/lqcviw/ui/docks/bonds.py) e [inferência](../starter/lqcviw/model/connectivity.py). Para A03/A04 consulte [painel periódico](../starter/lqcviw/ui/docks/materials.py) e [seção de Miller](../starter/lqcviw/analysis/crystals.py). [Resultados por operação](MELHORIAS-0.1.0.dev7.md)
+
+## Checkpoint 0.1.0.dev8
+
+Para identificar o caminho de desenho do par e a validação, consulte a matriz ABP. Para dados de calibração e corpus independente, consulte os benchmarks por domínio. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)
