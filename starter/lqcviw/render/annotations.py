@@ -71,8 +71,10 @@ def annotations(numbers, points, selected, all_labels, contacts):
     if contacts:
         from ..analysis.interactions import DISPLAY_LIMIT
 
-        for key, color in (("hydrogen", (0.05, 0.48, 0.64)), ("contact", (0.62, 0.34, 0.71))):
-            if contacts[key]:
+        for key, color in (("contact", (0.62, 0.34, 0.71)), ("hydrogen", (0.05, 0.48, 0.64)),
+                           ("halogen", (0.24, 0.55, 0.33)), ("chalcogen", (0.75, 0.48, 0.08)),
+                           ("salt", (0.77, 0.24, 0.31))):
+            if contacts.get(key):
                 actors.append(
                     segments(((points[i], points[j]) for i, j in contacts[key][:DISPLAY_LIMIT]), color, True)
                 )

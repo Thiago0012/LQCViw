@@ -1,13 +1,19 @@
-"""Infer contacts for display from Cordero covalent radii and Cartesian distances.
-
-This does not establish bond orders, metal coordination chemistry, or PBC links.
-"""
+"""Cartesian connectivity for display and optional closed-shell valence assignment."""
 import numpy as np
 import periodictable
 from scipy.spatial import cKDTree
 
 
 def infer_bonds(atomic_numbers, positions, *, cancel=None, progress=None, pair_limits=None):
+    """Adaptive default for coordinate-only callers."""
+    from .abp import adaptive_pairs
+
+    return adaptive_pairs(atomic_numbers, positions, include_prior=True, pair_limits=pair_limits,
+                          cancel=cancel, progress=progress).connected()
+
+
+def infer_legacy_bonds(atomic_numbers, positions, *, cancel=None, progress=None, pair_limits=None):
+    """Reproduce the dev7 distance rule for an explicitly requested comparison."""
     radii = np.array([
         periodictable.elements[int(number)].covalent_radius or 0
         for number in atomic_numbers
@@ -87,7 +93,9 @@ def perceive_bond_orders(calculation, frame, total_charge):
         graph.AddAtom(atom)
         conformer.SetAtomPosition(index, tuple(point))
     graph.AddConformer(conformer)
-    for a, b in infer_bonds(calculation.atomic_numbers, coords):
+    from .abp import perceive
+
+    for a, b in perceive(calculation, frame, mode="geometry").pairs:
         graph.AddBond(int(a), int(b), Chem.BondType.SINGLE)
     try:
         rdDetermineBonds.DetermineBondOrders(graph, charge=total_charge, maxIterations=10000)

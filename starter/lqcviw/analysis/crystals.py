@@ -85,7 +85,8 @@ def periodic_shell(calc, frame, center, cutoff=10.0, *, cancel=None):
         if len(sites) > 100000:
             raise ValueError("Busca periódica excede 100.000 vizinhos. Reduza o raio.")
     if not sites:
-        raise ValueError("Nenhuma imagem vizinha dentro do raio informado.")
+        return {"center": center, "frame": frame, "cutoff": cutoff, "mean": None,
+                "econ": 0.0, "neighbors": []}
     d = np.array(distances)
     average = d.min()
     for _ in range(256):

@@ -8,7 +8,7 @@ from rdkit import Chem
 from abp_calibracao import records, fit, fit_radius_scale
 from lqcviw.io.registry import load
 from lqcviw.model.abp import PAIR_EVIDENCE, adaptive_pairs, RADIUS_SCALE
-from lqcviw.model.connectivity import infer_bonds
+from lqcviw.model.connectivity import infer_legacy_bonds
 
 HOLDOUT = {
     "CDK2": "Contrib/Fastcluster/testdata/cdk2.sdf",
@@ -20,7 +20,7 @@ def compare(cases):
     scores = {name: Counter() for name in ("ABP-G1", "ABP-G1 + extrapolação", "legado")}
     for z, xyz, reference in cases:
         predictions = {"ABP-G1": adaptive_pairs(z, xyz).connected(), "ABP-G1 + extrapolação": adaptive_pairs(z, xyz, include_prior=True).connected(),
-                       "legado": infer_bonds(z, xyz)}
+                       "legado": infer_legacy_bonds(z, xyz)}
         for name, bonds in predictions.items():
             pairs = {tuple(row) for row in bonds}
             scores[name].update(structures=1, TP=len(pairs & reference), FP=len(pairs - reference),
@@ -50,6 +50,27 @@ def main():
                 seen.add(identity)
         print(title)
         compare(cases)
+    from ase.build import molecule
+    from ase.collections import s22
+    for label, names in {
+        "ASE G2 · radicais e diatômicas": ("CH3", "CH2_s3B1d", "O2", "H2", "BeH"),
+        "ASE G2 · inorgânicos e hipervalentes": ("AlF3", "AlCl3", "NaCl", "ClF3", "SiH4"),
+    }.items():
+        print(label)
+        cases = []
+        for name in names:
+            atoms = molecule(name)
+            # Published star/diatomic chemical formula, center first in these entries.
+            cases.append((atoms.numbers, atoms.positions, {(0, i) for i in range(1, len(atoms))}))
+        compare(cases)
+    print("ASE S22 · covalência intramolecular em dímeros")
+    cases = []
+    for name in ("Water_dimer", "Ammonia_dimer", "Methane_dimer"):
+        atoms = s22[name]
+        half = len(atoms) // 2
+        reference = {(i, j) for i in (0, half) for j in range(i+1, i+half)}
+        cases.append((atoms.numbers, atoms.positions, reference))
+    compare(cases)
     for name in ("water_ccsd.fchk", "dvb_gopt.fchk", "Mo4OCl4-sp.fchk"):
         calc = load(args.fchk / name)
         reference = {tuple(row[:2]) for row in calc.bonds}

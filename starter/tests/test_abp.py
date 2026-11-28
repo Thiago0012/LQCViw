@@ -110,6 +110,7 @@ def test_dynamic_and_periodic_workspaces(corpus, tmp_path, desktop_settings, mon
         poscar.write_text("NaCl primitive\n1\n0 2.82 2.82\n2.82 0 2.82\n2.82 2.82 0\nNa Cl\n1 1\nDirect\n0 0 0\n0.5 0.5 0.5\n")
         window.show_file(poscar)
         wait()
+        assert window.viewer.scene.periodic_neighbors_actor.GetMapper().GetInput().GetNumberOfLines() == 12
         window.pick_atom(1)
         window.show_crystal()
         monkeypatch.setattr(QInputDialog, "getDouble", lambda *_: (3.2, True))
@@ -122,4 +123,143 @@ def test_dynamic_and_periodic_workspaces(corpus, tmp_path, desktop_settings, mon
             assert len(list(csv.DictReader(f))) == 6
     finally:
         window.close()
+        app.processEvents()
+
+
+def test_electronic_indices_from_closed_shell_molden(tmp_path, corpus, desktop_settings, monkeypatch):
+    from pyscf import gto, scf
+    from pyscf.tools import molden
+    from lqcviw.model.records import Calculation
+    from lqcviw.analysis.populations import molden_bond_indices
+
+    mol = gto.M(atom="H 0 0 0; H 0 0 0.74", basis="sto-3g", verbose=0)
+    mf = scf.RHF(mol).run()
+    source = tmp_path / "h2.molden"
+    molden.from_scf(mf, str(source))
+    calc = Calculation("h2", "XYZ", [1,1], [mol.atom_coords(unit="Angstrom")])
+    result = molden_bond_indices(source, calc, 0)
+    assert result["trace_PS"] == pytest.approx(2)
+    for key in ("mayer_matrix", "wiberg_lowdin"):
+        assert result[key][0][2] == pytest.approx(1, abs=1e-9)
+    offset = Calculation("shift", "XYZ", [1,1], calc.coords_angstrom + .01)
+    with pytest.raises(ValueError, match="geometria"):
+        molden_bond_indices(source, offset, 0)
+
+    import os
+    if not os.environ.get("DISPLAY"):
+        return
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    from PySide6.QtTest import QTest
+    from time import monotonic
+    from lqcviw.gui import Window
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    def wait():
+        end = monotonic()+15
+        while window.jobs and monotonic() < end:
+            QTest.qWait(15)
+        assert not window.jobs, window.statusBar().currentMessage()
+
+    window.show()
+    try:
+        file = corpus.parent / "test/io/data/molden5.7_water_mp2.molden"
+        water, *_ = molden.load(str(file), verbose=0)
+        xyz = tmp_path / "water.xyz"
+        xyz.write_text("3\nMolden\n" + "".join(f"{water.atom_pure_symbol(i)} {x} {y} {z}\n"
+                       for i,(x,y,z) in enumerate(water.atom_coords(unit="Angstrom"))))
+        window.show_file(xyz)
+        wait()
+        assert window.calculation is not None, window.statusBar().currentMessage()
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(file), ""))
+        window.molden_indices()
+        wait()
+        panel = window.bond_panel
+        assert panel.populations["trace_PS"] == pytest.approx(10, abs=1e-4)
+        assert panel.sources.currentData() == "mayer_matrix"
+        panel.sources.setCurrentIndex(panel.sources.findData("wiberg_lowdin"))
+        panel.export_to(tmp_path/"lowdin.csv")
+        with (tmp_path/"lowdin.csv").open() as f:
+            rows = list(csv.DictReader(f))
+        assert len(rows) == 3 and all(file.name in row["origem"] for row in rows)
+        assert panel.model.values(0)[3] > panel.model.values(2)[3]
+    finally:
+        window.close()
+        app.processEvents()
+
+
+def test_default_connectivity_api_and_electronic_scene(tmp_path, corpus, desktop_settings):
+    """Deliberately omit one listed pair in a derived fixture to distinguish the two VTK graphs."""
+    from lqcviw.model.connectivity import infer_bonds, infer_legacy_bonds
+    z, xyz = [6,6], [[0,0,0], [1.82,0,0]]
+    assert len(infer_bonds(z, xyz)) == 0 and len(infer_legacy_bonds(z, xyz)) == 1
+
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtTest import QTest
+    from time import monotonic
+    from lqcviw.gui import Window
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    source = corpus/"ORCA/basicORCA5.0/water_mp2.out"
+    variant = tmp_path/"table.out"
+    variant.write_text(source.read_text().replace(" B(  0-O ,  2-H ) :   0.9549", ""))
+    w.show()
+    try:
+        w.show_file(variant)
+        def wait():
+            deadline = monotonic()+15
+            while w.jobs and monotonic() < deadline:
+                QTest.qWait(10)
+            assert not w.jobs
+        wait()
+        assert w.perception.method == "mayer"
+        assert w.viewer.scene.molecule.GetNumberOfBonds() == 1
+        w.show_bonds()
+        w.bond_panel.change_method(w.bond_panel.method.findData("geometry"))
+        wait()
+        assert w.viewer.scene.molecule.GetNumberOfBonds() == 2
+    finally:
+        w.close()
+        app.processEvents()
+
+
+def test_directional_contacts_and_formal_charge_overrides(tmp_path, desktop_settings):
+    from lqcviw.analysis.interactions import geometric_contacts
+    z = [6,35,8,8,6,16,6,8]
+    xyz = [[0,0,0],[1.9,0,0],[4.9,0,0],[1.9,3.0,0],
+           [10,0,0],[11.8,0,0],[11.8,1.8,0],[14.8,0,0]]
+    result = geometric_contacts(z, xyz, [(0,1),(4,5),(5,6)])
+    assert result["halogen"] == [(1,2)] and result["chalcogen"] == [(5,7)]
+    assert result["salt"] == []
+    from PySide6.QtWidgets import QApplication
+    from PySide6.QtTest import QTest
+    from time import monotonic
+    from lqcviw.gui import Window
+    mol = tmp_path/"ion-pair.mol"
+    mol.write_text("pair\nLQCViw\n\n  2  0  0  0  0  0            999 V2000\n"
+        "    0.0000    0.0000    0.0000 N   0  5\n"
+        "    3.0000    0.0000    0.0000 O   0  3\n"
+        "M  CHG  2   1   1   2  -1\nM  END\n")
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    def wait():
+        deadline = monotonic()+15
+        while w.jobs and monotonic() < deadline:
+            QTest.qWait(10)
+        assert not w.jobs
+    try:
+        w.show()
+        w.show_file(mol)
+        wait()
+        assert w.calculation.metadata["formal_charges_e"] == [1,-1]
+        w.contacts_action.trigger()
+        wait()
+        assert w.contacts["salt"] == [(0,1)]
+        w.show_bonds()
+        p = w.bond_panel
+        p.sources.setCurrentIndex(p.sources.findData("salt"))
+        assert p.model.rowCount() == 1 and p.model.values(0)[2] == 3
+        p.export_to(tmp_path/"salt.csv")
+        assert "triagem geométrica" in (tmp_path/"salt.csv").read_text()
+    finally:
+        w.close()
         app.processEvents()

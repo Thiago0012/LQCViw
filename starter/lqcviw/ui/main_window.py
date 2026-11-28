@@ -69,6 +69,7 @@ class LoadJob(QRunnable):
         self.perception_mode = "auto"
         self.perception = None
         self.pair_limits = {}
+        self.population_file = None
         self.valence_charge = None
         self.periodic_site = None
         self.rdf = None
@@ -93,6 +94,12 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.population_file is not None:
+                from ..analysis.populations import molden_bond_indices
+
+                data = molden_bond_indices(self.population_file, self.calculation, self.frame, cancel=self.cancel)
+                self.signals.finished.emit(self.ticket, data, "")
+                return
             if self.valence_charge is not None:
                 from ..model.connectivity import perceive_bond_orders
 
@@ -186,7 +193,8 @@ class LoadJob(QRunnable):
 
                 try:
                     contacts = geometric_contacts(
-                        calculation.atomic_numbers, calculation.coords_angstrom[frame], bonds, self.cancel
+                        calculation.atomic_numbers, calculation.coords_angstrom[frame], bonds, self.cancel,
+                        formal_charges=calculation.metadata.get("formal_charges_e"),
                     )
                 except ContactLimitError as error:
                     contact_warning = str(error)
@@ -392,6 +400,9 @@ class Window(QMainWindow):
         self.transition_action.setToolTip("Opacidade segundo C geom. do ABP para pares calibrados da trajetória")
         self.transition_action.toggled.connect(self.change_transition)
         view.addAction(self.transition_action)
+        self.hysteresis_width = 0.0
+        self.active_pairs = set()
+        self.hysteresis_action = view.addAction("Histerese da conectividade…", self.configure_hysteresis)
         projection = QAction("Projeção ortográfica", self, checkable=True)
         projection.toggled.connect(self.set_projection)
         view.addAction(projection)
@@ -421,6 +432,7 @@ class Window(QMainWindow):
         thermo.addAction("Termoquímica", self.show_thermo)
         thermo.addAction("Comparar energias de cálculos…", self.profile_dialog)
         fields.addAction("Cargas atômicas…", self.show_charges)
+        fields.addAction("Calcular índices de Mayer e Wiberg de Molden…", self.molden_indices)
         reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
         fields.addAction("Isosuperfície CUBE…", self.show_cube)
         for kind in ("IR", "Raman", "UV-vis"):
@@ -484,7 +496,7 @@ class Window(QMainWindow):
             action.setToolTip(tip)
             self.toolbar_actions[key] = action
         self.contacts_action = QAction("Contatos geométricos", self, checkable=True)
-        self.contacts_action.setToolTip("Exibir candidatos D–H···A e contatos entre átomos pesados")
+        self.contacts_action.setToolTip("Exibir candidatos direcionais, contatos próximos e pares com cargas formais opostas")
         self.contacts_action.toggled.connect(self.change_contacts)
         self.geometry_menu.addAction(self.contacts_action)
 
@@ -501,6 +513,7 @@ class Window(QMainWindow):
         moving = calc is not None and len(calc.coords_angstrom) > 1
         self.toolbar_actions["play"].setEnabled(moving)
         self.transition_action.setEnabled(bool(moving and self.perception and self.perception.geometry is not None))
+        self.hysteresis_action.setEnabled(self.transition_action.isEnabled())
         for button in self.track_controls:
             button.setEnabled(moving)
         self.contacts_action.setEnabled(calc is not None and not calc.metadata.get("pbc"))
@@ -600,7 +613,16 @@ class Window(QMainWindow):
         if self.calculation and not self.jobs:
             self.frame_slider.setValue((self.frame + 1) % len(self.calculation.coords_angstrom))
 
+    def configure_hysteresis(self):
+        value, ok = QInputDialog.getDouble(self, "Conectividade geométrica",
+            "Semilargura em C geom. em torno de 0,5 (0 desativa o filtro)", self.hysteresis_width, 0, 0.4, 2)
+        if ok:
+            self.hysteresis_width = value
+            self.active_pairs.clear()
+            self.change_transition(self.transition_action.isChecked())
+
     def change_transition(self, enabled):
+        self.active_pairs.clear()
         if self.calculation is not None:
             self.start_job(self.calculation.source, self.calculation, self.frame)
 
@@ -923,6 +945,11 @@ class Window(QMainWindow):
         )
         if answer == QMessageBox.StandardButton.Yes:
             self.start_job(paths[0], profile=(paths, quantities[label]))
+
+    def molden_indices(self):
+        self.show_bonds()
+        if self.bond_panel is not None:
+            self.bond_panel.request_populations()
 
     def show_bonds(self):
         if self.calculation is None:
@@ -1323,6 +1350,7 @@ class Window(QMainWindow):
         rdf=None,
         periodic_site=None,
         valence_charge=None,
+        population_file=None,
         pair_limits=None,
         perception_mode=None,
     ):
@@ -1345,6 +1373,7 @@ class Window(QMainWindow):
         if calculation is not None and calculation is self.calculation:
             job.perception_mode = self.perception_mode if perception_mode is None else perception_mode
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
+        job.population_file = population_file
         job.valence_charge = valence_charge
         job.periodic_site = periodic_site
         job.rdf = rdf
@@ -1390,6 +1419,11 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.population_file is not None:
+            if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:
+                self.bond_panel.accept_populations(result)
+                self.statusBar().showMessage("Índices calculados a partir dos orbitais ocupados do Molden.")
             return
         if job and job.valence_charge is not None:
             if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:
@@ -1465,14 +1499,30 @@ class Window(QMainWindow):
                 self.bond_panel.clear_preview(restore=False)
             self.viewer.scene.set_cell(frame_cell(calculation, frame))
             geom = job.perception.geometry
+            if is_new:
+                reaction = (any(k in calculation.metadata for k in
+                            ("orca_irc_profile", "gaussian_irc", "joined_irc_profile", "orca_neb_profile"))
+                            or any(k in calculation.properties for k in ("scanenergies", "nebenergies")))
+                self.transition_action.blockSignals(True)
+                self.transition_action.setChecked(reaction and geom is not None)
+                self.transition_action.blockSignals(False)
+                self.active_pairs.clear()
             active = (self.transition_action.isChecked() and geom is not None
-                      and not is_new and len(calculation.coords_angstrom) > 1)
+                      and len(calculation.coords_angstrom) > 1)
             displayed = bonds
             if active:
                 import numpy as np
 
                 calibrated = np.isfinite(geom.scores)
                 displayed = geom.indices[geom.accepted & ~calibrated]
+                if self.hysteresis_width:
+                    if is_new or abs(frame - self.frame) > 1:
+                        self.active_pairs.clear()
+                    was_active = np.fromiter((tuple(pair) in self.active_pairs for pair in geom.indices),
+                                             bool, count=len(geom.indices))
+                    cut = 0.5 + np.where(was_active, -self.hysteresis_width, self.hysteresis_width)
+                    calibrated &= geom.scores >= cut
+                    self.active_pairs = set(map(tuple, geom.indices[calibrated]))
             elif self.transition_action.isChecked():
                 self.transition_action.blockSignals(True)
                 self.transition_action.setChecked(False)
@@ -1485,6 +1535,15 @@ class Window(QMainWindow):
                 reset=is_new,
                 render=False,
             )
+            if job.perception.periodic_images:
+                from ..render.annotations import segments
+
+                scene = self.viewer.scene
+                xyz = scene.positions
+                actor = segments(((xyz[i], (xyz[i] + xyz[j] + shift @ scene.cell) / 2)
+                                  for i,j,shift,_,_ in job.perception.periodic_images), (0.19, 0.46, 0.50))
+                scene.periodic_neighbors_actor = actor
+                scene.renderer.AddActor(actor)
             if active and calibrated.any():
                 from ..render.annotations import transition_lines
 
@@ -1520,7 +1579,7 @@ class Window(QMainWindow):
         if calculation.bonds is not None:
             message = f"{len(bonds)} ligações da tabela de conectividade"
         elif calculation.metadata.get("pbc"):
-            message = "Célula periódica · coordenadas da célula primária"
+            message = self.perception.origin
         else:
             message = f"{len(bonds)} pares · {self.perception.origin}"
         self.statusBar().showMessage(

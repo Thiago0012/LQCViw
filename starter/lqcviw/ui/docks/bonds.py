@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtCore import Qt, QAbstractTableModel
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QHeaderView, QLabel,
-                               QInputDialog, QPushButton, QTableView, QVBoxLayout, QWidget)
+                               QInputDialog, QMenu, QPushButton, QTableView, QVBoxLayout, QWidget)
 from ...io.xyz import ELEMENTS
 from ...model.abp import PAIR_EVIDENCE, geometric_score, electronic_pairs
 
@@ -61,7 +61,7 @@ class Bonds(QWidget):
         super().__init__()
         self.window = window
         self.calc = window.calculation
-        self.frame = self.valence = self.preview_actor = None
+        self.frame = self.valence = self.populations = self.preview_actor = None
         self.previewing = False
         self.model = BondTable(self)
         self.model.pairs = ()
@@ -83,19 +83,18 @@ class Bonds(QWidget):
         self.preview.setCheckable(True)
         self.preview.clicked.connect(self.draw_preview)
         bar.addWidget(self.preview)
-        valence = QPushButton("Atribuir valência…")
+        options = QPushButton("Opções")
+        menu = QMenu(options)
+        valence = menu.addAction("Atribuir valência com RDKit…", self.request_valence)
         valence.setEnabled(self.calc.bonds is None and not self.calc.metadata.get("pbc"))
-        valence.clicked.connect(self.request_valence)
-        bar.addWidget(valence)
-        adjust = QPushButton("Intervalo por par…")
+        menu.addAction("Calcular índices de orbitais Molden…", self.request_populations)
+        adjust = menu.addAction("Ajustar intervalo do par selecionado…", self.edit_limits)
         adjust.setEnabled(valence.isEnabled())
-        adjust.setToolTip("Selecione dois átomos para definir o intervalo de distâncias do par de elementos neste documento.")
-        adjust.clicked.connect(self.edit_limits)
-        bar.addWidget(adjust)
-        clear = QPushButton("Restaurar raios")
-        clear.clicked.connect(lambda: self.apply_limits({}))
-        self.clear_limits = clear
-        bar.addWidget(clear)
+        self.clear_limits = QPushButton("Restaurar intervalos")
+        self.clear_limits.clicked.connect(lambda: self.apply_limits({}))
+        bar.addWidget(self.clear_limits)
+        options.setMenu(menu)
+        bar.addWidget(options)
         bar.addStretch()
         layout.addLayout(bar)
         self.note = QLabel()
@@ -117,7 +116,7 @@ class Bonds(QWidget):
         previous = self.sources.currentData()
         same = self.frame is not None
         if frame != self.frame:
-            self.valence = None
+            self.valence = self.populations = None
         self.frame = frame
         self.sources.blockSignals(True)
         self.sources.clear()
@@ -128,6 +127,13 @@ class Bonds(QWidget):
             self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
         else:
             self.sources.addItem("Pares exibidos na cena", "distância")
+        from ...analysis.interactions import CONTACT_LABELS
+        for key, title in CONTACT_LABELS.items():
+            if self.window.contacts and self.window.contacts.get(key):
+                self.sources.addItem(title, key)
+        if self.populations is not None:
+            self.sources.addItem("Mayer · matriz Molden", "mayer_matrix")
+            self.sources.addItem("Wiberg · Löwdin simétrico", "wiberg_lowdin")
         if self.valence is not None:
             self.sources.addItem("Valência atribuída · RDKit", "valência")
         index = self.sources.findData(previous) if same else -1
@@ -142,6 +148,13 @@ class Bonds(QWidget):
         if kind in ("mayer", "wbo"):
             pairs = self.record["pairs"]
             origin = f"{self.electronic_title} · limite de impressão {self.record['threshold']:g} · índice adimensional"
+        elif kind in ("mayer_matrix", "wiberg_lowdin"):
+            pairs = self.populations[kind]
+            origin = (f"{self.populations['engine']} · {self.sources.currentText()} · "
+                      f"{Path(self.populations['source']).name} · todos os pares, sem corte")
+        elif self.window.contacts and kind in self.window.contacts:
+            pairs = self.window.contacts[kind]
+            origin = f"{self.sources.currentText()} · triagem geométrica · quadro {self.frame+1}"
         elif kind == "valência":
             pairs = [(a - 1, b - 1, val) for a, b, val in self.valence["bonds"]]
             origin = self.valence["origin"] + f" · carga total {self.valence['charge_e']:+d} e"
@@ -153,7 +166,7 @@ class Bonds(QWidget):
                 origin = self.window.perception.origin
             if kind != "arquivo" and self.calc.metadata.get("pbc"):
                 origin = "Inferência de pares periódicos indisponível nesta visualização."
-        self.clear_limits.setEnabled(bool(self.window.pair_limits))
+        self.clear_limits.setVisible(bool(self.window.pair_limits))
         if kind == "distância" and self.window.pair_limits:
             overrides = ", ".join(f"{ELEMENTS[a]}–{ELEMENTS[b]} ({lo:g}, {hi:g}] Å"
                                   for (a, b), (lo, hi) in self.window.pair_limits.items())
@@ -192,6 +205,18 @@ class Bonds(QWidget):
     def apply_limits(self, limits):
         self.window.stop_play()
         self.window.start_job(self.calc.source, self.calc, self.frame, pair_limits=limits)
+
+    def request_populations(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Orbitais restritos do mesmo quadro", "",
+                                              "Molden (*.molden *.mold *.input);;Todos (*)")
+        if path:
+            self.window.stop_play()
+            self.window.start_job(self.calc.source, self.calc, self.frame, population_file=path)
+
+    def accept_populations(self, result):
+        self.populations = result
+        self.sync_frame(self.frame)
+        self.sources.setCurrentIndex(self.sources.findData("mayer_matrix"))
 
     def request_valence(self):
         charge, ok = QInputDialog.getInt(

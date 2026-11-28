@@ -300,12 +300,14 @@ def summaries(calc, frame, selected, contacts=None, composition=None, bond_origi
             index = next((v for a, b, v in entry["pairs"] if [a, b] == pair), None)
             add("Interações", title, "Par selecionado", index,
                 f"{title}. Pares omitidos têm índice indisponível.")
-    for key, label in (("hydrogen", "Candidatos D–H···A"), ("contact", "Contatos próximos")):
+    from ...analysis.interactions import CONTACT_LABELS
+
+    for key, label in CONTACT_LABELS.items():
         add(
             "Interações",
             "Critérios geométricos",
             label,
-            len(contacts[key]) if contacts is not None else "Não calculado",
+            len(contacts.get(key, ())) if contacts is not None else "Não calculado",
             "busca espacial no quadro atual; a cena mostra até 500 pares por classe",
         )
     return data

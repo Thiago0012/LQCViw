@@ -131,6 +131,7 @@ class Perception:
     method: str
     origin: str
     geometry: GeometricPairs | None = None
+    periodic_images: tuple = ()
 
 
 def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progress=None):
@@ -138,11 +139,27 @@ def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progres
     if calc.bonds is not None:
         return Perception(calc.bonds, "explicit", calc.metadata.get("bond_origin", "MDL V2000 · conectividade explícita"))
     if any(calc.metadata.get("pbc", ())):
-        return Perception((), "periodic", "Célula periódica · vizinhança por imagem requer análise periódica")
-    if mode == "legacy":
-        from .connectivity import infer_bonds
+        from ..analysis.crystals import periodic_shell
 
-        pairs = infer_bonds(calc.atomic_numbers, calc.coords_angstrom[frame], pair_limits=pair_limits,
+        if not all(calc.metadata["pbc"]) or len(calc.atom_ids) > 128:
+            return Perception((), "periodic", "Busca automática de imagens disponível para células 3D até 128 sítios.")
+        # Each directed segment starts at a primary site and ends at the midpoint
+        # towards its periodic neighbour. Never connect unshifted atom IDs across a boundary.
+        images = []
+        for site in range(len(calc.atom_ids)):
+            try:
+                shell = periodic_shell(calc, frame, site, 6.0, cancel=cancel)
+            except ValueError as error:
+                return Perception((), "periodic", f"Coordenação automática indisponível: {error}")
+            images.extend((site, *neighbor) for neighbor in shell["neighbors"])
+            if progress:
+                progress((site + 1) / len(calc.atom_ids))
+        return Perception((), "periodic", "Coordenação geométrica de Hoppe · imagens até 6 Å, peso > 0,2",
+                          periodic_images=tuple(images))
+    if mode == "legacy":
+        from .connectivity import infer_legacy_bonds
+
+        pairs = infer_legacy_bonds(calc.atomic_numbers, calc.coords_angstrom[frame], pair_limits=pair_limits,
                             cancel=cancel, progress=progress)
         return Perception(pairs, "legacy", "Legado dev7 · 1,20 × soma dos raios de Cordero")
     if mode not in ("auto", "geometry"):
@@ -186,5 +203,10 @@ def pair_report(calc, frame, mode="auto"):
         if electronic:
             item[kind] = indices.get((a,b))
         result.append(item)
-    return {"frame": frame+1, "method": decision.method, "origin": decision.origin,
+    report = {"frame": frame+1, "method": decision.method, "origin": decision.origin,
             "electronic_print_threshold": electronic["threshold"] if electronic else None, "pairs": result}
+    if decision.method == "periodic":
+        report["periodic_neighbors"] = [
+            {"atom_ids": [i+1, j+1], "image": shift, "distance_angstrom": d, "hoppe_weight": weight}
+            for i, j, shift, d, weight in decision.periodic_images]
+    return report

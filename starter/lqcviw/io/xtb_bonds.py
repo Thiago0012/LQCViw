@@ -10,9 +10,9 @@ def final_wbo(stream, numbers, cancel=None):
     match = _CUTOFF.fullmatch(stream.readline().strip())
     if not match:
         return None
-    if stream.readline().strip() or stream.readline().strip().strip(b"-"):
+    if stream.readline().strip() or not re.fullmatch(rb"-+", stream.readline().strip()):
         return None
-    if b"#   Z sym" not in stream.readline() or stream.readline().strip().strip(b"-"):
+    if b"#   Z sym" not in stream.readline() or not re.fullmatch(rb"-+", stream.readline().strip()):
         return None
     pairs = {}
     n = len(numbers)
