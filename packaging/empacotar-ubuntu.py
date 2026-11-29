@@ -25,7 +25,7 @@ def main():
         "THIRD_PARTY_NOTICES", "starter/examples/water.xyz", "docs/COVERAGE.md",
         "docs/VALIDACAO.md", f"docs/MELHORIAS-{version}.md", f"docs/img/interface-{version}.png",
     ]
-    for extra in ("docs/MATRIZ_ABP.md", "docs/OPERACOES_DEV8.md", f"docs/img/coordenacao-{version}.png"):
+    for extra in ("docs/MATRIZ_ABP.md", "docs/OPERACOES_DEV8.md", f"docs/img/coordenacao-{version}.png", f"docs/img/editor-{version}.png"):
         if (ROOT / extra).is_file():
             names.append(extra)
     files = {name: (ROOT / name).read_bytes() for name in names}

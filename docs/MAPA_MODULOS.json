@@ -102,7 +102,8 @@
         "starter/lqcviw/ui/docks/properties.py",
         "starter/lqcviw/ui/docks/workbench.py",
         "benchmarks/vibracoes.py",
-        "starter/lqcviw/ui/docks/reaction.py"
+        "starter/lqcviw/ui/docks/reaction.py",
+        "starter/lqcviw/ui/docks/reference.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -188,7 +189,9 @@
       "current_paths": [
         "starter/lqcviw/editor/commands.py",
         "starter/lqcviw/io/input_writer.py",
-        "starter/lqcviw/ui/main_window.py"
+        "starter/lqcviw/ui/main_window.py",
+        "starter/lqcviw/editor/builder.py",
+        "starter/lqcviw/ui/docks/builder.py"
       ],
       "target_paths": [
         "starter/lqcviw/editor/commands.py",
@@ -442,7 +445,8 @@
         "starter/lqcviw/io/xyz.py",
         "starter/lqcviw/__main__.py",
         "starter/lqcviw/io/trajectories.py",
-        "starter/lqcviw/ui/docks/materials.py"
+        "starter/lqcviw/ui/docks/materials.py",
+        "starter/lqcviw/ui/docks/dynamics.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/trajectories.py",

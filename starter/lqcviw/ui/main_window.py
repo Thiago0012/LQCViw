@@ -961,6 +961,7 @@ class Window(QMainWindow):
                 source_job=self.calculation.metadata.get("source_job"),
                 hessian_masses=self.calculation.metadata.get("hessian_masses"),
                 neb_images=self.calculation.metadata.get("neb_images"),
+                documents=self.explorer.files.keys(),
             ),
             staged=False,
         )
@@ -969,11 +970,12 @@ class Window(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Abrir projeto", "", "Projeto LQCViw (*.json)")
         if path:
             try:
-                source, frame, reader = read_project(path, include_reader=True)
+                source, frame, reader, docs = read_project(path, include_documents=True)
             except (OSError, ValueError) as error:
                 self.statusBar().showMessage(str(error))
             else:
                 self.start_job(source, frame=frame, **reader)
+                self.jobs[self.ticket].project_documents = docs
 
     def start_field(self, source, destination, arguments, reopen):
         from .docks.orbitals import FieldJob
@@ -1298,6 +1300,8 @@ class Window(QMainWindow):
             self.mode_panel.arrows.blockSignals(False)
             self.mode_panel.update_state()
         if displaced:
+            if scene.candidate_actor is not None:
+                scene.candidate_actor.VisibilityOn()
             scene.move_positions(self.calculation.coords_angstrom[self.frame])
             scene.annotate(self.selected, self.contacts)
         elif had_vectors:
@@ -1651,6 +1655,8 @@ class Window(QMainWindow):
             from collections import Counter
 
             self.composition = Counter(ELEMENTS[n] for n in calculation.atomic_numbers)
+            if getattr(job, "project_documents", None) is not None:
+                self.explorer.load_references(job.project_documents)
             self.explorer.register(calculation, frame)
             if len(calculation.coords_angstrom) > 1:
                 self.results.setCurrentWidget(self.trajectory)

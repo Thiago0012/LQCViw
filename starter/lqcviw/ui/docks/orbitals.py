@@ -218,7 +218,7 @@ class OrbitalLevels(QWidget):
         split = QSplitter(Qt.Orientation.Horizontal)
         split.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         split.setMinimumHeight(70)
-        layout.addWidget(split)
+        layout.addWidget(split, 1)
         self.tabs = QTabWidget()
         self.tabs.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
         split.addWidget(self.tabs)
@@ -238,6 +238,7 @@ class OrbitalLevels(QWidget):
         split.addWidget(self.table)
         split.setStretchFactor(0, 2)
         split.setStretchFactor(1, 1)
+        split.setSizes([700, 330])
         self.note = QLabel("Selecione um orbital na tabela ou no diagrama.")
         layout.addWidget(self.note)
         self.channels = []

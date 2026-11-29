@@ -154,6 +154,9 @@ class Builder(QDialog):
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
         self.refresh()
+        if self.calc is not None:
+            self.preview.scene.renderer.GetActiveCamera().DeepCopy(window.viewer.scene.renderer.GetActiveCamera())
+            self.preview.scene.fit()
 
     def change(self, new):
         self.undo_stack.append(self.draft)

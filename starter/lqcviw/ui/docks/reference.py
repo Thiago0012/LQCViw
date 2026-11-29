@@ -96,6 +96,8 @@ class ReferenceView(QWidget):
     def save(self, path):
         if self.displacements is None:
             raise ValueError("As geometrias não têm correspondência por índice.")
+        if Path(path).resolve() == Path(self.calc.source).resolve():
+            raise ValueError("Escolha um destino diferente do arquivo de referência.")
         with Path(path).open("w", newline="", encoding="utf8") as out:
             writer = csv.writer(out)
             writer.writerow(

@@ -1,8 +1,8 @@
 # LQCViw
 
-O LQCViw é um aplicativo de desktop para visualizar estruturas moleculares e analisar resultados de química computacional. A versão de desenvolvimento 0.1.0.dev8 instala uma interface Qt com cena VTK e uma CLI local. Consulte a [cobertura por programa e operação](docs/COVERAGE.md) para escolher um caso de uso que já foi testado.
+O LQCViw é um aplicativo de desktop para visualizar estruturas moleculares e analisar resultados de química computacional. A versão de desenvolvimento 0.1.0.dev9 instala uma interface Qt com cena VTK e uma CLI local. Consulte a [cobertura por programa e operação](docs/COVERAGE.md) para escolher um caso de uso que já foi testado.
 
-Use **Analisar cálculo → Ligações e ordens** para conferir o índice de Mayer de um par, suas coordenadas e a origem. Nos cristais, o mesmo menu abre a célula, os planos de Miller e a distribuição radial. Expanda uma geometria, frequência, energia ou orbital na árvore para abrir a análise. O painel inferior mantém as curvas e os modos vinculados ao cálculo. [Relatório e captura da versão 0.1.0.dev8](docs/MELHORIAS-0.1.0.dev8.md)
+Abra **Editor → Construção molecular** para montar uma geometria, ajustar ordens e exportar inputs. **Visualizador → Fixar quadro em segundo visualizador** mantém uma segunda cena enquanto você navega na trajetória. Use **Analisar cálculo → Ligações e ordens** para conferir o índice de Mayer de um par, suas coordenadas e a origem. Nos cristais, o mesmo menu abre a célula, os planos de Miller e a distribuição radial. Expanda uma geometria, frequência, energia ou orbital na árvore para abrir a análise. O painel inferior mantém as curvas e os modos vinculados ao cálculo. [Relatório e captura da versão 0.1.0.dev9](docs/MELHORIAS-0.1.0.dev9.md)
 
 ## Instalar no Ubuntu 24.04 x86_64
 

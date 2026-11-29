@@ -155,6 +155,8 @@ class Scene:
         from ..io.xyz import ELEMENTS
 
         self.move_positions(positions)
+        if self.candidate_actor is not None:
+            self.candidate_actor.VisibilityOff()
         for actor in self.extras:
             actor.VisibilityOff()
         if tuple(self.mode_marks) != tuple(selection):

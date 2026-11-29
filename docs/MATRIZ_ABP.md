@@ -79,3 +79,7 @@ Os caminhos nesta tabela são relativos a `starter/lqcviw/`. As referências E1�
 | Checkpoints A–F, F0–F6, C1–C8, Git, ZIP, SHA e privacidade | [Estado](ESTADO_PROJETO.json), [mapa de execução](MAPA_EXECUCAO.md) e [relatório](MELHORIAS-0.1.0.dev8.md) | A implementado; B–F entregues parcialmente conforme linhas acima. Distribuição para teste preserva versões anteriores. O corpus publicado é público ou de regressão controlada. |
 
 [Cena padrão cristalina em NaCl](img/coordenacao-0.1.0.dev8.png)
+
+## Dev9
+
+Na dev9, candidatos de ABP-G1 omitidos pela tabela eletrônica verificada são discriminados no desenho, inspetor, CLI e CSV. Regressão em test_abp.py com output ORCA derivado. Permanecem abertas a associação universal de tabelas e a cobertura metálica. [Relatório](MELHORIAS-0.1.0.dev9.md)
