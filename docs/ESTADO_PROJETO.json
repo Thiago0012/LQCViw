@@ -2,7 +2,7 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "Pós-dev9 · Q07 e Q08",
+  "checkpoint": "Pós-dev9 · G03 editor embutido",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
   "implementation_commit": "af5d749e9e7b9a306afba3c8f892ab6afd067564",
   "evidence": [
@@ -24,7 +24,7 @@
     "docs/OPERACOES_DEV8.md",
     "docs/MELHORIAS-0.1.0.dev9.md"
   ],
-  "next_action": "G03: editar diretamente na cena principal com gestos, exportação e reabertura MOL.",
+  "next_action": "Q07: PDOS por grupo de átomos com coeficientes e matriz de sobreposição de um Molden.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -344,6 +344,7 @@
   },
   "pos_dev9": {
     "Q07": "Potencial trilinear em malha de isodensidade, legenda Eh/e, proveniência e exportação VTP. Teste com Molden público e grade analítica oblíqua.",
-    "Q08": "RMN ORCA em geometria única; blindagem por núcleo, tensores, referência por elemento, seleção na cena e CSV. 107 testes aprovados em nuvem."
+    "Q08": "RMN ORCA em geometria única; blindagem por núcleo, tensores, referência por elemento, seleção na cena e CSV. 107 testes aprovados em nuvem.",
+    "G03": "Cliques e arrasto na cena VTK integrada, seleção de fragmentos, ordens e desfazer/refazer. MOL exportado e reaberto no teste gráfico."
   }
 }

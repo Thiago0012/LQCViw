@@ -78,8 +78,9 @@ def test_builder_from_editor_to_topology_and_input_files(
             editor.apply()
             return True
 
-        monkeypatch.setattr(Builder, "exec", interact)
         w.open_builder()
+        assert isinstance(w.builder, Builder) and w.workspace.currentWidget() is w.builder
+        interact(w.builder)
         wait()
         assert w.viewer.scene.molecule.GetNumberOfAtoms() == 5
         assert (
@@ -106,6 +107,96 @@ def test_builder_from_editor_to_topology_and_input_files(
             ELEMENTS.index("F"), (2.0, 0.0, 0.0)
         )
         assert stripped.with_bond(0, 4, 1).bonds[-1][:2] == (0, 4)
+    finally:
+        w.close()
+        app.processEvents()
+
+
+def test_draw_bond_drag_fragment_export_in_main_window(tmp_path, desktop_settings, monkeypatch):
+    from time import monotonic
+    import numpy as np
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    from lqcviw.gui import Window
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    w.show()
+    w.open_builder()
+    editor = w.builder
+    view = editor.preview
+    scene = view.scene
+    left = Qt.MouseButton.LeftButton
+
+    def tool(name):
+        editor.mode.setCurrentIndex(editor.mode.findData(name))
+        QTest.qWait(30)
+
+    def screen(xyz):
+        scene.renderer.SetWorldPoint(*xyz, 1)
+        scene.renderer.WorldToDisplay()
+        x, y, _ = scene.renderer.GetDisplayPoint()
+        scale = view.devicePixelRatioF()
+        return QPoint(round(x / scale), round((scene.window.GetSize()[1] - 1 - y) / scale))
+
+    def click_atom(index, modifier=Qt.KeyboardModifier.NoModifier):
+        QTest.mouseClick(view, left, modifier, screen(editor.draft.positions[index]))
+
+    try:
+        QTest.qWait(100)
+        assert w.workspace.currentWidget() is editor and not editor.isWindow()
+        tool("atom")
+        for x in (-1., 1.):
+            QTest.mouseClick(view, left, pos=screen((x, 0, 0)))
+        assert editor.draft.numbers == (6, 6)
+        tool("bond")
+        editor.order.setCurrentIndex(editor.order.findData(2))
+        click_atom(0)
+        click_atom(1)
+        assert editor.draft.bonds == ((0, 1, 2),)
+        editor.order.setCurrentIndex(editor.order.findData(1))
+        center = np.mean(editor.draft.positions, axis=0)
+        QTest.mouseClick(view, left, pos=screen(center))
+        assert editor.draft.bonds == ((0, 1, 1),)
+        tool("select")
+        click_atom(0, Qt.KeyboardModifier.ShiftModifier)
+        assert editor.selected() == [0, 1]
+        tool("move")
+        before = np.array(editor.draft.positions)
+        begin = screen(before[0])
+        end = begin + QPoint(26, -20)
+        QTest.mousePress(view, left, pos=begin)
+        QTest.mouseMove(view, end)
+        QTest.mouseRelease(view, left, pos=end)
+        change = np.array(editor.draft.positions) - before
+        assert np.linalg.norm(change[0]) > 0.1
+        np.testing.assert_allclose(change[0], change[1], atol=1e-8)
+        editor.undo()
+        np.testing.assert_allclose(editor.draft.positions, before)
+        editor.redo()
+        tool("fragment")
+        QTest.mouseClick(view, left, pos=screen((0., -1.8, 0.)))
+        assert editor.draft.numbers[2:] == (8, 1, 1)
+        tool("delete")
+        click_atom(4)
+        assert len(editor.draft.numbers) == 4
+        editor.undo()
+        dest = tmp_path / "na-cena.mol"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(dest), ""))
+        editor.export("MOL")
+        restored = load(dest)
+        assert len(restored.atom_ids) == 5 and len(restored.bonds) == 3
+        np.testing.assert_allclose(restored.coords_angstrom[0], editor.draft.positions, atol=6e-5)
+        editor.apply()
+        deadline = monotonic() + 15
+        while w.jobs and monotonic() < deadline:
+            QTest.qWait(15)
+        assert w.builder is None and w.workspace.currentIndex() == 0
+        assert w.viewer.scene.molecule.GetNumberOfAtoms() == 5
+        w.open_builder()
+        w.builder.reject()
+        assert len(w.calculation.atom_ids) == 5
     finally:
         w.close()
         app.processEvents()

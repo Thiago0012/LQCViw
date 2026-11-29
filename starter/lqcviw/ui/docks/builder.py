@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import os
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QItemSelectionModel, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -30,7 +30,10 @@ import numpy as np
 from ...editor.builder import Draft
 from ...io.input_writer import write_input, write_mol, write_xyz
 from ...io.xyz import ELEMENTS
-from ..viewer import Viewer
+from .editor_canvas import EditorCanvas
+from ..preferences import icon
+
+FRAGMENTS = {"Água": "O", "Amônia": "N", "Metano": "C", "Etanol": "CCO", "Benzeno": "c1ccccc1"}
 
 
 def periodic_table(parent):
@@ -65,9 +68,13 @@ def periodic_table(parent):
     return chosen[0] if dialog.exec() and chosen else None
 
 
-class Builder(QDialog):
+class Builder(QWidget):
+    finished = Signal(bool)
+
     def __init__(self, window):
-        super().__init__(window)
+        super().__init__(window.workspace)
+        self.element_number = 6
+        self.first_bond_atom = None
         self.calc = window.calculation
         self.frame = window.frame if self.calc is not None else 0
         self.draft = Draft.from_frame(
@@ -79,14 +86,29 @@ class Builder(QDialog):
         self.resize(980, 620)
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
-        for title, slot in (
-            ("Inserir átomo…", self.add_atom),
-            ("Editar átomo…", self.edit_atom),
-            ("Remover seleção", self.remove_atoms),
-            ("Fragmentos…", self.fragment),
-            ("Desfazer", self.undo),
-            ("Refazer", self.redo),
-        ):
+        self.mode = QComboBox()
+        for key, title, symbol in (("select", "Selecionar", "view"), ("view", "Girar a cena", "fit"),
+                                   ("atom", "Inserir átomo", "orbital"), ("move", "Mover seleção", "distance"),
+                                   ("bond", "Editar ligação", "angle"), ("fragment", "Inserir fragmento", "crystal"),
+                                   ("delete", "Apagar", "file")):
+            self.mode.addItem(icon(symbol), title, key)
+        bar.addWidget(self.mode)
+        self.element = QPushButton("C · Carbono")
+        self.element.clicked.connect(self.choose_element)
+        bar.addWidget(self.element)
+        self.order = QComboBox()
+        for label, value in (("Simples", 1), ("Dupla", 2), ("Tripla", 3), ("Aromática", 4), ("Remover", None)):
+            self.order.addItem(label, value)
+        bar.addWidget(self.order)
+        self.fragment_kind = QComboBox()
+        for name, smiles in FRAGMENTS.items():
+            self.fragment_kind.addItem(name, smiles)
+        bar.addWidget(self.fragment_kind)
+        fit = QPushButton(icon("fit"), "Enquadrar")
+        fit.clicked.connect(self.fit_scene)
+        bar.addWidget(fit)
+        bar.addStretch()
+        for title, slot in (("Desfazer", self.undo), ("Refazer", self.redo)):
             button = QPushButton(title)
             button.clicked.connect(slot)
             bar.addWidget(button)
@@ -101,8 +123,8 @@ class Builder(QDialog):
         organic.setMenu(organic_menu)
         bar.addWidget(organic)
         layout.addLayout(bar)
-        split = QSplitter(Qt.Orientation.Horizontal)
-        self.preview = Viewer(split)
+        split = QSplitter(Qt.Orientation.Horizontal, self)
+        self.preview = EditorCanvas(split, self)
         self.preview.picked.connect(self.pick)
         self.table = QTableWidget(0, 6)
         self.table.setHorizontalHeaderLabels(
@@ -119,21 +141,31 @@ class Builder(QDialog):
         self.table.cellDoubleClicked.connect(lambda *_: self.edit_atom())
         split.addWidget(self.preview)
         split.addWidget(self.table)
-        split.setSizes([570, 385])
+        split.setSizes([650, 300])
+        self.table.hide()
         layout.addWidget(split, 1)
         actions = QHBoxLayout()
         self.ids = QLineEdit(" ".join(map(str, window.selected)))
         self.ids.setPlaceholderText("IDs em ordem, ex. 2 1 3")
         self.ids.setMaximumWidth(190)
         actions.addWidget(self.ids)
+        details = QPushButton("Coordenadas")
+        details.setCheckable(True)
+        details.toggled.connect(self.table.setVisible)
+        actions.addWidget(details)
+        precise = QPushButton("Ajustes…")
+        precise_menu = QMenu(precise)
         for title, slot in (
+            ("Inserir por coordenadas…", self.add_atom),
+            ("Editar átomo…", self.edit_atom),
+            ("Remover seleção", self.remove_atoms),
             ("Ligações…", self.edit_bond),
             ("Distância / ângulo / diedro…", self.internal),
             ("Carga e spin…", self.state),
         ):
-            b = QPushButton(title)
-            b.clicked.connect(slot)
-            actions.addWidget(b)
+            precise_menu.addAction(title, slot)
+        precise.setMenu(precise_menu)
+        actions.addWidget(precise)
         export = QPushButton("Exportar")
         menu = QMenu(export)
         for fmt in ("MOL", "XYZ", "Gaussian", "ORCA", "xTB"):
@@ -141,6 +173,12 @@ class Builder(QDialog):
         export.setMenu(menu)
         actions.addWidget(export)
         layout.addLayout(actions)
+        actions.addStretch()
+        self.hint = QLabel()
+        self.hint.setWordWrap(True)
+        layout.addWidget(self.hint)
+        self.mode.currentIndexChanged.connect(self.tool_changed)
+        self.tool_changed()
         self.message = QLabel()
         self.message.setWordWrap(True)
         layout.addWidget(self.message)
@@ -151,12 +189,59 @@ class Builder(QDialog):
         buttons.button(QDialogButtonBox.StandardButton.Apply).clicked.connect(
             self.apply
         )
+        buttons.button(QDialogButtonBox.StandardButton.Apply).setText("Aplicar como nova estrutura")
+        buttons.button(QDialogButtonBox.StandardButton.Cancel).setText("Sair sem aplicar")
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        self.preview.scene.renderer.GetActiveCamera().SetPosition(0, 0, 14)
         self.refresh()
         if self.calc is not None:
             self.preview.scene.renderer.GetActiveCamera().DeepCopy(window.viewer.scene.renderer.GetActiveCamera())
             self.preview.scene.fit()
+
+    def fit_scene(self):
+        if self.draft.numbers:
+            self.preview.scene.fit()
+            self.preview.scene.window.Render()
+
+    def choose_element(self):
+        number = periodic_table(self)
+        if number:
+            self.element_number = number
+            self.element.setText(ELEMENTS[number])
+
+    def tool_changed(self):
+        self.first_bond_atom = None
+        mode = self.mode.currentData()
+        self.element.setVisible(mode == "atom")
+        self.order.setVisible(mode == "bond")
+        self.fragment_kind.setVisible(mode == "fragment")
+        self.hint.setText({
+            "select": "Clique para selecionar. Ctrl alterna átomos; Shift seleciona o fragmento conectado.",
+            "view": "Arraste para girar a cena. Use a roda para aproximar.",
+            "atom": "Clique no espaço livre para inserir o elemento no plano paralelo à tela.",
+            "move": "Arraste um átomo ou a seleção no plano da tela. Gire a vista para mover em outra direção.",
+            "bond": "Clique nos dois átomos ou em uma ligação existente para aplicar a ordem escolhida.",
+            "fragment": "Clique no espaço livre para posicionar o centro do fragmento com hidrogênios explícitos.",
+            "delete": "Clique em um átomo ou ligação para remover. Desfazer recupera a edição.",
+        }[mode])
+
+    def set_pair(self, first, last):
+        self.first_bond_atom = None
+        self.change(self.draft.with_bond(first, last, self.order.currentData()))
+        self.select_rows([first, last])
+
+    def select_rows(self, rows):
+        rows = list(rows)
+        self.table.blockSignals(True)
+        selection = self.table.selectionModel()
+        selection.clearSelection()
+        flag = QItemSelectionModel.SelectionFlag
+        for row in rows:
+            selection.select(self.table.model().index(row, 0), flag.Select | flag.Rows)
+        self.table.blockSignals(False)
+        self.ids.setText(" ".join(str(row + 1) for row in rows))
+        self.highlight()
 
     def change(self, new):
         self.undo_stack.append(self.draft)
@@ -178,6 +263,11 @@ class Builder(QDialog):
 
     def refresh(self):
         d = self.draft
+        self.first_bond_atom = None
+        self.ids.clear()
+        self.table.clearSelection()
+        self.preview.scene.clear_mode_marks()
+        self.preview.scene.last_annotation = ([], None)
         self.table.setRowCount(len(d.numbers))
         for i, (z, pt, q) in enumerate(zip(d.numbers, d.positions, d.charges)):
             for j, v in enumerate((i + 1, ELEMENTS[z], *(f"{x:.5f}" for x in pt), q)):
@@ -189,8 +279,21 @@ class Builder(QDialog):
                 np.asarray(d.positions),
                 d.bonds,
                 range(1, len(d.numbers) + 1),
+                reset=self.calc is not None and self.preview.scene.molecule is None,
             )
-        self.preview.setVisible(bool(d.numbers))
+            self.preview.scene.renderer.ResetCameraClippingRange()
+        else:
+            scene = self.preview.scene
+            if scene.molecule is not None:
+                scene.annotate([])
+                scene.actor.VisibilityOff()
+                scene.fast_actor.VisibilityOff()
+                if scene.aromatic_actor is not None:
+                    scene.renderer.RemoveActor(scene.aromatic_actor)
+                    scene.aromatic_actor = None
+                scene.molecule = scene.positions = None
+                scene.atom_ids = ()
+                scene.window.Render()
         self.message.setText(
             f"{len(d.numbers)} átomos · {len(d.bonds)} pares · carga {d.charge if d.charge is not None else 'indefinida'} · multiplicidade {d.multiplicity if d.multiplicity is not None else 'indefinida'}"
         )
@@ -274,25 +377,6 @@ class Builder(QDialog):
         if self.selected():
             self.change(self.draft.without_atoms(self.selected()))
             self.ids.clear()
-
-    def fragment(self):
-        fragments = {
-            "Água": "O",
-            "Amônia": "N",
-            "Metano": "C",
-            "Etanol": "CCO",
-            "Benzeno": "c1ccccc1",
-        }
-        name, ok = QInputDialog.getItem(
-            self,
-            "Adicionar fragmento separado",
-            "Fragmento com H explícitos",
-            list(fragments),
-            0,
-            False,
-        )
-        if ok:
-            self.change(self.draft.with_fragment(fragments[name]))
 
     def edit_bond(self):
         options = {
@@ -410,8 +494,7 @@ class Builder(QDialog):
         except ValueError as exc:
             self.message.setText(str(exc))
             return
-        self.accept()
+        self.finished.emit(True)
 
-    def done(self, result):
-        self.preview.Finalize()
-        super().done(result)
+    def reject(self):
+        self.finished.emit(False)

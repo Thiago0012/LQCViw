@@ -361,15 +361,24 @@ class Scene:
         self.annotate(*getattr(self, "last_annotation", ([], None)))
 
     def pick(self, x, y):
+        return self.pick_part(x, y)[0]
+
+    def pick_part(self, x, y, radius=0):
         if self.molecule is None:
-            return None
+            return None, None
         selector = vtkOpenGLHardwareSelector()
         selector.SetRenderer(self.renderer)
         selector.SetFieldAssociation(vtkDataObject.FIELD_ASSOCIATION_POINTS)
-        selector.SetArea(x, y, x, y)
+        width, height = self.window.GetSize()
+        selector.SetArea(max(0, x-radius), max(0, y-radius), min(width-1, x+radius), min(height-1, y+radius))
         selection = selector.Select()
         atom_ids = vtkIdTypeArray()
         self.mapper.GetSelectedAtoms(selection, atom_ids)
         if atom_ids.GetNumberOfValues():
-            return self.atom_ids[atom_ids.GetValue(0)]
-        return None
+            return self.atom_ids[atom_ids.GetValue(0)], None
+        ids = vtkIdTypeArray()
+        self.mapper.GetSelectedBonds(selection, ids)
+        if ids.GetNumberOfValues():
+            bond = self.molecule.GetBond(ids.GetValue(0))
+            return None, (bond.GetBeginAtomId(), bond.GetEndAtomId())
+        return None, None

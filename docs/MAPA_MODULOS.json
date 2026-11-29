@@ -191,7 +191,8 @@
         "starter/lqcviw/io/input_writer.py",
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/editor/builder.py",
-        "starter/lqcviw/ui/docks/builder.py"
+        "starter/lqcviw/ui/docks/builder.py",
+        "starter/lqcviw/ui/docks/editor_canvas.py"
       ],
       "target_paths": [
         "starter/lqcviw/editor/commands.py",

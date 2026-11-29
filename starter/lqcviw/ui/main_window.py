@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QSlider,
     QSplitter,
+    QStackedWidget,
     QToolBar,
     QToolButton,
     QWidget,
@@ -282,7 +283,10 @@ class Window(QMainWindow):
         self.view_split.addWidget(self.viewer)
         self.reference_view = None
         body.addWidget(self.view_split, 1)
-        self.setCentralWidget(central)
+        self.workspace = QStackedWidget()
+        self.workspace.addWidget(central)
+        self.setCentralWidget(self.workspace)
+        self.builder = None
         self.viewer.picked.connect(self.pick_atom)
         self.explorer = Explorer()
         self.explorer.activate.connect(self.activate_result)
@@ -878,21 +882,46 @@ class Window(QMainWindow):
             ref.deleteLater()
 
     def open_builder(self):
+        if self.builder is not None:
+            return
         if self.jobs:
             self.statusBar().showMessage("Aguarde a leitura da estrutura.")
             return
         from .docks.builder import Builder
+
         self.stop_play()
+        self.stop_mode()
         try:
-            dialog = Builder(self)
+            editor = Builder(self)
         except ValueError as error:
             self.statusBar().showMessage(str(error))
             return
-        if dialog.exec():
-            self.undo_state = (self.calculation, self.frame) if self.calculation is not None else None
+        self.builder = editor
+        self.editor_docks = [widget for widget in (self.left, self.right, self.analysis_dock,
+                             *self.findChildren(QToolBar)) if widget.isVisible()]
+        for widget in self.editor_docks:
+            widget.hide()
+        self.menuBar().setEnabled(False)
+        self.workspace.addWidget(editor)
+        self.workspace.setCurrentWidget(editor)
+        editor.preview.Initialize()
+        editor.finished.connect(self.finish_builder)
+
+    def finish_builder(self, accepted):
+        editor = self.builder
+        self.builder = None
+        self.workspace.setCurrentIndex(0)
+        self.workspace.removeWidget(editor)
+        editor.preview.setUpdatesEnabled(False)
+        editor.preview.Finalize()
+        self.menuBar().setEnabled(True)
+        for widget in self.editor_docks:
+            widget.show()
+        if accepted:
+            self.undo_state = (editor.calc, editor.frame) if editor.calc is not None else None
             self.redo_state = None
-            self.start_job(dialog.edited.source, dialog.edited, 0)
-        dialog.deleteLater()
+            self.start_job(editor.edited.source, editor.edited, 0)
+        editor.deleteLater()
 
     def edit_atom(self):
         if len(self.selected) != 1:
@@ -1827,6 +1856,8 @@ class Window(QMainWindow):
     def closeEvent(self, event):
         from .appearance import save_appearance
 
+        if self.builder is not None:
+            self.builder.reject()
         save_appearance(self.settings, self.viewer)
         self.settings.setValue("layout-v2", getattr(self, "canvas_layout", None) or self.saveState())
         self.play_timer.stop()

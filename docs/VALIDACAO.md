@@ -125,3 +125,5 @@ A revisão de distribuição dev9 passou nos **101 testes** da suíte completa d
 O ZIP dev9 passou nos 101 testes em instalação limpa no Ubuntu 24.04.5, inclusive fluxos Qt/VTK. O job de wheel instalada do PR #8 também passou. O ensaio do modo 1 de dvb_raman.out (20 átomos, Mesa por software) registrou 57,99 quadros/s.
 
 **Pós-dev9, Q07/Q08.** 107 testes de fonte aprovados em Ubuntu 24.04.5. Para RMN, foram confrontadas 60 blindagens com as tabelas impressas ORCA 4.1, 4.2 e 5.0. O teste gráfico seleciona um núcleo, consulta a referência por elemento e confere o CSV e os componentes do tensor. Acoplamentos, espectro multiplete e associação a múltiplas geometrias continuam pendentes.
+
+**G03 após dev9.** No editor integrado ao centro da janela, o teste desenha dois carbonos com o mouse, cria e altera a ligação, arrasta o fragmento rígido, insere água, remove e recupera um átomo e reabre o MOL (coordenadas a 0,00006 Å). A rotação da câmera define outros planos para o arrasto. O editor molecular continua restrito a estruturas não periódicas; a inserção não otimiza a geometria.
