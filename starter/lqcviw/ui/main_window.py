@@ -76,6 +76,7 @@ class LoadJob(QRunnable):
         self.mapped_potential = None
         self.population_file = None
         self.valence_charge = None
+        self.velocity_selection = None
         self.displacements = None
         self.supercell_export = None
         self.periodic_site = None
@@ -139,6 +140,13 @@ class LoadJob(QRunnable):
 
                 result = perceive_bond_orders(self.calculation, self.frame, self.valence_charge)
                 self.cancel.check()
+                self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.velocity_selection is not None:
+                from ..analysis.dynamics import velocity_autocorrelation
+
+                result = velocity_autocorrelation(self.calculation, self.velocity_selection, cancel=self.cancel,
+                                                  progress=lambda f: self.report(0, 100, f))
                 self.signals.finished.emit(self.ticket, result, "")
                 return
             if self.displacements is not None:
@@ -478,6 +486,7 @@ class Window(QMainWindow):
         materials = self.analysis_menu.addMenu("Materiais e dinâmica")
         geometry.addAction("Inspecionar ligações e ordens", self.show_bonds)
         materials.addAction("Célula, planos de Miller e distribuição radial", self.show_crystal)
+        self.vacf_action = materials.addAction("Autocorrelação de velocidades", self.show_vacf)
         self.displacements_action = materials.addAction("Deslocamentos e flutuações…", self.show_displacements)
         geometry.addAction("Medir seleção (2 a 4 átomos)", self.measure)
         spectra.addAction("Frequências e modos normais", self.select_mode)
@@ -569,6 +578,8 @@ class Window(QMainWindow):
         calc = self.calculation
         self.critic2_action.setEnabled(calc is not None and calc.volume is not None and calc.volume.comments[0] == DENSITY_HEADER)
         self.tools_button.setEnabled(calc is not None)
+        self.vacf_action.setEnabled(calc is not None and calc.velocities_angstrom_per_ps is not None
+                                    and len(calc.metadata.get("frame_times_ps", [])) >= 2)
         self.nmr_action.setEnabled(calc is not None and "nmr_shielding" in calc.properties)
         for key in ("save", "distance", "angle", "fit"):
             self.toolbar_actions[key].setEnabled(calc is not None)
@@ -819,7 +830,7 @@ class Window(QMainWindow):
             self,
             "Abrir cálculo",
             "",
-            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.molden *.mold *.molden.input *.vasp POSCAR CONTCAR);;Todos (*)",
+            "Estruturas e cálculos (*.xyz *.extxyz *.lammpstrj *.dump *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.molden *.mold *.molden.input *.vasp POSCAR CONTCAR);;Todos (*)",
         )
         if name:
             self.show_file(name)
@@ -1103,6 +1114,12 @@ class Window(QMainWindow):
         else:
             self.results.setCurrentWidget(self.bond_panel)
             self.analysis_dock.show()
+
+    def show_vacf(self):
+        calc = self.calculation
+        if calc is not None and calc.velocities_angstrom_per_ps is not None:
+            self.stop_play()
+            self.start_job(calc.source, calc, self.frame, velocity_selection=tuple(self.selected or calc.atom_ids))
 
     def show_displacements(self):
         from .docks.dynamics import choose_displacements
@@ -1549,6 +1566,7 @@ class Window(QMainWindow):
         critic2=None,
         pdos=None,
         mapped_potential=None,
+        velocity_selection=None,
         displacements=None,
         valence_charge=None,
         population_file=None,
@@ -1579,6 +1597,7 @@ class Window(QMainWindow):
         job.mapped_potential = mapped_potential
         job.population_file = population_file
         job.valence_charge = valence_charge
+        job.velocity_selection = velocity_selection
         job.displacements = displacements
         job.supercell_export = supercell_export
         job.periodic_site = periodic_site
@@ -1662,6 +1681,11 @@ class Window(QMainWindow):
                 self.bond_panel.accept_valence(result)
                 self.statusBar().showMessage("Ordens de valência atribuídas ao quadro atual.")
             return
+        if job and job.velocity_selection is not None:
+            from .docks.dynamics import VelocityCorrelation
+
+            self.set_analysis("Autocorrelação de velocidades", VelocityCorrelation(self, result))
+            return
         if job and job.displacements is not None:
             from .docks.dynamics import Displacements
 
@@ -1739,7 +1763,8 @@ class Window(QMainWindow):
             if self.bond_panel is not None:
                 self.bond_panel.clear_preview(restore=False)
             self.viewer.scene.mdl_aromatic = calculation.engine == "MDL V2000" or calculation.metadata.get("mdl_aromatic", False)
-            self.viewer.scene.set_cell(frame_cell(calculation, frame))
+            origins = calculation.metadata.get("frame_origins_angstrom")
+            self.viewer.scene.set_cell(frame_cell(calculation, frame), origins[frame] if origins else (0, 0, 0))
             geom = job.perception.geometry
             if is_new:
                 reaction = (any(k in calculation.metadata for k in

@@ -207,21 +207,22 @@ class Scene:
             upper = np.maximum(upper, box[1::2])
         frame_all(self.renderer, tuple(np.column_stack((lower, upper)).ravel()))
 
-    def set_cell(self, cell):
+    def set_cell(self, cell, origin=(0, 0, 0)):
         from itertools import product
         from .annotations import periodic_actor
 
-        if np.array_equal(cell, self.cell):
+        if np.array_equal(cell, self.cell) and np.array_equal(origin, getattr(self, "cell_origin", None)):
             return
         self.set_plane(None)
         if self.cell_actor is not None:
             self.renderer.RemoveActor(self.cell_actor)
             self.cell_actor = None
         self.cell = cell
+        self.cell_origin = np.asarray(origin)
         if cell is not None:
             corners = np.array(list(product((0, 1), repeat=3)))
             edges = [(i, i ^ bit) for i in range(8) for bit in (1, 2, 4) if not i & bit]
-            self.cell_actor = periodic_actor(corners @ cell, edges)
+            self.cell_actor = periodic_actor(corners @ cell + self.cell_origin, edges)
             self.renderer.AddActor(self.cell_actor)
 
     def set_plane(self, xyz):

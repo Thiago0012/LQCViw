@@ -184,6 +184,12 @@ def summaries(calc, frame, selected, contacts=None, composition=None, bond_origi
         "Normal" if calc.status == "normal termination" else None,
         "marcador de término no output",
     )
+    if "lammps_steps" in meta:
+        add("Estrutura", group, "Passo LAMMPS", meta["lammps_steps"][frame], "ITEM: TIMESTEP")
+        if "frame_times_ps" in meta:
+            add("Estrutura", group, "Tempo (ps)", meta["frame_times_ps"][frame], "ITEM: TIME e ITEM: UNITS")
+        if selected:
+            add("Estrutura", group, "IDs da seleção no dump", ", ".join(str(meta["lammps_atom_ids"][i-1]) for i in selected), "ITEM: ATOMS id")
     if "totalenergy" in props:
         prop("Estrutura", "Estado eletrônico", "Energia total", "totalenergy")
     prop("Estrutura", "Estado eletrônico", "Carga", "charge")

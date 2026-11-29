@@ -176,7 +176,7 @@ class CrystalPanel(QWidget):
             self.distance.setText(f"d = {d:.6f} Å")
             self.distance.setToolTip(f"Seção exibida em coordenadas fracionárias: hu + kv + lw = {level}.")
         scene = self.window.viewer.scene
-        scene.set_plane(vertices)
+        scene.set_plane(vertices + scene.cell_origin if vertices is not None else None)
         scene.window.Render()
 
 

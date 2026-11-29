@@ -145,3 +145,37 @@ def trajectory_displacements(calc, atom_ids, *, unwrap=False, align=False, cance
             progress((f+1)/n_frames)
     rmsf = np.sqrt(np.maximum(0., squared.sum(axis=1)/n_frames))
     return {"ids": ids, "msd": msd, "rmsd": rmsd, "rmsf": rmsf, "unwrap": unwrap, "align": align}
+
+
+def velocity_autocorrelation(calc, atom_ids, *, cancel=None, progress=None):
+    """Average v(t)·v(t+lag) over atoms and all available time origins, in Å²/ps²."""
+    from scipy.fft import next_fast_len, rfft, irfft
+
+    velocities = calc.velocities_angstrom_per_ps
+    times = np.asarray(calc.metadata.get("frame_times_ps", []), dtype=float)
+    if velocities is None or len(times) != len(velocities) or len(times) < 2:
+        raise ValueError("VACF requer velocidades registradas e tempos físicos por quadro.")
+    dt = np.diff(times)
+    if dt[0] <= 0 or not np.allclose(dt, dt[0], rtol=1e-7, atol=0):
+        raise ValueError("VACF por FFT requer tempos uniformemente espaçados e crescentes.")
+    ids = np.asarray(atom_ids)
+    if (ids.ndim != 1 or not len(ids) or not np.issubdtype(ids.dtype, np.integer)
+            or len(np.unique(ids)) != len(ids) or ids.min() < 1 or ids.max() > len(calc.atom_ids)):
+        raise ValueError("Seleção de sítios inválida.")
+    n = len(times)
+    length = next_fast_len(2 * n - 1, real=True)
+    if length > 2_000_000:
+        raise ValueError("A trajetória excede o limite de memória por série da VACF.")
+    batch = max(1, 16_000_000 // (48 * length))
+    power = np.zeros(length // 2 + 1)
+    for start in range(0, len(ids), batch):
+        if cancel:
+            cancel.check()
+        values = velocities[:, ids[start:start+batch]-1, :]
+        spectrum = rfft(values, n=length, axis=0)
+        power += np.sum(spectrum.real**2 + spectrum.imag**2, axis=(1, 2))
+        if progress:
+            progress(min(1., (start+batch)/len(ids)))
+    origins = np.arange(n, 0, -1)
+    vacf = irfft(power, n=length)[:n] / (origins * len(ids))
+    return {"ids": ids, "lag_ps": np.arange(n) * dt[0], "origins": origins, "values": vacf}

@@ -451,7 +451,8 @@
         "starter/lqcviw/__main__.py",
         "starter/lqcviw/io/trajectories.py",
         "starter/lqcviw/ui/docks/materials.py",
-        "starter/lqcviw/ui/docks/dynamics.py"
+        "starter/lqcviw/ui/docks/dynamics.py",
+        "starter/lqcviw/io/lammps.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/trajectories.py",

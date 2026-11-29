@@ -30,6 +30,8 @@ def choose_displacements(window):
     if calc.metadata.get("pbc") == [True]*3:
         mode.addItem("Reconstruir imagens em célula constante", "unwrap")
     mode.addItem("Usar as coordenadas cartesianas fornecidas", "raw")
+    if calc.metadata.get("unwrapped"):
+        mode.setCurrentIndex(mode.findData("raw"))
     mode.addItem("Ajustar estrutura contínua ao primeiro quadro (Kabsch)", "align")
     layout.addRow("Coordenadas", mode)
     help_text = QLabel("A reconstrução periódica supõe que o passo real entre amostras é a imagem mais próxima. "
@@ -124,4 +126,74 @@ class Displacements(QWidget):
             try:
                 self.export_to(path)
             except OSError as error:
+                self.note.setText(str(error))
+
+
+class VelocityCorrelation(QWidget):
+    def __init__(self, window, data):
+        super().__init__()
+        from PySide6.QtWidgets import QSpinBox
+
+        self.window, self.data = window, data
+        self.calc = window.calculation
+        self.lag = 0
+        layout = QVBoxLayout(self)
+        self.plot = pg.PlotWidget(background="w")
+        self.plot.setLabel("left", "Autocorrelação de velocidade", units="Å²/ps²")
+        self.plot.setLabel("bottom", "Defasagem", units="ps")
+        for side in ("left", "bottom"):
+            self.plot.getAxis(side).enableAutoSIPrefix(False)
+        self.plot.plot(data["lag_ps"], data["values"], pen=pg.mkPen("#255f80", width=2))
+        self.cursor = self.plot.addLine(x=0, pen=pg.mkPen("#b56426"))
+        self.plot.scene().sigMouseClicked.connect(self.clicked)
+        layout.addWidget(self.plot, 1)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Quadro de origem para inspeção"))
+        self.origin = QSpinBox()
+        self.origin.setRange(1, len(data["values"]))
+        self.origin.valueChanged.connect(self.inspect)
+        row.addWidget(self.origin)
+        self.note = QLabel()
+        row.addWidget(self.note, 1)
+        export = QPushButton("Exportar VACF…")
+        export.clicked.connect(self.save)
+        row.addWidget(export)
+        layout.addLayout(row)
+        self.note.setText(f"{len(data['ids'])} átomos · média sobre todas as origens")
+
+    def clicked(self, event):
+        from PySide6.QtCore import Qt
+
+        view = self.plot.getViewBox()
+        if event.button() == Qt.MouseButton.LeftButton and view.sceneBoundingRect().contains(event.scenePos()):
+            x = view.mapSceneToView(event.scenePos()).x()
+            self.select_lag(int(np.argmin(np.abs(self.data["lag_ps"] - x))))
+
+    def select_lag(self, lag):
+        self.lag = lag
+        self.origin.blockSignals(True)
+        self.origin.setMaximum(int(self.data["origins"][lag]))
+        self.origin.blockSignals(False)
+        self.cursor.setValue(self.data["lag_ps"][lag])
+        self.inspect()
+
+    def inspect(self):
+        end = self.origin.value() + self.lag
+        self.note.setText(f"Média de {self.data['origins'][self.lag]} origens · exemplo {self.origin.value()} → {end}")
+        self.window.go_frame(end - 1)
+
+    def save(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar autocorrelação", "", "CSV (*.csv)")
+        if path:
+            try:
+                if Path(path).resolve() == Path(self.calc.source).resolve():
+                    raise ValueError("Escolha um destino diferente da trajetória.")
+                with Path(path).open("w", encoding="utf-8", newline="") as stream:
+                    out = csv.writer(stream)
+                    out.writerow(["arquivo", "ids_lammps", "lag_ps", "origens", "vacf_A2_ps2"])
+                    original_ids = self.calc.metadata["lammps_atom_ids"]
+                    selection = " ".join(str(original_ids[i-1]) for i in self.data["ids"])
+                    for lag, origins, value in zip(self.data["lag_ps"], self.data["origins"], self.data["values"]):
+                        out.writerow([Path(self.calc.source).name, selection, lag, origins, value])
+            except (ValueError, OSError) as error:
                 self.note.setText(str(error))
