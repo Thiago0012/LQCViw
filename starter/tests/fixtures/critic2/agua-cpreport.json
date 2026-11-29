@@ -1,0 +1,747 @@
+{
+  "units": "bohr",
+  "structure": {
+    "cell_lengths": [
+      0.14589144000000001E+2,
+      0.13992695999999999E+2,
+      0.12169008E+2
+    ],
+    "cell_angles": [
+      0.9E+2,
+      0.9E+2,
+      0.9E+2
+    ],
+    "cell_volume": 0.24841990220531293E+4,
+    "crys_to_cart_matrix": [
+      0.14589144000000001E+2,
+      0.0E+0,
+      0.0E+0,
+      0.0E+0,
+      0.13992695999999999E+2,
+      0.0E+0,
+      0.0E+0,
+      0.0E+0,
+      0.12169008E+2
+    ],
+    "cart_to_crys_matrix": [
+      0.68544117461586507E-1,
+      0.0E+0,
+      0.0E+0,
+      -0.0E+0,
+      0.71465856186684829E-1,
+      0.0E+0,
+      -0.0E+0,
+      -0.0E+0,
+      0.82175967013909432E-1
+    ],
+    "is_molecule": true,
+    "molecule_centering_vector": [
+      -0.65156679999999998E+1,
+      -0.6E+1,
+      -0.6E+1
+    ],
+    "molecular_cell_border": [
+      0.82252940953903786E-1,
+      0.8575902742402175E-1,
+      0.98611160416691268E-1
+    ],
+    "periodicity": 3,
+    "number_of_species": 2,
+    "species": [
+      {
+        "id": 1,
+        "name": "O",
+        "atomic_number": 8
+      },
+      {
+        "id": 2,
+        "name": "H",
+        "atomic_number": 1
+      }
+    ],
+    "number_of_nonequivalent_atoms": 3,
+    "nonequivalent_atoms": [
+      {
+        "id": 1,
+        "species": 1,
+        "fractional_coordinates": [
+          0.44661071273270042E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.65156680000000007E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "multiplicity": 1,
+        "wyckoff_letter": "?",
+        "half_nn_distance": 0.93541405123079069E+0
+      },
+      {
+        "id": 2,
+        "species": 2,
+        "fractional_coordinates": [
+          0.57484503545924293E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.83864970000000021E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "multiplicity": 1,
+        "wyckoff_letter": "?",
+        "half_nn_distance": 0.93541450000000159E+0
+      },
+      {
+        "id": 3,
+        "species": 2,
+        "fractional_coordinates": [
+          0.41126470476951904E+0,
+          0.55731618838857078E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.60000000000000009E+1,
+          0.77983560000000001E+1,
+          0.59999999999999991E+1
+        ],
+        "multiplicity": 1,
+        "wyckoff_letter": "?",
+        "half_nn_distance": 0.93541405123079058E+0
+      }
+    ],
+    "number_of_cell_atoms": 3,
+    "cell_atoms": [
+      {
+        "id": 1,
+        "species": 1,
+        "fractional_coordinates": [
+          0.44661071273270042E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.65156680000000007E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "nonequivalent_id": 1,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 2,
+        "species": 2,
+        "fractional_coordinates": [
+          0.57484503545924293E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.83864970000000021E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "nonequivalent_id": 2,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 3,
+        "species": 2,
+        "fractional_coordinates": [
+          0.41126470476951904E+0,
+          0.55731618838857078E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.60000000000000009E+1,
+          0.77983560000000001E+1,
+          0.59999999999999991E+1
+        ],
+        "nonequivalent_id": 3,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      }
+    ],
+    "number_of_molecular_fragments": 1
+  },
+  "field": {
+    "id": 1,
+    "name": "density.cube",
+    "source": "density.cube",
+    "type": "grid"
+  },
+  "critical_points": {
+    "number_of_nonequivalent_cps": 7,
+    "nonequivalent_cps": [
+      {
+        "id": 1,
+        "name": "O",
+        "fractional_coordinates": [
+          0.44661071273270042E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.65156680000000007E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": -3,
+        "field": 0.7568886894123446E+2,
+        "field_valence": 0.7568886894123446E+2,
+        "gradient": [
+          0.0E+0,
+          0.0E+0,
+          0.0E+0
+        ],
+        "hessian": [
+          -0.55392207651361532E+4,
+          -0.42986619350239903E+3,
+          0.16366994157268382E-1,
+          -0.42986619350239897E+3,
+          -0.6299443728962865E+4,
+          -0.14050608259634662E-1,
+          0.16366994157268382E-1,
+          -0.14050608259634662E-1,
+          -0.21583347049837289E+4
+        ],
+        "gradient_norm": 0.0E+0,
+        "gradient_norm_valence": 0.0E+0,
+        "laplacian": -0.13996999199082748E+5,
+        "laplacian_valence": -0.13996999199082748E+5,
+        "hessian_eigenvalues": [
+          -0.64931525002720809E+4,
+          -0.53455119939698534E+4,
+          -0.2158334704840815E+4
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": true
+      },
+      {
+        "id": 2,
+        "name": "H",
+        "fractional_coordinates": [
+          0.57484503545924293E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.83864970000000021E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": -3,
+        "field": 0.35190739302409191E+0,
+        "field_valence": 0.35190739302409191E+0,
+        "gradient": [
+          0.0E+0,
+          0.0E+0,
+          0.0E+0
+        ],
+        "hessian": [
+          -0.12775865954496974E+1,
+          -0.1600684042267678E-1,
+          0.29716241986068122E-5,
+          -0.1600684042267678E-1,
+          -0.24210769844487419E+1,
+          -0.44009309547657501E-6,
+          0.29716241986068127E-5,
+          -0.44009309547657501E-6,
+          -0.19011154894415383E+1
+        ],
+        "gradient_norm": 0.0E+0,
+        "gradient_norm_valence": 0.0E+0,
+        "laplacian": -0.55997790693399772E+1,
+        "laplacian_valence": -0.55997790693399772E+1,
+        "hessian_eigenvalues": [
+          -0.24213010079793182E+1,
+          -0.19011154894554461E+1,
+          -0.12773625719052129E+1
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": true
+      },
+      {
+        "id": 3,
+        "name": "H",
+        "fractional_coordinates": [
+          0.41126470476951904E+0,
+          0.55731618838857078E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.60000000000000009E+1,
+          0.77983560000000001E+1,
+          0.59999999999999991E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": -3,
+        "field": 0.3518213674952656E+0,
+        "field_valence": 0.3518213674952656E+0,
+        "gradient": [
+          0.0E+0,
+          0.0E+0,
+          0.0E+0
+        ],
+        "hessian": [
+          -0.18416396773286416E+1,
+          -0.18960917951727085E+0,
+          -0.10967732182381815E-5,
+          -0.18960917951727085E+0,
+          -0.18732943905461741E+1,
+          0.28209083390233034E-5,
+          -0.10967732182381815E-5,
+          0.2820908339023303E-5,
+          -0.19001252565788007E+1
+        ],
+        "gradient_norm": 0.0E+0,
+        "gradient_norm_valence": 0.0E+0,
+        "laplacian": -0.56150593244536164E+1,
+        "laplacian_valence": -0.56150593244536164E+1,
+        "hessian_eigenvalues": [
+          -0.20477356497914618E+1,
+          -0.19001252565984499E+1,
+          -0.16671984180637061E+1
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": true
+      },
+      {
+        "id": 4,
+        "name": "b1",
+        "fractional_coordinates": [
+          0.42043308038869254E+0,
+          0.52406109116338895E+0,
+          0.49305555555555552E+0
+        ],
+        "cartesian_coordinates": [
+          0.61337587521542121E+1,
+          0.7333027534077587E+1,
+          0.59999969999999996E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": -1,
+        "field": 0.35157794211482746E+0,
+        "field_valence": 0.35157794211482746E+0,
+        "gradient": [
+          -0.12172908558111815E-14,
+          0.36820129041973877E-16,
+          0.0E+0
+        ],
+        "hessian": [
+          -0.1315602344023129E+1,
+          -0.66406867797306446E+0,
+          0.63316991924132509E-17,
+          -0.66406867797306446E+0,
+          0.35338871896245627E+0,
+          0.79219105124102424E-16,
+          0.63316991924132502E-17,
+          0.79219105124102411E-16,
+          -0.12570134845832439E+1
+        ],
+        "gradient_norm": 0.1217847588799266E-14,
+        "gradient_norm_valence": 0.1217847588799266E-14,
+        "laplacian": -0.22192271096439167E+1,
+        "laplacian_valence": -0.22192271096439167E+1,
+        "hessian_eigenvalues": [
+          -0.15475823167714471E+1,
+          -0.12570134845832439E+1,
+          0.58536869171077466E+0
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": false
+      },
+      {
+        "id": 5,
+        "name": "b2",
+        "fractional_coordinates": [
+          0.54253798693525512E+0,
+          0.42957565322982105E+0,
+          0.49305555555555552E+0
+        ],
+        "cartesian_coordinates": [
+          0.79151648168685558E+1,
+          0.60109215246463039E+1,
+          0.59999969999999996E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": -1,
+        "field": 0.35085280769813781E+0,
+        "field_valence": 0.35085280769813781E+0,
+        "gradient": [
+          0.40665540677648261E-16,
+          -0.13900522158520419E-14,
+          0.20527571396177914E-16
+        ],
+        "hessian": [
+          0.17064991356167132E+1,
+          -0.23981143181546084E-1,
+          0.27099672543528712E-14,
+          -0.23981143181546084E-1,
+          -0.1668527162780497E+1,
+          0.24428469493509838E-15,
+          0.27099672543528716E-14,
+          0.24428469493509838E-15,
+          -0.12767167699664494E+1
+        ],
+        "gradient_norm": 0.13907984146457755E-14,
+        "gradient_norm_valence": 0.13907984146457755E-14,
+        "laplacian": -0.12387447971302332E+1,
+        "laplacian_valence": -0.12387447971302332E+1,
+        "hessian_eigenvalues": [
+          -0.16686975514368085E+1,
+          -0.12767167699664494E+1,
+          0.17066695242730243E+1
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": false
+      },
+      {
+        "id": 6,
+        "name": "c1",
+        "fractional_coordinates": [
+          0.44365675420118372E+0,
+          0.4517933016512185E+0,
+          0.49305555555555602E+0
+        ],
+        "cartesian_coordinates": [
+          0.64725722736136744E+1,
+          0.63218063248417984E+1,
+          0.59999970000000058E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": 3,
+        "field": 0.59504551531162653E+0,
+        "field_valence": 0.59504551531162653E+0,
+        "gradient": [
+          -0.37669132417189965E-15,
+          -0.81834410438016133E-13,
+          0.27260614814124272E-13
+        ],
+        "hessian": [
+          0.99638611896838569E+2,
+          -0.12945807341715749E+1,
+          -0.11828627163298739E-11,
+          -0.12945807341715752E+1,
+          0.80027880728800028E+3,
+          -0.31501741216283077E-11,
+          -0.11828627163298739E-11,
+          -0.31501741216283077E-11,
+          0.24329324904509743E+2
+        ],
+        "gradient_norm": 0.86256325844168917E-13,
+        "gradient_norm_valence": 0.86256325844168917E-13,
+        "laplacian": 0.92424674408934857E+3,
+        "laplacian_valence": 0.92424674408934857E+3,
+        "hessian_eigenvalues": [
+          0.24329324904509743E+2,
+          0.99636219893687084E+2,
+          0.80028119929115178E+3
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": false
+      },
+      {
+        "id": 7,
+        "name": "c2",
+        "fractional_coordinates": [
+          0.47764128752933083E+0,
+          0.43014427776410802E+0,
+          0.49305555555555558E+0
+        ],
+        "cartesian_coordinates": [
+          0.69683775241108119E+1,
+          0.60188781148927228E+1,
+          0.59999970000000005E+1
+        ],
+        "multiplicity": 1,
+        "point_group": "C1",
+        "rank": 3,
+        "signature": 3,
+        "field": -0.18564091589340609E-1,
+        "field_valence": -0.18564091589340609E-1,
+        "gradient": [
+          0.16882620256067867E-12,
+          0.45751241857624785E-13,
+          -0.6240381704438086E-14
+        ],
+        "hessian": [
+          0.3084132830518235E+3,
+          -0.18860672734405365E+0,
+          -0.92392154615694149E-13,
+          -0.18860672734405365E+0,
+          0.68222531492919444E+2,
+          -0.10132783704582068E-12,
+          -0.92392154615694149E-13,
+          -0.10132783704582068E-12,
+          0.24621415268502311E+2
+        ],
+        "gradient_norm": 0.17502686984115116E-12,
+        "gradient_norm_valence": 0.17502686984115116E-12,
+        "laplacian": 0.40125722981324526E+3,
+        "laplacian_valence": 0.40125722981324526E+3,
+        "hessian_eigenvalues": [
+          0.24621415268502311E+2,
+          0.68222383391981211E+2,
+          0.30841343115276175E+3
+        ],
+        "number_of_pointprops": 0,
+        "is_nucleus": false
+      }
+    ],
+    "number_of_cell_cps": 7,
+    "cell_cps": [
+      {
+        "id": 1,
+        "rank": 3,
+        "signature": -3,
+        "fractional_coordinates": [
+          0.44661071273270042E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.65156680000000007E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "nonequivalent_id": 1,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 2,
+        "rank": 3,
+        "signature": -3,
+        "fractional_coordinates": [
+          0.57484503545924293E+0,
+          0.42879513712010897E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.83864970000000021E+1,
+          0.6E+1,
+          0.59999999999999991E+1
+        ],
+        "nonequivalent_id": 2,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 3,
+        "rank": 3,
+        "signature": -3,
+        "fractional_coordinates": [
+          0.41126470476951904E+0,
+          0.55731618838857078E+0,
+          0.49305580208345656E+0
+        ],
+        "cartesian_coordinates": [
+          0.60000000000000009E+1,
+          0.77983560000000001E+1,
+          0.59999999999999991E+1
+        ],
+        "nonequivalent_id": 3,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 4,
+        "rank": 3,
+        "signature": -1,
+        "fractional_coordinates": [
+          0.42043308038869254E+0,
+          0.52406109116338895E+0,
+          0.49305555555555552E+0
+        ],
+        "cartesian_coordinates": [
+          0.61337587521542121E+1,
+          0.7333027534077587E+1,
+          0.59999969999999996E+1
+        ],
+        "nonequivalent_id": 4,
+        "attractor_angle": 0.1649067485624052E+3,
+        "attractor_eigenvec": [
+          -0.32978796770525798E+0,
+          0.94405502824614829E+0,
+          0.39459281169891561E-16
+        ],
+        "attractors": [
+          {
+            "cell_id": 3,
+            "lvec": [
+              0,
+              0,
+              0
+            ],
+            "distance": 0.32094328982395204E+0,
+            "path_length": 0.32134290055434833E+0
+          },
+          {
+            "cell_id": 1,
+            "lvec": [
+              0,
+              0,
+              0
+            ],
+            "distance": 0.84047419733719897E+0,
+            "path_length": 0.96621709053511828E+0
+          }
+        ],
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 5,
+        "rank": 3,
+        "signature": -1,
+        "fractional_coordinates": [
+          0.54253798693525512E+0,
+          0.42957565322982105E+0,
+          0.49305555555555552E+0
+        ],
+        "cartesian_coordinates": [
+          0.79151648168685558E+1,
+          0.60109215246463039E+1,
+          0.59999969999999996E+1
+        ],
+        "nonequivalent_id": 5,
+        "attractor_angle": 0.17875693971075128E+3,
+        "attractor_eigenvec": [
+          -0.99997475966274929E+0,
+          0.71049305012025887E-2,
+          -0.90774809595207934E-15
+        ],
+        "attractors": [
+          {
+            "cell_id": 1,
+            "lvec": [
+              0,
+              0,
+              0
+            ],
+            "distance": 0.82996808308036674E+0,
+            "path_length": 0.85106164595277622E+0
+          },
+          {
+            "cell_id": 2,
+            "lvec": [
+              0,
+              0,
+              0
+            ],
+            "distance": 0.32877409085254583E+0,
+            "path_length": 0.32877482073896042E+0
+          }
+        ],
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 6,
+        "rank": 3,
+        "signature": 3,
+        "fractional_coordinates": [
+          0.44365675420118372E+0,
+          0.4517933016512185E+0,
+          0.49305555555555602E+0
+        ],
+        "cartesian_coordinates": [
+          0.64725722736136744E+1,
+          0.63218063248417984E+1,
+          0.59999970000000058E+1
+        ],
+        "nonequivalent_id": 6,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      },
+      {
+        "id": 7,
+        "rank": 3,
+        "signature": 3,
+        "fractional_coordinates": [
+          0.47764128752933083E+0,
+          0.43014427776410802E+0,
+          0.49305555555555558E+0
+        ],
+        "cartesian_coordinates": [
+          0.69683775241108119E+1,
+          0.60188781148927228E+1,
+          0.59999970000000005E+1
+        ],
+        "nonequivalent_id": 7,
+        "symop_to_nneq": 1,
+        "centering_vector_to_nneq": 1,
+        "lattice_vector_to_nneq": [
+          0,
+          0,
+          0
+        ]
+      }
+    ]
+  }
+}

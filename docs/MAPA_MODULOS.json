@@ -420,7 +420,9 @@
       "current_paths": [
         "starter/lqcviw/analysis/topology.py",
         "starter/lqcviw/__main__.py",
-        "starter/lqcviw/ui/docks/orbitals.py"
+        "starter/lqcviw/ui/docks/orbitals.py",
+        "starter/lqcviw/integrations/critic2.py",
+        "starter/lqcviw/ui/docks/topology.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/topology.py",

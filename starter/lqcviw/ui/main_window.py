@@ -71,6 +71,7 @@ class LoadJob(QRunnable):
         self.perception_mode = "auto"
         self.perception = None
         self.pair_limits = {}
+        self.critic2 = None
         self.pdos = None
         self.mapped_potential = None
         self.population_file = None
@@ -100,6 +101,12 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.critic2 is not None:
+                from ..integrations.critic2 import run_critic2
+
+                result = run_critic2(self.critic2, self.calculation, cancel=self.cancel)
+                self.signals.finished.emit(self.ticket, result, "")
+                return
             if self.pdos is not None:
                 import numpy as np
                 from ..io.wavefunction import read_molden_calculation
@@ -310,6 +317,7 @@ class Window(QMainWindow):
         self.shell_panel = None
         self.bond_panel = None
         self.crystal_panel = None
+        self.critical_points_panel = None
         self.field_job = None
         self.overlay_actor = None
         self.overlay_panel = None
@@ -486,6 +494,7 @@ class Window(QMainWindow):
         fields.addAction("Cargas atômicas…", self.show_charges)
         fields.addAction("Calcular índices de Mayer e Wiberg de Molden…", self.molden_indices)
         reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
+        self.critic2_action = fields.addAction("Pontos críticos da densidade · Critic2…", self.choose_critic2)
         fields.addAction("Isosuperfície CUBE…", self.show_cube)
         fields.addAction("Mapear potencial sobre a densidade…", self.map_potential)
         fields.addAction("Exportar superfície de potencial…", self.export_mapped_surface)
@@ -555,7 +564,10 @@ class Window(QMainWindow):
         self.geometry_menu.addAction(self.contacts_action)
 
     def sync_controls(self):
+        from ..io.wavefunction import DENSITY_HEADER
+
         calc = self.calculation
+        self.critic2_action.setEnabled(calc is not None and calc.volume is not None and calc.volume.comments[0] == DENSITY_HEADER)
         self.tools_button.setEnabled(calc is not None)
         self.nmr_action.setEnabled(calc is not None and "nmr_shielding" in calc.properties)
         for key in ("save", "distance", "angle", "fit"):
@@ -1171,6 +1183,9 @@ class Window(QMainWindow):
             self.viewer.scene.window.Render()
 
     def result_closing(self, widget):
+        if widget is self.critical_points_panel:
+            widget.detach()
+            self.critical_points_panel = None
         if widget is self.shell_panel:
             widget.detach()
             self.shell_panel = None
@@ -1441,6 +1456,18 @@ class Window(QMainWindow):
         if ok:
             self.start_job(self.calculation.source, self.calculation, self.frame, isovalue=level)
 
+    def choose_critic2(self):
+        import shutil
+
+        path = QFileDialog.getOpenFileName(self, "Executável local do Critic2",
+                                           shutil.which("critic2") or "", "Todos (*)")[0]
+        if path and QMessageBox.question(
+                self, "Analisar densidade", f"Executar {path} localmente sobre uma cópia de "
+                f"{Path(self.calculation.source).name}? Limite de 180 segundos.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+            self.start_job(self.calculation.source, self.calculation, self.frame, critic2=path)
+
     def map_potential(self):
         from ..io.wavefunction import DENSITY_HEADER
 
@@ -1517,6 +1544,7 @@ class Window(QMainWindow):
         rdf=None,
         periodic_site=None,
         supercell_export=None,
+        critic2=None,
         pdos=None,
         mapped_potential=None,
         displacements=None,
@@ -1544,6 +1572,7 @@ class Window(QMainWindow):
         if calculation is not None and calculation is self.calculation:
             job.perception_mode = self.perception_mode if perception_mode is None else perception_mode
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
+        job.critic2 = critic2
         job.pdos = pdos
         job.mapped_potential = mapped_potential
         job.population_file = population_file
@@ -1594,6 +1623,14 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.critic2 is not None:
+            from .docks.topology import CriticalPoints
+
+            panel = CriticalPoints(self, result)
+            self.set_analysis("Topologia da densidade", panel)
+            self.critical_points_panel = panel
+            self.statusBar().showMessage(f"Critic2 terminou com {len(result['rows'])} pontos críticos.")
             return
         if job and job.pdos is not None:
             from .docks.orbitals import OrbitalLevels
