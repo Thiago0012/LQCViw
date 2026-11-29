@@ -24,3 +24,80 @@ def test_periodic_extended_xyz_partial_rdf(tmp_path):
         np.testing.assert_allclose(profile, [1000 / (4*np.pi/3), 0])
     with pytest.raises(ValueError, match="menor aresta"):
         pair_rdf(calc, 6, 6, 6)
+
+
+def test_triclinic_unwrap_graph_to_frame_atom_and_export(tmp_path, desktop_settings, monkeypatch):
+    import csv
+    import os
+    import pytest
+    from time import monotonic
+    from PySide6.QtCore import QTimer
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QPushButton
+    from lqcviw.gui import Window
+    from lqcviw.analysis.dynamics import trajectory_displacements
+
+    if not os.environ.get("DISPLAY"):
+        pytest.skip("requer a janela Qt/VTK")
+    cell = np.array([[4.,0,0],[1.,4.,0],[.5,.3,5.]])
+    source = tmp_path/"wrapped.extxyz"
+    chunks = []
+    for x in (.9,.05,.2):
+        moving = np.array([x,.2,.2])@cell
+        chunks.append('2\nLattice="'+' '.join(map(str,cell.ravel()))+
+                      '" Properties=species:S:1:pos:R:3 pbc="T T T"\n'+
+                      'Na '+' '.join(map(str,moving))+'\nCl 2 2 2\n')
+    source.write_text(''.join(chunks))
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    def wait():
+        end = monotonic()+20
+        while w.jobs and monotonic()<end:
+            QTest.qWait(12)
+        assert not w.jobs,w.statusBar().currentMessage()
+    try:
+        w.show()
+        w.show_file(source)
+        wait()
+        w.populate_context_tools()
+        action = next(a for a in w.context_tools.actions() if "flutuações" in a.text())
+        def accept():
+            dlg = app.activeModalWidget()
+            dlg.findChild(QDialogButtonBox).button(QDialogButtonBox.StandardButton.Ok).click()
+        QTimer.singleShot(50, accept)
+        action.trigger()
+        wait()
+        panel = w.results.currentWidget()
+        np.testing.assert_allclose(panel.data['msd'],[0,.18,.72],atol=1e-12)
+        np.testing.assert_allclose(panel.data['rmsf'],[np.sqrt(.24),0],atol=1e-12)
+        panel.click(panel.points,[panel.points.points()[1]])
+        wait()
+        assert w.frame == 1 and panel.marker.points()[0].pos().x() == 2
+        panel.choose.setCurrentText("RMSF por átomo")
+        panel.click(panel.points,[panel.points.points()[1]])
+        assert w.selected == [2]
+        dest = tmp_path/"fluctuation.csv"
+        monkeypatch.setattr(QFileDialog,"getSaveFileName",lambda *_:(str(dest),""))
+        panel.findChild(QPushButton).click()
+        with dest.open() as f:
+            rows = list(csv.DictReader(f))
+        assert len(rows)==8 and rows[-1]["átomo"]=="2" and rows[-1]["unidade"]=="Å"
+        c = w.calculation
+        c.metadata["frame_cells_angstrom"][1] = (cell*1.2).tolist()
+        with pytest.raises(ValueError,match="célula constante"):
+            trajectory_displacements(c,[1,2],unwrap=True)
+    finally:
+        w.close()
+        app.processEvents()
+
+
+def test_trajectory_kabsch_uses_aligned_mean_and_preserves_translational_msd():
+    from lqcviw.model.records import Calculation
+    from lqcviw.analysis.dynamics import trajectory_displacements
+    reference = np.array([[0.,0,0],[1.1,0,0],[0,1.3,0],[0,0,2.]])
+    rot = np.array([[0.,-1.,0],[1,0,0],[0,0,1]])
+    source = Calculation("mol","XYZ",[8,1,1,6],[reference,reference@rot+5])
+    data = trajectory_displacements(source,[1,2,3],align=True)
+    np.testing.assert_allclose(data["rmsf"],0,atol=1e-12)
+    np.testing.assert_allclose(data["rmsd"],0,atol=1e-12)
+    assert data["msd"][1] > 60

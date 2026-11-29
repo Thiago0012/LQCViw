@@ -103,3 +103,65 @@ def periodic_shell(calc, frame, center, cutoff=10.0, *, cancel=None):
             "econ": float(weights.sum()), "neighbors": [
                 (int(sites[i]), tuple(map(int, shifts[i])), float(d[i]), float(weights[i]))
                 for i in order if weights[i] > 0.2]}
+
+
+def supercell_size(matrix, sites):
+    """Return det(P)·N for a bounded, right-handed integer basis transformation."""
+    from math import prod
+
+    transform = np.asarray(matrix)
+    if transform.shape != (3, 3) or not np.issubdtype(transform.dtype, np.integer):
+        raise ValueError("A transformação da supercélula requer nove inteiros.")
+    if np.any(np.abs(transform.astype(float)) > 128):
+        raise ValueError("Use coeficientes entre −128 e 128.")
+    copies = round(np.linalg.det(transform))
+    if copies < 1:
+        raise ValueError("A matriz deve ter determinante inteiro positivo.")
+    # ASE enumerates enclosing lattice points even for highly sheared matrices.
+    if prod(int(n) + 1 for n in np.abs(transform).sum(axis=0)) > 2_000_000:
+        raise ValueError("A matriz exige uma busca de translações muito grande.")
+    if copies * sites > 100_000:
+        raise ValueError("O limite de exportação é de 100.000 sítios.")
+    return copies * sites
+
+
+def export_supercell(calc, frame, transform, destination, *, cancel=None, progress=None):
+    """Create one ordered periodic structure, using lattice vectors as rows in Å."""
+    from pathlib import Path
+    from tempfile import TemporaryDirectory
+    from ase import Atoms
+    from ase.build import make_supercell
+    from ase.io import write
+
+    path = Path(destination)
+    if path.resolve() == Path(calc.source).resolve():
+        raise ValueError("Escolha um destino diferente do arquivo de origem.")
+    if path.suffix.lower() == ".cif":
+        fmt, kwargs = "cif", {}
+    elif path.name.upper() in {"POSCAR", "CONTCAR"} or path.suffix.lower() == ".vasp":
+        fmt, kwargs = "vasp", {"direct": True, "vasp5": True}
+    else:
+        raise ValueError("Use as extensões .vasp ou .cif, ou o nome POSCAR.")
+    if calc.metadata.get("pbc") != [True] * 3:
+        raise ValueError("Uma supercélula exige periodicidade tridimensional.")
+    count = supercell_size(transform, len(calc.atom_ids))
+    if cancel:
+        cancel.check()
+    cell = frame_cell(calc, frame)
+    atoms = Atoms(numbers=calc.atomic_numbers, positions=calc.coords_angstrom[frame], cell=cell, pbc=True)
+    repeated = make_supercell(atoms, np.asarray(transform, dtype=int), order="atom-major")
+    if len(repeated) != count:
+        raise ValueError("A multiplicidade dos sítios diverge do determinante.")
+    if progress:
+        progress(0.65)
+    with TemporaryDirectory(dir=path.parent) as directory:
+        temporary = Path(directory) / path.name
+        if cancel:
+            cancel.check()
+        write(str(temporary), repeated, format=fmt, parallel=False, **kwargs)
+        if cancel:
+            cancel.check()
+        temporary.replace(path)
+    if progress:
+        progress(1.0)
+    return path

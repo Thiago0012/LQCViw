@@ -11,8 +11,47 @@ def mean_square_displacement(positions):
     return np.mean(np.sum(displacement ** 2, axis=-1), axis=1)
 
 
+def rdf_radius_limit(cell):
+    """Half the shortest nonzero lattice translation, invariant under basis changes."""
+    from ase.geometry import minkowski_reduce
+
+    reduced, _ = minkowski_reduce(cell)
+    return 0.5 * np.min(np.linalg.norm(reduced, axis=1))
+
+
+def _triclinic_counts(positions, cell, mask_a, mask_b, edges, cancel):
+    from ase.geometry import find_mic, minkowski_reduce
+    from scipy.spatial import cKDTree
+
+    reduced, _ = minkowski_reduce(cell)
+    if edges[-1] > 0.5 * np.linalg.norm(reduced, axis=1).min():
+        raise ValueError("O raio do RDF excede metade da menor translação periódica.")
+    # A real-space neighbor at r must have toroidal fractional distance <= r/σmin.
+    # Count each site once and evaluate its displacement under the true lattice metric.
+    fractional = np.linalg.solve(np.asarray(reduced).T, positions.T).T % 1.0
+    fractional[fractional >= 1.0] = 0.0
+    a, b = np.flatnonzero(mask_a), np.flatnonzero(mask_b)
+    tree = cKDTree(fractional[b], boxsize=1.)
+    reach = np.nextafter(edges[-1] / np.linalg.svd(reduced, compute_uv=False)[-1], np.inf)
+    counts = np.zeros(len(edges)-1, dtype=np.int64)
+    for first in range(0, len(a), 128):
+        if cancel:
+            cancel.check()
+        ids = a[first:first+128]
+        # Keep candidate allocations bounded, even in a dense or highly skewed box.
+        for idx in ids:
+            hits = b[tree.query_ball_point(fractional[idx], reach)]
+            for offset in range(0, len(hits), 4096):
+                if cancel:
+                    cancel.check()
+                _, distances = find_mic(positions[hits[offset:offset+4096]] - positions[idx], reduced)
+                bins = np.searchsorted(edges[1:], distances)
+                counts += np.bincount(bins[bins < len(counts)], minlength=len(counts))
+    return counts
+
+
 def pair_rdf(calculation, atomic_a, atomic_b, radius, bins=80, *, cancel=None, progress=None):
-    """Partial g_AB(r) with finite-size normalization for fully periodic orthorhombic cells."""
+    """Partial g_AB(r) with finite-size normalization for fully periodic cells, including triclinic metrics."""
     from scipy.spatial import cKDTree
 
     if (calculation.metadata.get("pbc") != [True] * 3 or not np.isfinite(radius)
@@ -36,18 +75,73 @@ def pair_rdf(calculation, atomic_a, atomic_b, radius, bins=80, *, cancel=None, p
         cell = np.asarray(cell)
         lengths = np.linalg.norm(cell, axis=1)
         directions = cell / lengths[:, None]
-        if not np.allclose(directions @ directions.T, np.eye(3), atol=1e-9, rtol=0):
-            raise ValueError("RDF implementada para células ortorrômbicas")
-        if 2 * radius > lengths.min():
-            raise ValueError("raio do RDF excede metade da menor aresta")
-        box_coords = (positions @ directions.T) % lengths
-        box_coords = np.where(box_coords >= lengths, 0.0, box_coords)
-        tree_a = cKDTree(box_coords[mask_a], boxsize=lengths)
-        tree_b = tree_a if same else cKDTree(box_coords[mask_b], boxsize=lengths)
-        counts = tree_a.count_neighbors(tree_b, edges[1:], cumulative=False)
+        if np.allclose(directions @ directions.T, np.eye(3), atol=1e-9, rtol=0):
+            if 2 * radius > lengths.min():
+                raise ValueError("raio do RDF excede metade da menor aresta")
+            box_coords = (positions @ directions.T) % lengths
+            box_coords = np.where(box_coords >= lengths, 0.0, box_coords)
+            tree_a = cKDTree(box_coords[mask_a], boxsize=lengths)
+            tree_b = tree_a if same else cKDTree(box_coords[mask_b], boxsize=lengths)
+            counts = tree_a.count_neighbors(tree_b, edges[1:], cumulative=False)
+        else:
+            counts = _triclinic_counts(positions, cell, mask_a, mask_b, edges, cancel)
         if same:
             counts[0] -= int(mask_a.sum())
-        profile += counts * lengths.prod() / (pairs * shells)
+        profile += counts * abs(np.linalg.det(cell)) / (pairs * shells)
         if progress:
             progress((frame + 1) / len(cells))
     return (edges[:-1] + edges[1:]) / 2, profile / len(cells)
+
+
+def trajectory_displacements(calc, atom_ids, *, unwrap=False, align=False, cancel=None, progress=None):
+    """Equal-weight single-origin MSD and RMSD; time-population RMSF via Welford."""
+    from .geometry import kabsch_alignment
+    from .crystals import frame_cell
+    from ase.geometry import find_mic
+
+    ids = np.asarray(atom_ids)
+    if (ids.ndim != 1 or not np.issubdtype(ids.dtype, np.integer) or not len(ids)
+            or np.any(ids < 1) or np.any(ids > len(calc.atom_ids)) or len(np.unique(ids)) != len(ids)):
+        raise ValueError("A seleção requer identificadores atômicos únicos e presentes em todos os quadros.")
+    if len(calc.coords_angstrom) < 2:
+        raise ValueError("A análise requer pelo menos dois quadros.")
+    if align and unwrap:
+        raise ValueError("O ajuste rígido requer coordenadas moleculares já contínuas e a molécula inteira.")
+    if unwrap and calc.metadata.get("pbc") != [True]*3:
+        raise ValueError("A reconstrução por imagem mínima requer periodicidade 3D.")
+    reference_cell = frame_cell(calc, 0) if unwrap else None
+    ix = ids - 1
+    ref = calc.coords_angstrom[0,ix]
+    if align and (len(ix) < 3 or np.linalg.matrix_rank(ref - ref.mean(axis=0)) < 2):
+        raise ValueError("O ajuste rígido requer pelo menos três átomos não colineares.")
+    mean = np.zeros_like(ref)
+    squared = np.zeros_like(ref)
+    n_frames = len(calc.coords_angstrom)
+    msd, rmsd = np.empty(n_frames), np.empty(n_frames)
+    previous, unwrapped = ref, ref.copy()
+    for f, positions in enumerate(calc.coords_angstrom):
+        if cancel:
+            cancel.check()
+        raw = positions[ix]
+        if unwrap:
+            if not np.allclose(frame_cell(calc, f), reference_cell, rtol=1e-8, atol=1e-9):
+                raise ValueError("A reconstrução de imagens exige uma célula constante; forneça coordenadas contínuas para célula variável.")
+            if f:
+                step, _ = find_mic(raw-previous, reference_cell)
+                unwrapped += step
+            previous = raw
+            current = unwrapped
+        else:
+            current = raw
+        msd[f] = np.sum((current-ref)**2) / len(ix)
+        if align:
+            current, rmsd[f] = kabsch_alignment(ref, current)
+        else:
+            rmsd[f] = np.sqrt(msd[f])
+        delta = current-mean
+        mean += delta/(f+1)
+        squared += delta*(current-mean)
+        if progress:
+            progress((f+1)/n_frames)
+    rmsf = np.sqrt(np.maximum(0., squared.sum(axis=1)/n_frames))
+    return {"ids": ids, "msd": msd, "rmsd": rmsd, "rmsf": rmsf, "unwrap": unwrap, "align": align}

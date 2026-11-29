@@ -75,3 +75,7 @@ C3/C5 integram origens de ligação, C7 integra planos e RDF e C8 reorganiza os 
 ## Checkpoint 0.1.0.dev8
 
 F1/F2/F3/F5/F6 e C1–C8 preservados. A–F são checkpoints de conectividade vinculados a G01, G02, Q01, Q04, A01, A02, A04 e INF03. A auditoria inicial foi realizada. B–F permanecem parciais segundo a matriz de aceite. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)
+
+## Dev9
+
+E1–E6 no checkpoint dev9: comparação em segunda cena, fontes eletrônicas censuradas, construtor, DOS/ECD, supercélula e dinâmica, projetos com navegação sob demanda. [Relatório](MELHORIAS-0.1.0.dev9.md)

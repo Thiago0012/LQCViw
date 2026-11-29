@@ -76,3 +76,7 @@ Para G01/A01 consulte [leitura de Mayer](../starter/lqcviw/io/orca_bonds.py), [i
 ## Checkpoint 0.1.0.dev8
 
 Para identificar o caminho de desenho do par e a validação, consulte a matriz ABP. Para dados de calibração e corpus independente, consulte os benchmarks por domínio. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)
+
+## Dev9
+
+G03 usa editor/builder.py e ui/docks/builder.py; G02 usa ui/docks/reference.py; Q07/Q08 usam orbitals.py e spectra.py; A03/A04 usam dynamics.py e materials.py; A07 usa project/store.py. [Relatório](MELHORIAS-0.1.0.dev9.md)

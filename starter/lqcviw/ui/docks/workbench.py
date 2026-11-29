@@ -79,6 +79,26 @@ class Explorer(QWidget):
         if menu.actions():
             menu.exec(self.tree.viewport().mapToGlobal(pos))
 
+    def load_references(self, documents):
+        # Rebuild only navigation. Parsing each inactive result waits for its first click.
+        self.root.takeChildren()
+        self.files.clear()
+        self.groups.clear()
+        for path, frame, reader in documents:
+            group = "Cálculos do projeto"
+            if group not in self.groups:
+                self.groups[group] = QTreeWidgetItem(self.root, [group])
+            job, masses, neb = (reader.get(k) for k in ("source_job", "hessian_masses", "neb_images"))
+            key = (str(path), job, neb, tuple(masses) if masses is not None else None)
+            if key in self.files:
+                continue
+            node = QTreeWidgetItem(self.groups[group], [path.name])
+            node.setIcon(0, self.icons["file"])
+            node.setToolTip(0, str(path))
+            node.setData(0, Qt.ItemDataRole.UserRole, ((str(path), job, masses, neb), ("summary", None)))
+            self.files[key] = node
+            self.groups[group].setExpanded(True)
+
     def register(self, calc, frame):
         if calc.metadata.get("edited") or calc.metadata.get("derived_reaction"):
             return
@@ -144,7 +164,7 @@ class Explorer(QWidget):
             ):
                 if key in props:
                     tool(title, "thermo", key, thermo)
-        for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs")):
+        for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats")):
             if key in props:
                 tool("Espectro " + kind, "spectrum", kind)
         if rows and any(row.get("energy_Eh") is not None for row in rows):

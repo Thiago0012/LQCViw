@@ -115,3 +115,9 @@ O código importa as intensidades IR nativas de um ORCA HESS quando confirma fre
 ## Checkpoint 0.1.0.dev8
 
 92 testes da árvore de fontes no Ubuntu 24.04.5, XCB e VTK. Comparação geométrica em 78 estruturas e evidências Qt/CSV por classe. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)
+
+## Dev9
+
+Os fluxos operacionais e os limites de aceitação da dev9 constam no relatório. A avaliação no notebook desta versão permanece aberta. [Relatório](MELHORIAS-0.1.0.dev9.md)
+
+A revisão de distribuição dev9 passou nos **101 testes** da suíte completa de fonte no Ubuntu 24.04.5 com Qt/XCB, VTK e OpenGL por software.

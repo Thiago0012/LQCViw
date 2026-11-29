@@ -1,13 +1,21 @@
 """Local Molden-to-CUBE evaluation with an isolated, cancellable Python worker."""
 
+import csv
 import os
+import numpy as np
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 
-from PySide6.QtCore import QProcess, QProcessEnvironment
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QProcess, QProcessEnvironment
 from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
     QFileDialog,
+    QSizePolicy,
+    QSplitter,
+    QTabWidget,
+    QTableView,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -149,48 +157,208 @@ def choose_field(window, kind):
         window.start_field(source, target, args, kind != "NCI")
 
 
+
+class OrbitalTable(QAbstractTableModel):
+    headings = ("Canal", "MO", "Energia (eV)", "Fronteira")
+
+    def __init__(self, energies, homos, parent):
+        super().__init__(parent)
+        self.energies, self.homos = energies, homos
+        self.offsets = np.cumsum([0] + [len(c) for c in energies])
+        self.names = ("Espacial",) if len(energies) == 1 else ("α", "β")
+
+    def rowCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else int(self.offsets[-1])
+
+    def columnCount(self, parent=QModelIndex()):
+        return 0 if parent.isValid() else len(self.headings)
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
+            return self.headings[section]
+        return super().headerData(section, orientation, role)
+
+    def indices(self, row):
+        spin = int(np.searchsorted(self.offsets[1:], row, side="right"))
+        return spin, int(row - self.offsets[spin])
+
+    def frontier(self, spin, index):
+        homo = self.homos[spin] if spin < len(self.homos) else None
+        if homo is None:
+            return ""
+        if index == homo:
+            return "HOMO"
+        if index == homo + 1:
+            return "LUMO"
+        return ""
+
+    def data(self, item, role=Qt.ItemDataRole.DisplayRole):
+        if role != Qt.ItemDataRole.DisplayRole or not item.isValid():
+            return None
+        spin, index = self.indices(item.row())
+        energy = self.energies[spin][index]
+        return (self.names[spin], str(index + 1),
+                f"{energy:.6f}" if np.isfinite(energy) else "Indisponível",
+                self.frontier(spin,index))[item.column()]
+
+
 class OrbitalLevels(QWidget):
     def __init__(self, calc):
-        import numpy as np
         import pyqtgraph as pg
 
-        self.energies = calc.properties["moenergies"]["value"]
         super().__init__()
+        self.source = Path(calc.source)
+        prop = calc.properties["moenergies"]
+        self.energies = [np.asarray(c,dtype=float) for c in prop["value"]]
+        self.origin = prop.get("origin", "moenergies")
+        self.homos = calc.properties.get("homos", {}).get("value", [])
+        self.selection = None
+        self.grid = self.density = None
         layout = QVBoxLayout(self)
+        split = QSplitter(Qt.Orientation.Horizontal)
+        split.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        split.setMinimumHeight(70)
+        layout.addWidget(split, 1)
+        self.tabs = QTabWidget()
+        self.tabs.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        split.addWidget(self.tabs)
         self.plot = pg.PlotWidget(background="w")
-        layout.addWidget(self.plot)
+        self.tabs.addTab(self.plot, "Níveis")
         self.plot.setLabel("left", "Energia orbital", units="eV")
         self.plot.setLabel("bottom", "Índice do orbital (base 1)")
-        self.note = QLabel("Selecione um nível para consultar seu valor.")
+        self.model = OrbitalTable(self.energies, self.homos, self)
+        self.table = QTableView()
+        self.table.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Ignored)
+        self.table.setModel(self.model)
+        self.table.setSelectionBehavior(QTableView.SelectionBehavior.SelectRows)
+        self.table.setSelectionMode(QTableView.SelectionMode.SingleSelection)
+        self.table.verticalHeader().hide()
+        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.selectionModel().currentRowChanged.connect(self.table_selected)
+        split.addWidget(self.table)
+        split.setStretchFactor(0, 2)
+        split.setStretchFactor(1, 1)
+        split.setSizes([700, 330])
+        self.note = QLabel("Selecione um orbital na tabela ou no diagrama.")
         layout.addWidget(self.note)
-        self.homos = calc.properties.get("homos", {}).get("value", [])
         self.channels = []
+        self.colors = ("#285785", "#ac5a25")
         for spin, energies in enumerate(self.energies):
-            ids = [i for i, value in enumerate(energies) if value is not None and np.isfinite(value)]
-            spots = pg.ScatterPlotItem(
-                x=[i + 1 for i in ids],
-                y=[energies[i] for i in ids],
-                symbol="_",
-                data=ids,
-                size=13,
-                pen=pg.mkPen(("#285785", "#ac5a25")[spin % 2], width=2),
-            )
+            ids = np.flatnonzero(np.isfinite(energies))
+            spots = pg.ScatterPlotItem(x=ids + 1, y=energies[ids], symbol="_", data=ids,
+                                       size=13, pen=pg.mkPen(self.colors[spin], width=2))
             spots.sigClicked.connect(lambda _, points, ev, spin=spin: self.select(spin, points[0].data()))
             self.plot.addItem(spots)
             self.channels.append(spots)
         self.marker = pg.ScatterPlotItem(size=15, brush=None, pen=pg.mkPen("#9b5421", width=2))
         self.plot.addItem(self.marker)
 
-    def select(self, spin, index):
-        if spin >= len(self.energies) or not 0 <= index < len(self.energies[spin]):
+        dos = QWidget()
+        self.tabs.addTab(dos, "Densidade de estados")
+        dos_layout = QVBoxLayout(dos)
+        self.dos_plot = pg.PlotWidget(background="w")
+        self.dos_plot.setLabel("bottom", "Energia orbital", units="eV")
+        self.dos_plot.setLabel("left", "Densidade", units="orbitais/eV")
+        self.dos_plot.getAxis("left").enableAutoSIPrefix(False)
+        self.dos_plot.addLegend()
+        self.curves = [self.dos_plot.plot(pen=pg.mkPen(self.colors[i], width=2), name=name)
+                       for i,name in enumerate(self.model.names)]
+        self.cursor = self.dos_plot.addLine(x=0, pen=pg.mkPen("#777777"))
+        self.cursor.hide()
+        dos_layout.addWidget(self.dos_plot)
+        tools = QHBoxLayout()
+        dos_layout.addLayout(tools)
+        tools.addWidget(QLabel("FWHM (eV)"))
+        self.width = QDoubleSpinBox()
+        self.width.setRange(.01, 20)
+        self.width.setDecimals(2)
+        self.width.setSingleStep(.1)
+        self.width.setValue(.5)
+        self.width.setKeyboardTracking(False)
+        tools.addWidget(self.width)
+        self.spin = QComboBox()
+        self.spin.addItems(self.model.names)
+        self.spin.setToolTip("Canal usado para selecionar o orbital mais próximo ao clicar na curva")
+        tools.addWidget(self.spin)
+        tools.addStretch()
+        self.export = QPushButton("Exportar DOS…")
+        tools.addWidget(self.export)
+        self.export.clicked.connect(self.choose_export)
+        self.width.valueChanged.connect(self.update_dos)
+        self.tabs.currentChanged.connect(self.open_tab)
+        self.dos_plot.scene().sigMouseClicked.connect(self.dos_clicked)
+        dos_layout.addWidget(QLabel("Área integrada por canal = número de orbitais com energia publicada."))
+
+    def open_tab(self, index):
+        if index == 1 and self.grid is None:
+            self.update_dos()
+
+    def update_dos(self):
+        from ...analysis.electronic import molecular_dos
+
+        try:
+            self.grid, self.density = molecular_dos(self.energies, self.width.value())
+        except ValueError as error:
+            self.grid = self.density = None
+            self.note.setText(str(error))
+            for curve in self.curves:
+                curve.clear()
+        else:
+            for curve, values in zip(self.curves, self.density):
+                curve.setData(self.grid, values)
+        self.export.setEnabled(self.grid is not None)
+
+    def dos_clicked(self, event):
+        view = self.dos_plot.getViewBox()
+        if (self.grid is None or event.button() != Qt.MouseButton.LeftButton
+                or not view.sceneBoundingRect().contains(event.scenePos())):
             return
+        energy = view.mapSceneToView(event.scenePos()).x()
+        spin = self.spin.currentIndex()
+        levels = self.energies[spin]
+        ids = np.flatnonzero(np.isfinite(levels))
+        if len(ids):
+            self.select(spin, int(ids[np.argmin(abs(levels[ids] - energy))]))
+
+    def table_selected(self, index, _previous):
+        if index.isValid():
+            self.select(*self.model.indices(index.row()))
+
+    def select(self, spin, index):
+        if not 0 <= spin < len(self.energies) or not 0 <= index < len(self.energies[spin]):
+            return
+        self.selection = spin, index
+        row = int(self.model.offsets[spin] + index)
+        if self.table.currentIndex().row() != row:
+            self.table.selectRow(row)
+        self.spin.setCurrentIndex(spin)
         energy = self.energies[spin][index]
-        if energy is None:
+        if not np.isfinite(energy):
             self.note.setText("Energia indisponível para este orbital.")
             self.marker.clear()
+            self.cursor.hide()
             return
         self.marker.setData([index + 1], [energy])
-        homo = self.homos[spin] if spin < len(self.homos) else None
-        role = " · HOMO" if index == homo else " · LUMO" if homo is not None and index == homo + 1 else ""
-        channel = (" α" if spin == 0 else " β") if len(self.energies) > 1 else ""
-        self.note.setText(f"MO {index + 1}{channel}{role} · {energy:.6f} eV · cclib:moenergies")
+        self.cursor.setValue(energy)
+        self.cursor.show()
+        role = self.model.frontier(spin,index)
+        channel = self.model.names[spin]
+        self.note.setText(f"MO {index + 1} {channel} · {role + ' · ' if role else ''}{energy:.6f} eV · {self.origin}")
+
+    def export_to(self, path):
+        if self.grid is None or Path(path).resolve() == self.source.resolve():
+            raise ValueError("Escolha um destino diferente do cálculo e uma DOS válida.")
+        with Path(path).open("w",encoding="utf-8",newline="") as stream:
+            writer = csv.writer(stream)
+            writer.writerow(["arquivo", "origem", "FWHM_eV", "energia_eV",
+                             *[f"DOS_{name}_orbitais_por_eV" for name in self.model.names]])
+            for i, energy in enumerate(self.grid):
+                writer.writerow([self.source.name,self.origin,self.width.value(),energy,*self.density[:,i]])
+
+    def choose_export(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar densidade de estados", "", "CSV (*.csv)")
+        if path:
+            try:
+                self.export_to(path)
+            except (OSError, ValueError) as error:
+                self.note.setText(str(error))

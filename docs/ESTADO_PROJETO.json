@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev8 · ABP padrão, conectividade eletrônica e periódica, interações e auditoria quantitativa",
+  "checkpoint": "0.1.0.dev9 · ambientes de construção, comparação, estrutura eletrônica, dinâmica e materiais",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "355e844b5184d25b32d95e06226ef631fdbde951",
+  "implementation_commit": "af5d749e9e7b9a306afba3c8f892ab6afd067564",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -21,9 +21,10 @@
     "docs/MELHORIAS-0.1.0.dev7.md",
     "docs/MELHORIAS-0.1.0.dev8.md",
     "docs/MATRIZ_ABP.md",
-    "docs/OPERACOES_DEV8.md"
+    "docs/OPERACOES_DEV8.md",
+    "docs/MELHORIAS-0.1.0.dev9.md"
   ],
-  "next_action": "Avaliar a calibração em novas famílias metálicas e expandir as fontes eletrônicas, com validação independente antes de mudar os parâmetros padrão.",
+  "next_action": "Q07: mapear um CUBE de potencial sobre isodensidade com compatibilidade da geometria, interpolação em eixos oblíquos, escala com unidade e exportação da malha.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -331,5 +332,13 @@
       "supercélulas e valência de ligação",
       "validação física no notebook"
     ]
+  },
+  "audit_dev9": {
+    "base_dev8": 92,
+    "resultado": "docs/MELHORIAS-0.1.0.dev9.md",
+    "aceite_fisico": "aberto",
+    "fontes_novas_instaladas": [],
+    "privacidade": "fixtures e capturas públicas ou geometrias controladas",
+    "testes_fonte_ubuntu": 101
   }
 }

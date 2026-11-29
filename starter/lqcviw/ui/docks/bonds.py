@@ -138,6 +138,8 @@ class Bonds(QWidget):
         self.electronic_kind, self.electronic_title, self.record = electronic_pairs(self.calc, frame)
         if self.record:
             self.sources.addItem(self.electronic_title, self.electronic_kind)
+        if self.window.perception and self.window.perception.unreported_candidates:
+            self.sources.addItem("Candidatos geométricos sem índice impresso", "candidatos")
         if self.calc.bonds is not None:
             self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
         else:
@@ -168,6 +170,9 @@ class Bonds(QWidget):
             pairs = self.populations[kind]
             origin = (f"{self.populations['engine']} · {self.sources.currentText()} · "
                       f"{Path(self.populations['source']).name} · todos os pares, sem corte")
+        elif kind == "candidatos":
+            pairs = self.window.perception.unreported_candidates
+            origin = "ABP geométrico · sem índice eletrônico impresso neste quadro"
         elif self.window.contacts and kind in self.window.contacts:
             pairs = self.window.contacts[kind]
             origin = f"{self.sources.currentText()} · triagem geométrica · quadro {self.frame+1}"
@@ -259,6 +264,7 @@ class Bonds(QWidget):
         if self.previewing and restore:
             scene.show(self.calc.atomic_numbers, self.calc.coords_angstrom[self.frame], self.window.current_bonds,
                        self.calc.atom_ids, reset=False, render=False)
+            scene.show_candidates(self.window.perception.unreported_candidates)
             scene.annotate(self.window.selected, self.window.contacts)
         self.previewing = False
         self.preview.setChecked(False)

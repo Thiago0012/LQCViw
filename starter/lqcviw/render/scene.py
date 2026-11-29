@@ -59,11 +59,15 @@ class Scene:
         self.aromatic_actor = None
         self.periodic_neighbors_actor = None
         self.transition_actor = None
+        self.candidate_actor = None
         self.molecule = None
         self.atom_ids = ()
         self.style = next(iter(STYLES))
 
     def show(self, numbers, positions, bonds, atom_ids, *, reset=True, render=True):
+        if self.candidate_actor is not None:
+            self.renderer.RemoveActor(self.candidate_actor)
+            self.candidate_actor = None
         if self.aromatic_actor is not None:
             self.renderer.RemoveActor(self.aromatic_actor)
             self.aromatic_actor = None
@@ -126,6 +130,14 @@ class Scene:
         if render:
             self.window.Render()
 
+    def show_candidates(self, candidates):
+        if candidates:
+            from .annotations import segments
+
+            self.candidate_actor = segments(((self.positions[i], self.positions[j]) for i,j in candidates),
+                                            (0.38, 0.46, 0.52), dashed=True)
+            self.renderer.AddActor(self.candidate_actor)
+
     def move_positions(self, positions):
         """Update the active molecule while retaining the topology, mapper and camera."""
         if self.molecule is None or np.shape(positions) != np.shape(self.positions):
@@ -143,6 +155,8 @@ class Scene:
         from ..io.xyz import ELEMENTS
 
         self.move_positions(positions)
+        if self.candidate_actor is not None:
+            self.candidate_actor.VisibilityOff()
         for actor in self.extras:
             actor.VisibilityOff()
         if tuple(self.mode_marks) != tuple(selection):

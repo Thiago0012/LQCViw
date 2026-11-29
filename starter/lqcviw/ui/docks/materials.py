@@ -5,11 +5,11 @@ from pathlib import Path
 import numpy as np
 import pyqtgraph as pg
 from PySide6.QtWidgets import (
-    QComboBox, QDoubleSpinBox, QFileDialog, QHBoxLayout, QLabel, QPushButton,
+    QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QPushButton,
     QSpinBox, QVBoxLayout, QWidget,
 )
 
-from ...analysis.crystals import frame_cell, miller_section
+from ...analysis.crystals import frame_cell, miller_section, supercell_size
 from ...io.xyz import ELEMENTS
 
 
@@ -51,7 +51,8 @@ class CrystalPanel(QWidget):
         self.radius = QDoubleSpinBox()
         self.radius.setDecimals(4)
         self.radius.setRange(0.0001, 10000)
-        self.radius.setValue(np.linalg.norm(frame_cell(self.calc, window.frame), axis=1).min() * 0.49)
+        from ...analysis.dynamics import rdf_radius_limit
+        self.radius.setValue(rdf_radius_limit(frame_cell(self.calc, window.frame)) * 0.98)
         self.radius.setSuffix(" Å")
         self.radius.setToolTip("Raio de corte em todos os quadros")
         rdf.addWidget(self.radius)
@@ -65,15 +66,74 @@ class CrystalPanel(QWidget):
         rdf.addWidget(button)
         rdf.addStretch()
         layout.addLayout(rdf)
-        self.requirements = QLabel("A distribuição usa todos os quadros e requer periodicidade tridimensional ortorrômbica.")
+        self.requirements = QLabel("A distribuição usa todos os quadros e requer periodicidade tridimensional. O corte deve caber na esfera de imagem mínima de cada quadro.")
         self.requirements.setWordWrap(True)
         layout.addWidget(self.requirements)
         shell = QPushButton("Coordenação periódica do sítio selecionado…")
         shell.setToolTip("Examina os vizinhos e suas imagens periódicas pelo método geométrico de Hoppe.")
         shell.clicked.connect(self.shell)
-        layout.addWidget(shell)
+        actions = QHBoxLayout()
+        actions.addWidget(shell)
+        self.supercell_button = QPushButton("Construir supercélula…")
+        self.supercell_button.clicked.connect(self.supercell_dialog)
+        actions.addWidget(self.supercell_button)
+        actions.addStretch()
+        layout.addLayout(actions)
         layout.addStretch()
         self.sync_frame(window.frame)
+
+    def supercell_dialog(self):
+        self.window.stop_play()
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Construir supercélula")
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel("Coeficientes dos novos vetores na base (a, b, c) do quadro atual"))
+        grid = QGridLayout()
+        boxes = []
+        for row in range(3):
+            grid.addWidget(QLabel(("a′", "b′", "c′")[row]), row, 0)
+            for col in range(3):
+                box = QSpinBox()
+                box.setRange(-128, 128)
+                box.setValue(2 if col == row else 0)
+                box.setAccessibleName(f"Vetor {row+1}, coeficiente {col+1}")
+                grid.addWidget(box, row, col+1)
+                boxes.append(box)
+        layout.addLayout(grid)
+        summary = QLabel()
+        layout.addWidget(summary)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        buttons.button(QDialogButtonBox.StandardButton.Save).setText("Salvar e abrir…")
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+
+        def matrix():
+            return np.array([box.value() for box in boxes]).reshape(3,3)
+
+        def update_size():
+            try:
+                count = supercell_size(matrix(), len(self.calc.atom_ids))
+            except ValueError as error:
+                summary.setText(str(error))
+                buttons.button(QDialogButtonBox.StandardButton.Save).setEnabled(False)
+            else:
+                summary.setText(f"Quadro {self.window.frame+1} · {count} sítios · {count // len(self.calc.atom_ids)} células")
+                buttons.button(QDialogButtonBox.StandardButton.Save).setEnabled(True)
+
+        for box in boxes:
+            box.valueChanged.connect(update_size)
+        update_size()
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.save_supercell(matrix())
+
+    def save_supercell(self, transform):
+        path, _ = QFileDialog.getSaveFileName(self, "Supercélula do quadro atual", "supercelula.vasp",
+                                                     "VASP (*.vasp);;CIF (*.cif)")
+        if path:
+            destination = Path(path)
+            self.window.start_job(self.calc.source, self.calc, self.window.frame,
+                                  supercell_export=(transform, destination))
 
     def shell(self):
         from PySide6.QtWidgets import QInputDialog

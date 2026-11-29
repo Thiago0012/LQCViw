@@ -73,3 +73,7 @@ G01/A01 consultam pares por quadro, ordens explícitas, valência RDKit, índice
 ## Checkpoint 0.1.0.dev8
 
 ABP no caminho padrão. FCHK, MDL, Mayer ORCA, WBO xTB, Molden restrito e coordenação 3D com imagem periódica. Contatos direcionais e anéis explícitos em V2000. [Evidências e limites](MATRIZ_ABP.md) · [Resultados quantitativos](MELHORIAS-0.1.0.dev8.md)
+
+## Dev9
+
+A dev9 adiciona ECD Gaussian com convenção R(length) reconhecida, DOS por canal de spin, supercélula CIF/POSCAR, RMSD/RMSF/MSD por seleção e entradas moleculares nos formatos descritos no relatório. [Relatório](MELHORIAS-0.1.0.dev9.md)
