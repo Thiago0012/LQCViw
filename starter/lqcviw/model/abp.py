@@ -133,6 +133,11 @@ class Perception:
     geometry: GeometricPairs | None = None
     periodic_images: tuple = ()
     unreported_candidates: tuple = ()
+    shared_ligands: tuple = ()
+
+    @property
+    def display_candidates(self):
+        return self.unreported_candidates + tuple((a, b) for a, b, _ in self.shared_ligands)
 
 
 def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progress=None):
@@ -183,8 +188,14 @@ def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progres
         return Perception(pairs, method, origin, unreported_candidates=candidates)
     geometry = adaptive_pairs(calc.atomic_numbers, calc.coords_angstrom[frame], include_prior=True,
                               pair_limits=pair_limits, cancel=cancel, progress=progress)
-    return Perception(geometry.connected(), "geometry",
-                      "ABP-G1 · intervalos calibrados por elementos e extrapolação por raios", geometry)
+    pairs = geometry.connected()
+    origin = "ABP-G1 · intervalos calibrados por elementos e extrapolação por raios"
+    if mode == "auto":
+        pairs, ambiguous = bridged_centers(calc.atomic_numbers, pairs, pair_limits)
+        if ambiguous:
+            return Perception(pairs, "geometry", origin + " · centros com ligantes compartilhados",
+                              geometry, shared_ligands=ambiguous)
+    return Perception(pairs, "geometry", origin, geometry)
 
 
 def electronic_pairs(calc, frame):
@@ -197,6 +208,38 @@ def electronic_pairs(calc, frame):
 
 
 _TRANSITION_METALS = frozenset((*range(21,31), *range(39,49), *range(72,81), *range(104,113)))
+
+
+def bridged_centers(numbers, pairs, pair_limits=None):
+    """Flag direct metal contacts indistinguishable from ligand-bridged proximity by distance alone."""
+    metals = _TRANSITION_METALS | {4, 12, 20, 38, 56, 88}
+    metal_sites = np.isin(numbers, list(metals))
+    if not len(pairs) or np.count_nonzero(metal_sites) < 2:
+        return pairs, ()
+    left, right = pairs.T
+    both = np.flatnonzero(metal_sites[left] & metal_sites[right])
+    if not len(both):
+        return pairs, ()
+    # Common N/O/halide, P/S/Se donor sites are evidence for a possible bridge.
+    # A direct electronic interaction can coexist; leave its existence unresolved.
+    donor = np.isin(numbers, [7, 8, 9, 15, 16, 17, 34, 35, 53])
+    from collections import defaultdict
+    attached = defaultdict(set)
+    for a, b in pairs[metal_sites[left] & donor[right]]:
+        attached[a].add(int(b))
+    for a, b in pairs[metal_sites[right] & donor[left]]:
+        attached[b].add(int(a))
+    keep = np.ones(len(pairs), dtype=bool)
+    uncertain = []
+    for index in both:
+        a, b = pairs[index]
+        if pair_limits and tuple(sorted((numbers[a], numbers[b]))) in pair_limits:
+            continue
+        shared = attached[a] & attached[b]
+        if shared:
+            keep[index] = False
+            uncertain.append((int(a), int(b), tuple(sorted(shared))))
+    return pairs[keep], tuple(uncertain)
 
 
 def geometric_environment(a, b):
@@ -230,6 +273,12 @@ def pair_report(calc, frame, mode="auto"):
         result.append(item)
     report = {"frame": frame+1, "method": decision.method, "origin": decision.origin,
             "electronic_print_threshold": electronic["threshold"] if electronic else None, "pairs": result}
+    if decision.shared_ligands:
+        report["metal_contacts"] = [
+            {"atom_ids": [a+1, b+1], "possible_bridge_ids": [i+1 for i in donors],
+             "distance_angstrom": float(np.linalg.norm(xyz[a] - xyz[b])),
+             "direct_bond": None, "origin": "proximidade geométrica com ligante compartilhado"}
+            for a, b, donors in decision.shared_ligands]
     if decision.unreported_candidates:
         report["unreported_candidates"] = [
             {"atom_ids": [i+1, j+1], "distance_angstrom": float(np.linalg.norm(xyz[i]-xyz[j])),

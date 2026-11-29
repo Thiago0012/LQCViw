@@ -364,3 +364,48 @@ def test_ccd_reference_is_preserved_and_distance_benchmark_is_reproducible():
                                                     include_prior=True).connected()))
             totals.update(tp=len(reference & inferred), fp=len(inferred-reference), fn=len(reference-inferred))
         assert (totals["tp"],totals["fp"],totals["fn"]) == expected
+
+
+def test_inorganic_bridge_in_default_scene_and_export(tmp_path, desktop_settings):
+    from pathlib import Path
+    from time import monotonic
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    from lqcviw.io.registry import load
+    from lqcviw.io.input_writer import write_xyz
+    from lqcviw.model.abp import perceive, pair_report
+
+    source = Path(__file__).parents[2] / "benchmarks/data/ccd/external/OEX_ideal.sdf"
+    explicit = load(source)
+    assert perceive(explicit, 0).method == "explicit"
+    xyz = tmp_path / "apenas-coordenadas.xyz"
+    write_xyz(xyz, explicit, 0)
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+    try:
+        window.show_file(xyz)
+        deadline = monotonic() + 15
+        while window.jobs and monotonic() < deadline:
+            QTest.qWait(15)
+        decision = window.perception
+        assert decision.shared_ligands and window.viewer.scene.candidate_actor is not None
+        reference = {tuple(sorted(row[:2])) for row in explicit.bonds}
+        raw = set(map(tuple, perceive(window.calculation, 0, mode="geometry").pairs))
+        rendered = set(map(tuple, decision.pairs))
+        assert raw - rendered == {(a,b) for a,b,_ in decision.shared_ligands}
+        assert not ((raw - rendered) & reference)
+        report = pair_report(window.calculation, 0)
+        assert all(row["direct_bond"] is None and row["possible_bridge_ids"] for row in report["metal_contacts"])
+        window.show_bonds()
+        panel = window.bond_panel
+        panel.sources.setCurrentIndex(panel.sources.findData("pontes"))
+        panel.pick(panel.model.index(0, 0))
+        assert "ponte" in panel.note.text() and len(window.selected) == 2
+        csv = tmp_path / "centros.csv"
+        panel.export_to(csv)
+        assert "ligantes em ponte" in csv.read_text()
+    finally:
+        window.close()
+        app.processEvents()

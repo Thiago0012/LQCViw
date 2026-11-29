@@ -1775,7 +1775,7 @@ class Window(QMainWindow):
                 reset=is_new,
                 render=False,
             )
-            self.viewer.scene.show_candidates(job.perception.unreported_candidates)
+            self.viewer.scene.show_candidates(job.perception.display_candidates)
             if job.perception.periodic_images:
                 from ..render.annotations import segments
 
