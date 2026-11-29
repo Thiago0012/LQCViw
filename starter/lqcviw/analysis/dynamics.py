@@ -168,14 +168,42 @@ def velocity_autocorrelation(calc, atom_ids, *, cancel=None, progress=None):
         raise ValueError("A trajetória excede o limite de memória por série da VACF.")
     batch = max(1, 16_000_000 // (48 * length))
     power = np.zeros(length // 2 + 1)
+    continuous = calc.metadata.get("unwrapped") or not any(calc.metadata.get("pbc", []))
+    if continuous:
+        position_power = np.zeros_like(power)
+        square_sum = np.zeros(n)
     for start in range(0, len(ids), batch):
         if cancel:
             cancel.check()
-        values = velocities[:, ids[start:start+batch]-1, :]
+        indices = ids[start:start+batch]-1
+        values = velocities[:, indices, :]
         spectrum = rfft(values, n=length, axis=0)
         power += np.sum(spectrum.real**2 + spectrum.imag**2, axis=(1, 2))
+        del spectrum
+        if continuous:
+            xyz = calc.coords_angstrom[:, indices, :] - calc.coords_angstrom[0, indices, :]
+            square_sum += np.sum(xyz**2, axis=(1, 2))
+            transform = rfft(xyz, n=length, axis=0)
+            position_power += np.sum(transform.real**2 + transform.imag**2, axis=(1, 2))
+            del transform
         if progress:
             progress(min(1., (start+batch)/len(ids)))
     origins = np.arange(n, 0, -1)
     vacf = irfft(power, n=length)[:n] / (origins * len(ids))
-    return {"ids": ids, "lag_ps": np.arange(n) * dt[0], "origins": origins, "values": vacf}
+    from scipy.integrate import cumulative_trapezoid
+    lags = np.arange(n) * dt[0]
+    # In 3D, the trace of the self-diffusion tensor divided by 3.
+    running = cumulative_trapezoid(vacf, x=lags, initial=0.) / 3
+    result = {"ids": ids, "lag_ps": lags, "origins": origins, "values": vacf, "running_gk": running}
+    if continuous:
+        # Sum both endpoints of each squared displacement, then subtract the cross term.
+        prefix = np.r_[0., np.cumsum(square_sum)]
+        endpoints = prefix[n - np.arange(n)] + (prefix[n] - prefix[:n])
+        cross = irfft(position_power, n=length)[:n]
+        total = endpoints - 2 * cross
+        tolerance = (8 * n * np.finfo(float).eps) * prefix[-1]
+        if np.any(total < -tolerance):
+            raise ValueError("Precisão numérica insuficiente para o MSD por FFT.")
+        total[0] = 0.
+        result["msd_multi"] = np.maximum(0., total) / (len(ids) * origins)
+    return result

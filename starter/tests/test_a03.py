@@ -118,6 +118,13 @@ def test_lammps_atom_identity_images_and_velocity_conventions(tmp_path):
     np.testing.assert_allclose(calc.coords_angstrom[-1], [[12.9, 2, 3], [7, 6.45, 6]], atol=1e-8)
     result = velocity_autocorrelation(calc, calc.atom_ids)
     np.testing.assert_allclose(result["values"], 250.)
+    np.testing.assert_allclose(result["running_gk"], 250 * result["lag_ps"] / 3)
+    np.testing.assert_allclose(result["msd_multi"], 250 * result["lag_ps"]**2, atol=1e-10)
+    coords = np.random.default_rng(112).normal(size=calc.coords_angstrom.shape)
+    from dataclasses import replace
+    mixed = velocity_autocorrelation(replace(calc, coords_angstrom=coords), [1, 2])
+    expected_msd = [np.mean(np.sum((coords[k:]-coords[:len(coords)-k])**2, axis=2)) for k in range(len(coords))]
+    np.testing.assert_allclose(mixed["msd_multi"], expected_msd, atol=1e-12)
     assert list(result["origins"]) == list(range(10, 0, -1))
 
     # Reorder same-element rows, use noncontiguous output IDs and real (fs) units.
@@ -140,7 +147,6 @@ def test_lammps_atom_identity_images_and_velocity_conventions(tmp_path):
     np.testing.assert_allclose(reordered.coords_angstrom, calc.coords_angstrom)
     np.testing.assert_allclose(reordered.velocities_angstrom_per_ps, calc.velocities_angstrom_per_ps)
     np.testing.assert_allclose(reordered.metadata["frame_times_ps"], calc.metadata["frame_times_ps"])
-    from dataclasses import replace
     nonuniform = replace(calc, metadata={**calc.metadata, "frame_times_ps": [0.] + [1.] * 9})
     with pytest.raises(ValueError, match="uniformemente"):
         velocity_autocorrelation(nonuniform, [1])
@@ -195,6 +201,9 @@ def test_lammps_desktop_lag_to_frame_and_export(tmp_path, desktop_settings, monk
         panel.origin.setValue(3)
         wait()
         assert w.frame == 6 and "3 → 7" in panel.note.text()
+        panel.observable.setCurrentText("Integral de Green–Kubo (3D)")
+        np.testing.assert_allclose(panel.curve.getData()[1], 100 * panel.data["lag_ps"] / 3)
+        panel.observable.setCurrentText("MSD com múltiplas origens")
         output = tmp_path / "vacf.csv"
         monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(output), ""))
         panel.save()
@@ -202,6 +211,8 @@ def test_lammps_desktop_lag_to_frame_and_export(tmp_path, desktop_settings, monk
             rows = list(csv.DictReader(stream))
         assert rows[4]["ids_lammps"] == "2" and int(rows[4]["origens"]) == 6
         assert float(rows[4]["vacf_A2_ps2"]) == pytest.approx(100.)
+        assert float(rows[4]["integral_GK_3D_A2_ps"]) == pytest.approx(100 * .02 / 3)
+        assert float(rows[4]["msd_multiorigem_A2"]) == pytest.approx(.04)
     finally:
         w.close()
         app.processEvents()

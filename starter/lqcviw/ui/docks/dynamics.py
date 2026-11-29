@@ -139,11 +139,17 @@ class VelocityCorrelation(QWidget):
         self.lag = 0
         layout = QVBoxLayout(self)
         self.plot = pg.PlotWidget(background="w")
-        self.plot.setLabel("left", "Autocorrelação de velocidade", units="Å²/ps²")
+        self.series = {"VACF": ("values", "Å²/ps²"),
+                       "Integral de Green–Kubo (3D)": ("running_gk", "Å²/ps")}
+        if "msd_multi" in data:
+            self.series["MSD com múltiplas origens"] = ("msd_multi", "Å²")
+        self.observable = QComboBox()
+        self.observable.addItems(self.series)
+        layout.addWidget(self.observable)
         self.plot.setLabel("bottom", "Defasagem", units="ps")
         for side in ("left", "bottom"):
             self.plot.getAxis(side).enableAutoSIPrefix(False)
-        self.plot.plot(data["lag_ps"], data["values"], pen=pg.mkPen("#255f80", width=2))
+        self.curve = self.plot.plot(pen=pg.mkPen("#255f80", width=2))
         self.cursor = self.plot.addLine(x=0, pen=pg.mkPen("#b56426"))
         self.plot.scene().sigMouseClicked.connect(self.clicked)
         layout.addWidget(self.plot, 1)
@@ -159,7 +165,16 @@ class VelocityCorrelation(QWidget):
         export.clicked.connect(self.save)
         row.addWidget(export)
         layout.addLayout(row)
-        self.note.setText(f"{len(data['ids'])} átomos · média sobre todas as origens")
+        self.observable.currentTextChanged.connect(self.draw)
+        self.draw(self.observable.currentText())
+
+    def draw(self, label):
+        key, unit = self.series[label]
+        self.plot.setLabel("left", label, units=unit)
+        self.curve.setData(self.data["lag_ps"], self.data[key])
+        self.plot.enableAutoRange()
+        self.note.setText("Integral até a defasagem indicada · verifique equilíbrio, deriva e platô."
+                          if key == "running_gk" else f"{len(self.data['ids'])} átomos · média sobre todas as origens")
 
     def clicked(self, event):
         from PySide6.QtCore import Qt
@@ -190,10 +205,14 @@ class VelocityCorrelation(QWidget):
                     raise ValueError("Escolha um destino diferente da trajetória.")
                 with Path(path).open("w", encoding="utf-8", newline="") as stream:
                     out = csv.writer(stream)
-                    out.writerow(["arquivo", "ids_lammps", "lag_ps", "origens", "vacf_A2_ps2"])
+                    has_msd = "msd_multi" in self.data
+                    out.writerow(["arquivo", "ids_lammps", "lag_ps", "origens", "vacf_A2_ps2", "integral_GK_3D_A2_ps"]
+                                 + (["msd_multiorigem_A2"] if has_msd else []))
                     original_ids = self.calc.metadata["lammps_atom_ids"]
                     selection = " ".join(str(original_ids[i-1]) for i in self.data["ids"])
-                    for lag, origins, value in zip(self.data["lag_ps"], self.data["origins"], self.data["values"]):
-                        out.writerow([Path(self.calc.source).name, selection, lag, origins, value])
+                    for i, lag in enumerate(self.data["lag_ps"]):
+                        out.writerow([Path(self.calc.source).name, selection, lag, self.data["origins"][i],
+                                      self.data["values"][i], self.data["running_gk"][i]]
+                                     + ([self.data["msd_multi"][i]] if has_msd else []))
             except (ValueError, OSError) as error:
                 self.note.setText(str(error))
