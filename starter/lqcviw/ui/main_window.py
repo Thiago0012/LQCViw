@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QInputDialog,
     QSlider,
+    QSplitter,
     QToolBar,
     QToolButton,
     QWidget,
@@ -71,6 +72,8 @@ class LoadJob(QRunnable):
         self.pair_limits = {}
         self.population_file = None
         self.valence_charge = None
+        self.displacements = None
+        self.supercell_export = None
         self.periodic_site = None
         self.rdf = None
         self.profile = None
@@ -106,6 +109,20 @@ class LoadJob(QRunnable):
                 result = perceive_bond_orders(self.calculation, self.frame, self.valence_charge)
                 self.cancel.check()
                 self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.displacements is not None:
+                from ..analysis.dynamics import trajectory_displacements
+
+                result = trajectory_displacements(self.calculation, **self.displacements, cancel=self.cancel,
+                                                  progress=lambda f: self.report(0, 100, f))
+                self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.supercell_export is not None:
+                from ..analysis.crystals import export_supercell
+
+                path = export_supercell(self.calculation, self.frame, *self.supercell_export,
+                                        cancel=self.cancel, progress=lambda f: self.report(0, 100, f))
+                self.signals.finished.emit(self.ticket, path, "")
                 return
             if self.periodic_site is not None:
                 from ..analysis.crystals import periodic_shell
@@ -251,7 +268,10 @@ class Window(QMainWindow):
         self.tools_button.setMenu(self.context_tools)
         heading.addWidget(self.tools_button)
         body.addWidget(self.document_bar)
-        body.addWidget(self.viewer, 1)
+        self.view_split = QSplitter(Qt.Orientation.Horizontal)
+        self.view_split.addWidget(self.viewer)
+        self.reference_view = None
+        body.addWidget(self.view_split, 1)
         self.setCentralWidget(central)
         self.viewer.picked.connect(self.pick_atom)
         self.explorer = Explorer()
@@ -375,6 +395,7 @@ class Window(QMainWindow):
     def _menus(self):
         names = ("Editor", "Arquivos", "Visualizador", "Análise", "Ferramentas", "Ajuda")
         menus = {name: self.menuBar().addMenu(name) for name in names}
+        menus["Editor"].addAction("Construção molecular…", self.open_builder, "Ctrl+B")
         menus["Editor"].addAction("Limpar seleção", self.clear_selection, "Esc")
         menus["Editor"].addAction("Editar coordenadas do átomo…", self.edit_atom)
         menus["Editor"].addAction("Desfazer edição", self.undo_edit, "Ctrl+Z")
@@ -395,6 +416,7 @@ class Window(QMainWindow):
         for dock in self.findChildren(QDockWidget):
             view.addAction(dock.toggleViewAction())
         view.addAction("Ampliar área 3D", self.toggle_canvas, "F11")
+        view.addAction("Fixar quadro em segundo visualizador", self.pin_reference)
         view.addAction("Enquadrar", self.reset_camera, "Home")
         view.addAction("Orientar pelo plano médio", self.orient_plane)
         self.transition_action = QAction("Mostrar conectividade geométrica contínua", self, checkable=True)
@@ -421,6 +443,7 @@ class Window(QMainWindow):
         materials = self.analysis_menu.addMenu("Materiais e dinâmica")
         geometry.addAction("Inspecionar ligações e ordens", self.show_bonds)
         materials.addAction("Célula, planos de Miller e distribuição radial", self.show_crystal)
+        self.displacements_action = materials.addAction("Deslocamentos e flutuações…", self.show_displacements)
         geometry.addAction("Medir seleção (2 a 4 átomos)", self.measure)
         spectra.addAction("Frequências e modos normais", self.select_mode)
         spectra.addAction("Encerrar animação", self.stop_mode)
@@ -436,7 +459,7 @@ class Window(QMainWindow):
         fields.addAction("Calcular índices de Mayer e Wiberg de Molden…", self.molden_indices)
         reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
         fields.addAction("Isosuperfície CUBE…", self.show_cube)
-        for kind in ("IR", "Raman", "UV-vis"):
+        for kind in ("IR", "Raman", "UV-vis", "ECD"):
             spectra.addAction(
                 f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind)
             )
@@ -508,11 +531,12 @@ class Window(QMainWindow):
             self.toolbar_actions[key].setEnabled(calc is not None)
         self.toolbar_actions["surface"].setEnabled(calc is not None and calc.volume is not None)
         self.toolbar_actions["spectrum"].setEnabled(
-            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs"))
+            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs", "etrotats"))
         )
         self.toolbar_actions["orbital"].setEnabled(calc is not None and "moenergies" in calc.properties)
         moving = calc is not None and len(calc.coords_angstrom) > 1
         self.toolbar_actions["play"].setEnabled(moving)
+        self.displacements_action.setEnabled(moving)
         self.transition_action.setEnabled(bool(moving and self.perception and self.perception.geometry is not None))
         self.hysteresis_action.setEnabled(self.transition_action.isEnabled())
         for button in self.track_controls:
@@ -529,11 +553,13 @@ class Window(QMainWindow):
         meta = calc.metadata
         menu.addAction("Ligações e ordens", self.show_bonds)
         menu.addAction("Propriedades do cálculo", lambda: self.open_analysis(("summary", None)))
+        if len(calc.coords_angstrom) > 1:
+            menu.addAction("Deslocamentos e flutuações…", self.show_displacements)
         if len(calc.coords_angstrom) > 1 or meta.get("orca_irc_profile"):
             menu.addAction("Trajetória e mecanismos", self.show_reaction if meta.get("orca_irc_profile") else self.show_track)
         if "vibfreqs" in props:
             menu.addAction("Frequências e modos normais", self.select_mode)
-        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs")):
+        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats")):
             if prop in props:
                 menu.addAction("Espectro " + kind, lambda checked=False, k=kind: self.open_analysis(("spectrum", k)))
         if "moenergies" in props:
@@ -574,7 +600,7 @@ class Window(QMainWindow):
     def choose_spectrum(self):
         available = [
             kind
-            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"))
+            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"))
             if key in self.calculation.properties
         ]
         if len(available) == 1:
@@ -815,6 +841,45 @@ class Window(QMainWindow):
             else:
                 self.statusBar().showMessage(f"Arquivo salvo: {Path(path).name}")
 
+    def pin_reference(self):
+        if self.calculation is None or self.jobs:
+            self.statusBar().showMessage("Abra uma molécula antes de fixar uma referência.")
+            return
+        if any(self.calculation.metadata.get("pbc", ())):
+            self.statusBar().showMessage("O comparador usa estruturas moleculares sem periodicidade.")
+            return
+        from .docks.reference import ReferenceView
+        self.close_reference()
+        self.reference_view = ReferenceView(self)
+        self.view_split.addWidget(self.reference_view)
+        self.view_split.setSizes([max(1,self.view_split.width()//2)]*2)
+        self.reference_view.viewer.Initialize()
+
+    def close_reference(self):
+        if self.reference_view is not None:
+            ref = self.reference_view
+            self.reference_view = None
+            ref.viewer.Finalize()
+            ref.hide()
+            ref.deleteLater()
+
+    def open_builder(self):
+        if self.jobs:
+            self.statusBar().showMessage("Aguarde a leitura da estrutura.")
+            return
+        from .docks.builder import Builder
+        self.stop_play()
+        try:
+            dialog = Builder(self)
+        except ValueError as error:
+            self.statusBar().showMessage(str(error))
+            return
+        if dialog.exec():
+            self.undo_state = (self.calculation, self.frame) if self.calculation is not None else None
+            self.redo_state = None
+            self.start_job(dialog.edited.source, dialog.edited, 0)
+        dialog.deleteLater()
+
     def edit_atom(self):
         if len(self.selected) != 1:
             self.statusBar().showMessage("Selecione um átomo para editar.")
@@ -966,6 +1031,10 @@ class Window(QMainWindow):
         else:
             self.results.setCurrentWidget(self.bond_panel)
             self.analysis_dock.show()
+
+    def show_displacements(self):
+        from .docks.dynamics import choose_displacements
+        choose_displacements(self)
 
     def show_crystal(self):
         if self.calculation is None or self.calculation.metadata.get("pbc") != [True] * 3:
@@ -1350,6 +1419,8 @@ class Window(QMainWindow):
         tree_action=None,
         rdf=None,
         periodic_site=None,
+        supercell_export=None,
+        displacements=None,
         valence_charge=None,
         population_file=None,
         pair_limits=None,
@@ -1376,6 +1447,8 @@ class Window(QMainWindow):
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
         job.population_file = population_file
         job.valence_charge = valence_charge
+        job.displacements = displacements
+        job.supercell_export = supercell_export
         job.periodic_site = periodic_site
         job.rdf = rdf
         job.tree_action = tree_action
@@ -1430,6 +1503,15 @@ class Window(QMainWindow):
             if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:
                 self.bond_panel.accept_valence(result)
                 self.statusBar().showMessage("Ordens de valência atribuídas ao quadro atual.")
+            return
+        if job and job.displacements is not None:
+            from .docks.dynamics import Displacements
+
+            self.set_analysis("Deslocamentos", Displacements(self, result))
+            self.statusBar().showMessage("Deslocamentos e flutuações calculados sobre os quadros.")
+            return
+        if job and job.supercell_export is not None:
+            self.show_file(result)
             return
         if job and job.periodic_site is not None:
             from .docks.materials import CoordinationPanel
@@ -1498,7 +1580,7 @@ class Window(QMainWindow):
 
             if self.bond_panel is not None:
                 self.bond_panel.clear_preview(restore=False)
-            self.viewer.scene.mdl_aromatic = calculation.engine == "MDL V2000"
+            self.viewer.scene.mdl_aromatic = calculation.engine == "MDL V2000" or calculation.metadata.get("mdl_aromatic", False)
             self.viewer.scene.set_cell(frame_cell(calculation, frame))
             geom = job.perception.geometry
             if is_new:
@@ -1537,6 +1619,7 @@ class Window(QMainWindow):
                 reset=is_new,
                 render=False,
             )
+            self.viewer.scene.show_candidates(job.perception.unreported_candidates)
             if job.perception.periodic_images:
                 from ..render.annotations import segments
 
@@ -1575,6 +1658,8 @@ class Window(QMainWindow):
         self.perception_mode = job.perception_mode
         self.pair_limits = job.pair_limits
         self.calculation, self.frame, self.current_bonds, self.contacts = calculation, frame, bonds, contacts
+        if self.reference_view is not None:
+            self.reference_view.update_mobile()
         self.sync_controls()
         self.sync_slider()
         self.describe()
@@ -1681,5 +1766,6 @@ class Window(QMainWindow):
         for job in self.jobs.values():
             job.cancel.cancel()
         self.pool.clear()
+        self.close_reference()
         self.viewer.Finalize()
         super().closeEvent(event)

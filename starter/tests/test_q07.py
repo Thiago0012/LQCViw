@@ -109,3 +109,63 @@ def test_molden_mep_matches_nuclear_and_electronic_integrals(tmp_path, capsys):
     with pytest.raises(SystemExit) as error:
         main([str(dest), "--nci-density", "--output", str(tmp_path / "invalid.csv")])
     assert error.value.code == 2 and "densidade eletrônica total" in capsys.readouterr().err
+
+
+def test_orbital_dos_spin_selection_and_export(corpus, tmp_path, desktop_settings, monkeypatch):
+    import csv
+    from time import monotonic, sleep
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QFileDialog
+    from lqcviw.gui import Window
+
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    source = corpus / "Gaussian/basicGaussian09/dvb_un_sp.log"
+    window.show()
+    try:
+        window.show_file(source)
+        end = monotonic() + 60
+        while window.jobs and monotonic() < end:
+            app.processEvents()
+            sleep(.01)
+        assert window.calculation and not window.jobs, window.statusBar().currentMessage()
+        window.show_orbitals()
+        panel = window.results.currentWidget()
+        panel.tabs.setCurrentIndex(1)
+        panel.width.setValue(.8)
+        assert len(panel.curves) == 2
+        for values, levels in zip(panel.density, panel.energies):
+            integral = np.sum(np.diff(panel.grid) * (values[1:] + values[:-1]) / 2)
+            assert integral == pytest.approx(len(levels), abs=1e-7)
+        beta = panel.energies[1]
+        homo = window.calculation.properties["homos"]["value"][1]
+        panel.select(1, homo)
+        assert "HOMO" in panel.note.text()
+        assert panel.cursor.value() == pytest.approx(beta[homo])
+        assert panel.table.currentIndex().row() == len(panel.energies[0]) + homo
+
+        target = homo+1
+        energy = beta[target]
+        view = panel.dos_plot.getViewBox()
+        # Narrow the actual plot to the frontier so adjacent eigenvalues are screen-resolved.
+        panel.dos_plot.setXRange(energy-.4, energy+.4, padding=0)
+        panel.dos_plot.setYRange(0,3,padding=0)
+        window.analysis_dock.resize(1000,340)
+        QTest.qWait(80)
+        from PySide6.QtCore import QPointF
+        pixel = panel.dos_plot.mapFromScene(view.mapViewToScene(QPointF(energy, 1)))
+        QTest.mouseClick(panel.dos_plot.viewport(), Qt.MouseButton.LeftButton, pos=pixel)
+        assert panel.selection == (1,target)
+        assert "LUMO" in panel.note.text()
+        path = tmp_path / "orbital-dos.csv"
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(path),""))
+        panel.export.click()
+        with path.open() as stream:
+            first = next(csv.DictReader(stream))
+        assert first["arquivo"] == source.name
+        assert first["origem"] == "cclib:moenergies" and float(first["FWHM_eV"]) == .8
+        assert float(first["DOS_β_orbitais_por_eV"]) == pytest.approx(panel.density[1,0])
+    finally:
+        window.close()
+        app.processEvents()

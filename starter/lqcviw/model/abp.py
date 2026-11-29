@@ -132,6 +132,7 @@ class Perception:
     origin: str
     geometry: GeometricPairs | None = None
     periodic_images: tuple = ()
+    unreported_candidates: tuple = ()
 
 
 def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progress=None):
@@ -168,7 +169,18 @@ def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progres
     if electronic and mode == "auto" and not pair_limits:
         # Preserve the printed index in its own table. A cylinder denotes a reported pair.
         pairs = np.array([(a, b) for a, b, _ in electronic["pairs"]], dtype=np.intp)
-        return Perception(pairs, method, f"{title} · pares impressos, limite {electronic['threshold']:g}")
+        origin = f"{title} · pares impressos, limite {electronic['threshold']:g}"
+        # The cutoff censors the electronic evidence. Keep geometry-only candidates separate.
+        try:
+            estimates = adaptive_pairs(calc.atomic_numbers, calc.coords_angstrom[frame],
+                                       include_prior=True, cancel=cancel, progress=progress)
+        except ValueError as exc:
+            return Perception(pairs, method, f"{origin} · avaliação geométrica indisponível ({exc})")
+        printed = {tuple(sorted((a,b))) for a,b in pairs}
+        candidates = tuple((int(a),int(b)) for a,b in estimates.connected() if (a,b) not in printed)
+        if candidates:
+            origin += f" · {len(candidates)} candidatos geométricos sem índice impresso"
+        return Perception(pairs, method, origin, unreported_candidates=candidates)
     geometry = adaptive_pairs(calc.atomic_numbers, calc.coords_angstrom[frame], include_prior=True,
                               pair_limits=pair_limits, cancel=cancel, progress=progress)
     return Perception(geometry.connected(), "geometry",
@@ -218,6 +230,12 @@ def pair_report(calc, frame, mode="auto"):
         result.append(item)
     report = {"frame": frame+1, "method": decision.method, "origin": decision.origin,
             "electronic_print_threshold": electronic["threshold"] if electronic else None, "pairs": result}
+    if decision.unreported_candidates:
+        report["unreported_candidates"] = [
+            {"atom_ids": [i+1, j+1], "distance_angstrom": float(np.linalg.norm(xyz[i]-xyz[j])),
+             "origin": "ABP-G1" if tuple(sorted(calc.atomic_numbers[[i,j]])) in PAIR_EVIDENCE else "extrapolated radii",
+             "electronic_index": None}
+            for i,j in decision.unreported_candidates]
     if decision.method == "periodic":
         report["periodic_neighbors"] = [
             {"atom_ids": [i+1, j+1], "image": shift, "distance_angstrom": d, "hoppe_weight": weight}

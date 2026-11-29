@@ -462,3 +462,35 @@ def test_mep_from_molden_menu_to_rendered_isosurfaces(corpus, tmp_path, desktop_
     finally:
         window.close()
         app.processEvents()
+
+
+def test_two_viewers_keep_reference_and_export_aligned_displacements(tmp_path, desktop_settings):
+    import csv
+    import numpy as np
+    from time import monotonic
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    app=QApplication.instance() or QApplication([])
+    w=Window();w.show()
+    def wait():
+        end=monotonic()+15
+        while w.jobs and monotonic()<end:QTest.qWait(15)
+        assert not w.jobs
+    try:
+        path=tmp_path/"traj.xyz"
+        path.write_text("2\nquadro A\nH 0 0 0\nH .74 0 0\n2\nquadro B\nH 1 0 0\nH 2 0 0\n")
+        w.show_file(path);wait()
+        w.pin_reference();ref=w.reference_view
+        w.go_frame(0);wait()
+        assert ref.frame==1 and ref.viewer.scene.molecule.GetNumberOfAtoms()==2
+        ref.select_reference(2)
+        assert w.selected==[2]
+        ref.save(tmp_path/"delta.csv")
+        with (tmp_path/"delta.csv").open() as stream:rows=list(csv.DictReader(stream))
+        assert [r["quadro_referência"] for r in rows]==["2","2"]
+        np.testing.assert_allclose([float(r["deslocamento_Å"]) for r in rows],[.13,.13])
+        w.close_reference()
+        assert w.reference_view is None
+    finally:
+        w.close();app.processEvents()

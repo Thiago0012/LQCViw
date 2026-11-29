@@ -228,7 +228,13 @@ def test_default_connectivity_api_and_electronic_scene(tmp_path, corpus, desktop
         wait()
         assert w.perception.method == "mayer"
         assert w.viewer.scene.molecule.GetNumberOfBonds() == 1
+        assert w.viewer.scene.candidate_actor.GetMapper().GetInput().GetNumberOfLines() > 0
         w.show_bonds()
+        panel = w.bond_panel
+        panel.sources.setCurrentIndex(panel.sources.findData("candidatos"))
+        assert panel.model.rowCount() == 1 and panel.model.values(0)[3] is None
+        panel.export_to(tmp_path/"unreported.csv")
+        assert "sem índice eletrônico" in (tmp_path/"unreported.csv").read_text()
         w.bond_panel.change_method(w.bond_panel.method.findData("geometry"))
         wait()
         assert w.viewer.scene.molecule.GetNumberOfBonds() == 2

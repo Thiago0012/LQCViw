@@ -53,7 +53,7 @@ def main(argv=None):
         "--rdf",
         nargs=3,
         metavar=("ESPÉCIE_A", "ESPÉCIE_B", "RAIO_Å"),
-        help="g_AB(r) em célula ortorrômbica 3D periódica",
+        help="g_AB(r) em célula periódica 3D, inclusive triclínica",
     )
     parser.add_argument("--bins", type=int, help="número de intervalos de --rdf (padrão 80)")
     actions.add_argument(

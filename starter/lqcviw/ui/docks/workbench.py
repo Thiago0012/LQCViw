@@ -144,7 +144,7 @@ class Explorer(QWidget):
             ):
                 if key in props:
                     tool(title, "thermo", key, thermo)
-        for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs")):
+        for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats")):
             if key in props:
                 tool("Espectro " + kind, "spectrum", kind)
         if rows and any(row.get("energy_Eh") is not None for row in rows):

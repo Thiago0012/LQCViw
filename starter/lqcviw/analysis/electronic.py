@@ -124,3 +124,36 @@ def integrate_density(grid, *, signed=False):
     for _ in range(3):
         values = values[..., 1:-1].sum(axis=-1) + (values[..., 0] + values[..., -1]) / 2
     return float(values * abs(np.linalg.det(grid.axes_angstrom / BOHR_ANGSTROM)))
+
+
+def molecular_dos(energies, fwhm):
+    """Unit-area Gaussian per reported orbital (not weighted by spin or occupancy).
+
+    Each channel uses the same eV grid. Restrict evaluation to eight standard
+    deviations around each eigenvalue, keeping work proportional to the number
+    of reported levels rather than their full spectral span times level count.
+    """
+    if not np.isfinite(fwhm) or fwhm <= 0:
+        raise ValueError("A largura FWHM deve ser positiva e finita.")
+    channels = [np.asarray(values, dtype=float) for values in energies]
+    if not 1 <= len(channels) <= 2 or any(values.ndim != 1 for values in channels):
+        raise ValueError("Esperado um ou dois canais de energias orbitais.")
+    channels = [values[np.isfinite(values)] for values in channels]
+    if not all(len(values) for values in channels):
+        raise ValueError("Há um canal sem energias orbitais disponíveis.")
+    sigma = fwhm / np.sqrt(8 * np.log(2))
+    lo = min(values.min() for values in channels) - 8 * sigma
+    hi = max(values.max() for values in channels) + 8 * sigma
+    intervals = int(np.ceil((hi - lo) / (sigma / 10)))
+    if intervals > 250_000:
+        raise ValueError("Aumente a largura FWHM para resolver toda a faixa na grade de 250.000 pontos.")
+    grid = np.linspace(lo, hi, intervals + 1)
+    density = np.zeros((len(channels), len(grid)))
+    for levels, result in zip(channels, density):
+        left = np.searchsorted(grid, levels - 8 * sigma)
+        right = np.searchsorted(grid, levels + 8 * sigma, side="right")
+        for energy, start, stop in zip(levels, left, right):
+            scaled = (grid[start:stop] - energy) / sigma
+            result[start:stop] += np.exp(-0.5 * scaled**2)
+    density /= sigma * np.sqrt(2 * np.pi)
+    return grid, density

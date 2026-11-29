@@ -45,6 +45,7 @@ class _ProgressStream:
         self.lines = 0
         self.last = 0.0
         self.engine_starts = 0
+        self.ecd_length_tables = 0
         self.standard_orientation = False
         self.irc = False
         self.mayer = False
@@ -61,6 +62,7 @@ class _ProgressStream:
         pos = self.source.seek(*args)
         if pos == 0:
             self.engine_starts = 0
+            self.ecd_length_tables = 0
             self.internal_steps.clear()
             self.irc_points_printed = 0
         return pos
@@ -72,6 +74,8 @@ class _ProgressStream:
         if self.cancel:
             self.cancel.check()
         line = next(self.source)
+        if line.split()[:5] == ["state", "XX", "YY", "ZZ", "R(length)"]:
+            self.ecd_length_tables += 1
         if "Mayer bond orders larger than" in line:
             self.mayer = True
         if line.strip() == "Standard orientation:":
@@ -142,6 +146,11 @@ def read_cclib(path, *, cancel=None, progress=None, companion_directory=None):
         metadata["gaussian_internal_steps"] = sorted(stream.internal_steps)
         metadata["property_scope"] = "cclib consolidou etapas internas; associação individual requer conferência do output"
     engine = metadata.get("package", type(parser).__name__)
+    if (engine == "Gaussian" and stream.ecd_length_tables == 1 and not stream.internal_steps
+            and hasattr(data, "etrotats") and hasattr(data, "etenergies")
+            and len(data.etrotats) == len(data.etenergies)):
+        properties["etrotats"] = {"value": _json_value(data.etrotats),
+                                   "unit": "10^-40 erg esu cm/G", "origin": "Gaussian R(length) · cclib:etrotats"}
     frames = data.atomcoords
     if engine in ("ORCA", "Gaussian") and not stream.internal_steps and (hasattr(data, "geovalues") or stream.irc):
         from .reaction_paths import read_steps, scan_frames
