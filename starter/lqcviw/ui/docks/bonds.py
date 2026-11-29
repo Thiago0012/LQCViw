@@ -49,7 +49,7 @@ class BondTable(QAbstractTableModel):
         z, t = map(int, self.calc.atomic_numbers[[a, b]])
         distance = float(np.linalg.norm(coords[a] - coords[b]))
         score, origin = None, self.kind
-        if self.kind == "pontes":
+        if self.kind in ("pontes", "vias"):
             origin = "Possíveis ligantes em ponte: " + ", ".join(
                 f"{ELEMENTS[self.calc.atomic_numbers[i]]}{i + 1}" for i in pair[2])
             order = None
@@ -145,11 +145,13 @@ class Bonds(QWidget):
         if self.window.perception and self.window.perception.unreported_candidates:
             self.sources.addItem("Candidatos geométricos sem índice impresso", "candidatos")
         if self.window.perception and self.window.perception.shared_ligands:
-            self.sources.addItem("Centros metálicos com ligantes compartilhados", "pontes")
+            self.sources.addItem("Contatos diretos indeterminados entre centros", "pontes")
         if self.calc.bonds is not None:
             self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
         else:
             self.sources.addItem("Pares exibidos na cena", "distância")
+        if self.window.perception and self.window.perception.bridge_paths:
+            self.sources.addItem("Possíveis pontes · caminhos centro–ligante–centro", "vias")
         from ...analysis.interactions import CONTACT_LABELS
         for key, title in CONTACT_LABELS.items():
             if self.window.contacts and self.window.contacts.get(key):
@@ -176,9 +178,12 @@ class Bonds(QWidget):
             pairs = self.populations[kind]
             origin = (f"{self.populations['engine']} · {self.sources.currentText()} · "
                       f"{Path(self.populations['source']).name} · todos os pares, sem corte")
+        elif kind == "vias":
+            pairs = self.window.perception.bridge_paths
+            origin = f"Caminho pelo sítio compartilhado · Allen · origem das arestas: {self.window.perception.origin}"
         elif kind == "pontes":
             pairs = self.window.perception.shared_ligands
-            origin = "Geometria · possível ponte; ligação direta entre metais indeterminada"
+            origin = "Geometria · possível ponte; ligação direta entre centros indeterminada"
         elif kind == "candidatos":
             pairs = self.window.perception.unreported_candidates
             origin = "ABP geométrico · sem índice eletrônico impresso neste quadro"
@@ -305,7 +310,20 @@ class Bonds(QWidget):
 
     def pick(self, index):
         a, b = self.model.pairs[index.row()][:2]
-        if isinstance(a, tuple) or isinstance(b, tuple):
+        if self.model.kind == "vias":
+            from ...render.annotations import segments
+            self.clear_preview()
+            scene = self.window.viewer.scene
+            pts = scene.positions
+            sites = self.model.pairs[index.row()][2]
+            self.preview_actor = segments(((pts[center], pts[site]) for site in sites for center in (a, b)),
+                                         (0.04, 0.61, 0.56), dashed=True)
+            self.preview_actor.GetProperty().SetLineWidth(4)
+            scene.renderer.AddActor(self.preview_actor)
+            self.window.selected = [int(a)+1, sites[0]+1, int(b)+1]
+            self.window.describe()
+            self.window.measure()
+        elif isinstance(a, tuple) or isinstance(b, tuple):
             from ...analysis.interactions import contact_point
             from ...render.annotations import segments
 
@@ -329,8 +347,22 @@ class Bonds(QWidget):
         self.note.setText(" · ".join(parts))
 
     def export_to(self, path):
+        if Path(path).resolve() == Path(self.calc.source).resolve():
+            raise ValueError("Escolha um destino diferente do arquivo do cálculo.")
         with Path(path).open("w", encoding="utf8", newline="") as stream:
             out = csv.writer(stream)
+            if self.model.kind == "vias":
+                from ...analysis.geometry import angle
+                pts = self.calc.coords_angstrom[self.frame]
+                out.writerow(["arquivo", "quadro", "centro_A", "sitio_X", "centro_B", "AX_Angstrom",
+                              "XB_Angstrom", "AXB_graus", "origem_das_arestas", "interpretacao"])
+                for a,b,sites in self.model.pairs:
+                    for x in sites:
+                        out.writerow([Path(self.calc.source).name,self.frame+1,a+1,x+1,b+1,
+                                      np.linalg.norm(pts[a]-pts[x]),np.linalg.norm(pts[b]-pts[x]),
+                                      angle(pts[a],pts[x],pts[b]),self.window.perception.origin,
+                                      "caminho polar candidato"])
+                return
             headers = [self.model.headerData(i, Qt.Orientation.Horizontal, Qt.ItemDataRole.DisplayRole)
                        for i in range(self.model.columnCount())]
             out.writerow(("arquivo", "quadro", "origem", *headers))
@@ -342,5 +374,5 @@ class Bonds(QWidget):
         if path:
             try:
                 self.export_to(path)
-            except OSError as error:
+            except (OSError, ValueError) as error:
                 self.note.setText(str(error))

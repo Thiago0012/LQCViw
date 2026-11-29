@@ -23,6 +23,16 @@ PAIR_EVIDENCE = {
     (7, 8): (1.415961, 2.221067, 28, 15),
     (7, 16): (1.730122, 2.585015, 4, 4),
     (8, 16): (1.522016, 2.796994, 15, 6),
+    # Complementary MMFF94 hypervalent set; identity-held-out check in benchmarks/abp_complementar.py.
+    (1, 14): (1.484915, 2.159462, 6, 3),
+    (1, 15): (1.422929, 2.087926, 12, 7),
+    (6, 14): (2.096815, 2.758241, 39, 12),
+    (6, 15): (1.957035, 2.47783, 69, 31),
+    (6, 53): (2.13095, 2.962946, 6, 5),
+    (7, 15): (1.834868, 2.581497, 32, 17),
+    (15, 16): (2.12762, 2.995999, 13, 9),
+    (15, 17): (2.100585, 2.964134, 6, 5),
+    (16, 16): (2.110149, 2.658572, 16, 11),
 }
 
 
@@ -134,6 +144,7 @@ class Perception:
     periodic_images: tuple = ()
     unreported_candidates: tuple = ()
     shared_ligands: tuple = ()
+    bridge_paths: tuple = ()
 
     @property
     def display_candidates(self):
@@ -143,7 +154,8 @@ class Perception:
 def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progress=None):
     """Resolve the molecular display for one frame without changing the source record."""
     if calc.bonds is not None:
-        return Perception(calc.bonds, "explicit", calc.metadata.get("bond_origin", "MDL V2000 · conectividade explícita"))
+        return Perception(calc.bonds, "explicit", calc.metadata.get("bond_origin", "MDL V2000 · conectividade explícita"),
+                          bridge_paths=polar_paths(calc.atomic_numbers, calc.bonds, cancel))
     if any(calc.metadata.get("pbc", ())):
         from ..analysis.crystals import periodic_shell
 
@@ -185,16 +197,18 @@ def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progres
         candidates = tuple((int(a),int(b)) for a,b in estimates.connected() if (a,b) not in printed)
         if candidates:
             origin += f" · {len(candidates)} candidatos geométricos sem índice impresso"
-        return Perception(pairs, method, origin, unreported_candidates=candidates)
+        return Perception(pairs, method, origin, unreported_candidates=candidates,
+                          bridge_paths=polar_paths(calc.atomic_numbers, pairs, cancel))
     geometry = adaptive_pairs(calc.atomic_numbers, calc.coords_angstrom[frame], include_prior=True,
                               pair_limits=pair_limits, cancel=cancel, progress=progress)
     pairs = geometry.connected()
     origin = "ABP-G1 · intervalos calibrados por elementos e extrapolação por raios"
     if mode == "auto":
-        pairs, ambiguous = bridged_centers(calc.atomic_numbers, pairs, pair_limits)
-        if ambiguous:
+        paths = polar_paths(calc.atomic_numbers, pairs, cancel)
+        pairs, ambiguous = bridged_centers(calc.atomic_numbers, pairs, pair_limits, paths=paths)
+        if paths:
             return Perception(pairs, "geometry", origin + " · centros com ligantes compartilhados",
-                              geometry, shared_ligands=ambiguous)
+                              geometry, shared_ligands=ambiguous, bridge_paths=paths)
     return Perception(pairs, "geometry", origin, geometry)
 
 
@@ -210,35 +224,57 @@ def electronic_pairs(calc, frame):
 _TRANSITION_METALS = frozenset((*range(21,31), *range(39,49), *range(72,81), *range(104,113)))
 
 
-def bridged_centers(numbers, pairs, pair_limits=None):
-    """Flag direct metal contacts indistinguishable from ligand-bridged proximity by distance alone."""
-    metals = _TRANSITION_METALS | {4, 12, 20, 38, 56, 88}
-    metal_sites = np.isin(numbers, list(metals))
-    if not len(pairs) or np.count_nonzero(metal_sites) < 2:
-        return pairs, ()
-    left, right = pairs.T
-    both = np.flatnonzero(metal_sites[left] & metal_sites[right])
-    if not len(both):
-        return pairs, ()
-    # Common N/O/halide, P/S/Se donor sites are evidence for a possible bridge.
-    # A direct electronic interaction can coexist; leave its existence unresolved.
-    donor = np.isin(numbers, [7, 8, 9, 15, 16, 17, 34, 35, 53])
+def polar_paths(numbers, pairs, cancel=None):
+    """Two electropositive centers bonded to a common polar site in the input graph.
+
+    H is the reference for electropositivity on the neutral-atom Allen scale.
+    This is a screening hypothesis. Missing EN values yield no assignment.
+    A path does not require a third edge between the centers.
+    """
     from collections import defaultdict
+    from itertools import combinations
+    from .allen import ALLEN
+
+    if not len(pairs):
+        return ()
+    chi = ALLEN[np.asarray(numbers, dtype=int)]
+    center = chi < ALLEN[1]
+    if np.count_nonzero(center) < 2:
+        return ()
+    ligand = chi >= ALLEN[1]
+    left, right = np.asarray(pairs, dtype=np.intp)[:, :2].T
     attached = defaultdict(set)
-    for a, b in pairs[metal_sites[left] & donor[right]]:
-        attached[a].add(int(b))
-    for a, b in pairs[metal_sites[right] & donor[left]]:
-        attached[b].add(int(a))
+    for a, b in zip(left[center[left] & ligand[right]], right[center[left] & ligand[right]]):
+        attached[int(b)].add(int(a))
+    for a, b in zip(left[ligand[left] & center[right]], right[ligand[left] & center[right]]):
+        attached[int(a)].add(int(b))
+    paths = defaultdict(list)
+    for site, centers in sorted(attached.items()):
+        if cancel:
+            cancel.check()
+        for pair in combinations(sorted(centers), 2):
+            paths[pair].append(site)
+    return tuple((a, b, tuple(sites)) for (a, b), sites in sorted(paths.items()))
+
+
+def bridged_centers(numbers, pairs, pair_limits=None, *, paths=None):
+    """Flag geometric third edges without erasing explicit or electronic evidence."""
+    if paths is None:
+        paths = polar_paths(numbers, pairs)
+    if not paths:
+        return pairs, ()
+    motifs = {(a, b): sites for a, b, sites in paths}
     keep = np.ones(len(pairs), dtype=bool)
     uncertain = []
-    for index in both:
-        a, b = pairs[index]
-        if pair_limits and tuple(sorted((numbers[a], numbers[b]))) in pair_limits:
+    for index, (a, b) in enumerate(pairs):
+        sites = motifs.get(tuple(sorted((a, b))))
+        if not sites:
             continue
-        shared = attached[a] & attached[b]
-        if shared:
-            keep[index] = False
-            uncertain.append((int(a), int(b), tuple(sorted(shared))))
+        key = tuple(sorted((numbers[a], numbers[b])))
+        if key in PAIR_EVIDENCE or (pair_limits and key in pair_limits):
+            continue
+        keep[index] = False
+        uncertain.append((int(a), int(b), sites))
     return pairs[keep], tuple(uncertain)
 
 
@@ -273,6 +309,11 @@ def pair_report(calc, frame, mode="auto"):
         result.append(item)
     report = {"frame": frame+1, "method": decision.method, "origin": decision.origin,
             "electronic_print_threshold": electronic["threshold"] if electronic else None, "pairs": result}
+    if decision.bridge_paths:
+        report["polar_bridge_paths"] = [
+            {"center_ids": [a+1,b+1], "shared_site_ids": [i+1 for i in sites],
+             "edge_source": decision.method, "classification": "candidato por vizinhança e eletronegatividade de Allen"}
+            for a,b,sites in decision.bridge_paths]
     if decision.shared_ligands:
         report["metal_contacts"] = [
             {"atom_ids": [a+1, b+1], "possible_bridge_ids": [i+1 for i in donors],

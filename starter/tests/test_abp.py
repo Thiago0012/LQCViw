@@ -406,6 +406,35 @@ def test_inorganic_bridge_in_default_scene_and_export(tmp_path, desktop_settings
         csv = tmp_path / "centros.csv"
         panel.export_to(csv)
         assert "ligantes em ponte" in csv.read_text()
+        window.bridge_button.click()
+        assert panel.model.kind == "vias" and len(window.selected) == 3
+        path_csv = tmp_path / "vias.csv"
+        panel.export_to(path_csv)
+        from csv import DictReader
+        with path_csv.open() as file:
+            row = next(DictReader(file))
+        a,x,b = (int(row[key])-1 for key in ("centro_A","sitio_X","centro_B"))
+        coords = window.calculation.coords_angstrom[0]
+        assert float(row["AX_Angstrom"]) == pytest.approx(np.linalg.norm(coords[a]-coords[x]))
+        assert float(row["XB_Angstrom"]) == pytest.approx(np.linalg.norm(coords[b]-coords[x]))
+        assert 0 < float(row["AXB_graus"]) <= 180
     finally:
         window.close()
         app.processEvents()
+
+
+def test_polar_bridges_are_paths_even_for_separated_centers():
+    from lqcviw.model.abp import bridged_centers, polar_paths
+    # Topological controls independent of the distance cutoff. Atomic numbers are in X–D–X order.
+    open_path = np.array([(0,1),(1,2)])
+    triangle = np.array([(0,1),(0,2),(1,2)])
+    for center, donor in ((13,8),(11,8),(14,8),(26,8),(78,17)):
+        numbers = np.array([center,donor,center])
+        assert polar_paths(numbers,open_path) == ((0,2,(1,)),)
+        direct, ambiguous = bridged_centers(numbers,triangle)
+        assert direct.tolist() == open_path.tolist()
+        assert ambiguous == ((0,2,(1,)),)
+        preserved, _ = bridged_centers(numbers,triangle,{(center,center):(0,4)})
+        assert len(preserved) == 3
+    assert not polar_paths([6,8,6], triangle)  # Epoxide: retain the carbon ring.
+    assert not polar_paths([118,8,118], triangle)  # Missing atomic electronegativities.

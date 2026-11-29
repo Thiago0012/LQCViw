@@ -494,3 +494,50 @@ def test_two_viewers_keep_reference_and_export_aligned_displacements(tmp_path, d
         assert w.reference_view is None
     finally:
         w.close();app.processEvents()
+
+
+def test_scientific_explorer_charge_selection_and_record_export(corpus, tmp_path, desktop_settings):
+    from time import monotonic, sleep
+    import csv
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QToolButton
+    from lqcviw.gui import Window
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    try:
+        w.show()
+        w.show_file(corpus / "Gaussian/basicGaussian09/dvb_raman.out")
+        deadline = monotonic() + 30
+        while w.jobs and monotonic() < deadline:
+            app.processEvents()
+            sleep(0.01)
+        assert w.calculation and w.results.currentWidget() is w.results.info
+        charges = next(b for b in w.results.info.findChildren(QToolButton) if b.text()=="Cargas")
+        QTest.mouseClick(charges, Qt.MouseButton.LeftButton)
+        panel = w.results.currentWidget()
+        point = panel.points.points()[2]
+        panel.pick(panel.points,[point])
+        assert 3 in w.viewer.scene.atom_notes
+        assert any(a.IsA("vtkTextActor") and " e" in a.GetInput() for a in w.viewer.scene.extras)
+        assert w.selected == [3] and panel.marker.points()[0].pos().x() == 3
+        w.pick_atom(4)
+        assert panel.marker.points()[-1].pos().x() == 4
+        panel.export_to(tmp_path / "cargas.csv")
+        with (tmp_path / "cargas.csv").open() as stream:
+            rows = list(csv.DictReader(stream))
+        assert float(rows[2]["carga_e"]) == w.calculation.properties["atomcharges"]["value"][panel.schemes.currentText()][2]
+        w.explorer.search.setText("homos")
+        hits = w.explorer.tree.findItems("homos", Qt.MatchFlag.MatchStartsWith | Qt.MatchFlag.MatchRecursive)
+        assert hits and hits[0].parent().isExpanded()
+        w.explorer.open_item(hits[0],0)
+        root = w.results.currentWidget().tree.topLevelItem(0)
+        assert root.child(0).text(1) == str(w.calculation.properties["homos"]["value"][0])
+        w.open_analysis(("summary",None))
+        assert not w.viewer.scene.atom_notes
+        diagram = w.results.info
+        diagram.points.sigClicked.emit(diagram.points, [diagram.points.points()[1]], None)
+        assert w.mode_panel is not None and w.mode_index == 1
+    finally:
+        w.close()
+        app.processEvents()

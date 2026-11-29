@@ -54,12 +54,15 @@ def label(point, text, selected=False, offset=(10, 16)):
     return actor
 
 
-def annotations(numbers, points, selected, all_labels, contacts):
+def annotations(numbers, points, selected, all_labels, contacts, atom_notes=None):
     actors = []
     selection = {i - 1 for i in selected}
     indices = range(len(points)) if all_labels and len(points) <= 300 else sorted(selection)
     for i in indices:
-        actors.append(label(points[i], f"{ELEMENTS[numbers[i]]}{i + 1}", i in selection))
+        text = f"{ELEMENTS[numbers[i]]}{i + 1}"
+        if atom_notes and i+1 in atom_notes:
+            text += "  " + atom_notes[i+1]
+        actors.append(label(points[i], text, i in selection))
     if len(selected) >= 2:
         anchors = points[np.array(selected) - 1]
         actors.append(segments(zip(anchors, anchors[1:]), (0.12, 0.35, 0.85), True))

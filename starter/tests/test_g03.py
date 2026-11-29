@@ -200,3 +200,38 @@ def test_draw_bond_drag_fragment_export_in_main_window(tmp_path, desktop_setting
     finally:
         w.close()
         app.processEvents()
+
+
+def test_editor_mirror_on_selected_plane_preserves_source_and_can_undo(tmp_path, desktop_settings):
+    from time import monotonic
+    import numpy as np
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    app = QApplication.instance() or QApplication([])
+    path = tmp_path / "plane.xyz"
+    path.write_text("4\ncontrole cartesiano\nC 0 0 0\nH 1 0 0\nH 0 1 0\nF 0 0 1.4\n")
+    w = Window()
+    try:
+        w.show()
+        w.show_file(path)
+        end = monotonic()+20
+        while w.jobs and monotonic()<end:
+            QTest.qWait(15)
+        w.open_builder()
+        b = w.builder
+        b.select_rows([0,1,2])
+        b.capture_plane()
+        assert b.preview.scene.plane_actor is not None
+        b.select_rows([3])
+        b.reflect_selection()
+        assert b.preview.scene.positions[3,2] == -1.4
+        assert w.calculation.coords_angstrom[0,3,2] == 1.4
+        b.undo()
+        np.testing.assert_allclose(b.preview.scene.positions, w.calculation.coords_angstrom[0])
+        b.select_rows([1])
+        b.select_element()
+        assert sorted(b.selected()) == [1,2]
+    finally:
+        w.close()
+        app.processEvents()
