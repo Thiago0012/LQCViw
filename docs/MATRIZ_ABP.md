@@ -97,3 +97,13 @@ Comparação retrospectiva, entrando somente com coordenadas e conferindo a tabe
 | 63 estruturas do conjunto de calibração | 3650 / 45 / 53 | 3648 / 9 / 55 | 38 (2) |
 
 No conjunto externo, a precisão passou de 98,43% para 100% e a revocação permaneceu em 96,37%. As 17 estruturas já haviam sido examinadas na dev8/dev9. Teste prospectivo em uma nova família metálica continua pendente.
+
+## Dev11 · caminhos polares
+
+A triagem encontra pares de centros ligados a um mesmo sítio no grafo local. Na heurística molecular, os centros têm eletronegatividade de Allen abaixo da do H, e o sítio compartilhado tem valor igual ou superior à referência H. Átomos sem valor documentado ficam sem classificação. A referência no H é uma convenção de triagem do LQCViw. Uma diferença de eletronegatividade entre átomos neutros não prova doação, valência ou multicentricidade. [Allen, JACS 111, 9003 (1989)](https://doi.org/10.1021/ja00207a003)
+
+A inspeção separa o caminho de duas arestas da decisão sobre uma ligação direta. Tabelas explícitas e índices eletrônicos mantêm precedência, incluindo índices fracionários e seus limites de impressão. A cena sinaliza um terceiro lado geométrico indeterminado quando sua classe não foi calibrada e o usuário não definiu intervalo. Os caminhos periódicos por imagens continuam separados.
+
+O ensaio CCD de 12, 17 e 63 componentes manteve as contagens de ligações diretas da dev10 nas três partições. Na partição externa (17), TP 876, FP 0 e FN 33. A cobertura topológica ampliou-se, sem ganho de precisão demonstrado nesse conjunto.
+
+Foram incorporados nove intervalos complementares obtidos do arquivo MMFF94_hypervalent.sdf na revisão RDKit 2351e36e8c3afd1edeead05601a3bef88a7ad637, SHA-256 92fd892a09020a7e6b363f470e9b35a465e4a2e73257ccefc6014f88f6a33e8d. Execute benchmarks/abp_complementar.py com o caminho do SDF. O ajuste exclui identidades presentes no CCD e reserva pelo digest do SMILES aproximadamente 25% das identidades restantes. Os extremos, a contagem de positivos e o número de moléculas constam em PAIR_EVIDENCE, em Å. As nove classes são H–Si, H–P, C–Si, C–P, C–I, N–P, P–S, P–Cl e S–S. O controle das nove classes preservou as contagens de erro do prior (um falso positivo de H–P). A validação de C–I e P–Cl tem um único positivo reservado por classe. Distâncias calculadas do MMFF não substituem distribuições experimentais. Al–O, Si–O e Na–O continuam sem intervalo específico calibrado.

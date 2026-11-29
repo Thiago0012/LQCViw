@@ -225,6 +225,15 @@
       "mode": "Referência de formatos e validação externa",
       "inspect": "examples/expl-3; CREGEN",
       "purpose": "Ensembles conformacionais e energias relativas"
+    },
+    {
+      "tier": 2,
+      "name": "mendeleev 1.1.0",
+      "url": "https://pypi.org/project/mendeleev/1.1.0/",
+      "license": "MIT, aviso em THIRD_PARTY_NOTICES",
+      "mode": "Dados numéricos versionados, sem dependência em tempo de execução",
+      "inspect": "elements.db · elements.en_allen",
+      "purpose": "Eletronegatividade espectroscópica de Allen para a triagem local de caminhos polares."
     }
   ],
   "abp_dev8": {

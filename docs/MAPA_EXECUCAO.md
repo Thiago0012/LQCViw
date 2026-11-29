@@ -85,3 +85,5 @@ E1–E6 no checkpoint dev9: comparação em segunda cena, fontes eletrônicas ce
 **Distribuição dev10.** G03, Q07, Q08, A02 e ABP-04/08 possuem fluxos novos verificados na interface e descritos no [relatório](MELHORIAS-0.1.0.dev10.md). Os critérios globais permanecem parciais. A03 é o próximo bloco de implementação.
 
 **Pós-dev10 · A03.** Leitura LAMMPS em `io/lammps.py`, VACF em `analysis/dynamics.py` e navegação da defasagem em `ui/docks/dynamics.py`. Ver `tests/test_a03.py` e o input LAMMPS reproduzível em `tests/fixtures/lammps/`.
+
+Dev11 · E1, E2, E3 e A03. Os fluxos validados, as duas capturas comparáveis e os limites estão no [relatório da dev11](MELHORIAS-0.1.0.dev11.md). Mantidos os portões individuais dos módulos.
