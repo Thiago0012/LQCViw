@@ -465,6 +465,7 @@ class Window(QMainWindow):
         geometry.addAction("Comparar com outro arquivo…", self.compare_file)
         thermo.addAction("Termoquímica", self.show_thermo)
         thermo.addAction("Comparar energias de cálculos…", self.profile_dialog)
+        self.nmr_action = spectra.addAction("RMN por núcleo", lambda: self.show_spectrum("RMN"))
         fields.addAction("Cargas atômicas…", self.show_charges)
         fields.addAction("Calcular índices de Mayer e Wiberg de Molden…", self.molden_indices)
         reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
@@ -539,11 +540,12 @@ class Window(QMainWindow):
     def sync_controls(self):
         calc = self.calculation
         self.tools_button.setEnabled(calc is not None)
+        self.nmr_action.setEnabled(calc is not None and "nmr_shielding" in calc.properties)
         for key in ("save", "distance", "angle", "fit"):
             self.toolbar_actions[key].setEnabled(calc is not None)
         self.toolbar_actions["surface"].setEnabled(calc is not None and calc.volume is not None)
         self.toolbar_actions["spectrum"].setEnabled(
-            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs", "etrotats"))
+            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs", "etrotats", "nmr_shielding"))
         )
         self.toolbar_actions["orbital"].setEnabled(calc is not None and "moenergies" in calc.properties)
         moving = calc is not None and len(calc.coords_angstrom) > 1
@@ -571,7 +573,7 @@ class Window(QMainWindow):
             menu.addAction("Trajetória e mecanismos", self.show_reaction if meta.get("orca_irc_profile") else self.show_track)
         if "vibfreqs" in props:
             menu.addAction("Frequências e modos normais", self.select_mode)
-        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats")):
+        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"), ("RMN", "nmr_shielding")):
             if prop in props:
                 menu.addAction("Espectro " + kind, lambda checked=False, k=kind: self.open_analysis(("spectrum", k)))
         if "moenergies" in props:
@@ -612,7 +614,7 @@ class Window(QMainWindow):
     def choose_spectrum(self):
         available = [
             kind
-            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"))
+            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"), ("RMN", "nmr_shielding"))
             if key in self.calculation.properties
         ]
         if len(available) == 1:
@@ -1435,6 +1437,12 @@ class Window(QMainWindow):
             self.statusBar().showMessage("Abra um cálculo primeiro.")
             return
         try:
+            if kind == "RMN":
+                from .docks.nmr import NMRPanel
+
+                if "nmr_shielding" in self.calculation.properties:
+                    self.set_analysis("RMN por núcleo", NMRPanel(self))
+                return
             plot = spectrum_plot(self.calculation, kind)
         except ValueError as error:
             self.statusBar().showMessage(str(error))
@@ -1764,6 +1772,9 @@ class Window(QMainWindow):
         calculation = self.calculation
         if calculation is None:
             return
+        panel = self.results.currentWidget()
+        if hasattr(panel, "sync_selection"):
+            panel.sync_selection(self.selected)
         self.props.show_record(calculation, self.frame, self.selected, self.contacts, self.composition,
                                self.perception.origin if self.perception else None)
         fmt, engine, origin = identity(calculation, self.frame)

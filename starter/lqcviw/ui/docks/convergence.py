@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...analysis.thermo import relative_eh
+from .plot_selection import clicked_point
 
 
 def curves(calc, convergence=False):
@@ -154,12 +155,13 @@ class FramePlot(QWidget):
     def select_sample(self, index):
         self.point_clicked(self.scatter, [self.scatter.points()[index]])
 
-    def point_clicked(self, _item, points, _event=None):
-        if not points:
+    def point_clicked(self, item, points, event=None):
+        point = clicked_point(item, points, event)
+        if point is None:
             return
-        frame = points[0].data()
+        frame = point.data()
         if frame is None:
-            pos = points[0].pos()
+            pos = point.pos()
             self.note.setText(f"{self.xlabel} {pos.x():g} · {pos.y():g} {self.unit} · geometria indisponível")
             self.marker.setData([pos.x()], [pos.y()])
         else:

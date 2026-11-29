@@ -8,6 +8,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import Signal
 
 from ...analysis.spectra import SPECTRUM_FIELDS, calculated_profile
+from .plot_selection import clicked_point
 
 
 class SpectrumPlot(pg.PlotWidget):
@@ -70,9 +71,10 @@ class VibrationalSpectrum(SpectrumPlot):
         if valid:
             self.cursor.setValue(self.positions[row])
 
-    def pick_peak(self, _item, points, _event):
-        if points:
-            self.mode_selected.emit(int(points[0].data()))
+    def pick_peak(self, item, points, event):
+        point = clicked_point(item, points, event)
+        if point is not None:
+            self.mode_selected.emit(int(point.data()))
 
 
 def spectrum_plot(calculation, kind):

@@ -365,7 +365,8 @@
         "starter/lqcviw/analysis/spectra.py",
         "starter/lqcviw/ui/docks/spectra.py",
         "starter/lqcviw/ui/docks/vibrations.py",
-        "starter/lqcviw/io/hessian_spectra.py"
+        "starter/lqcviw/io/hessian_spectra.py",
+        "starter/lqcviw/ui/docks/nmr.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/spectra.py",

@@ -164,6 +164,8 @@ class Explorer(QWidget):
             ):
                 if key in props:
                     tool(title, "thermo", key, thermo)
+        if "nmr_shielding" in props:
+            tool("RMN por núcleo", "spectrum", "RMN")
         for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats")):
             if key in props:
                 tool("Espectro " + kind, "spectrum", kind)
