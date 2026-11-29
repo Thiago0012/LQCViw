@@ -5,7 +5,9 @@ from tempfile import TemporaryDirectory
 import os
 
 from PySide6.QtCore import Qt, QItemSelectionModel, Signal
+from PySide6.QtGui import QActionGroup
 from PySide6.QtWidgets import (
+    QToolBar,
     QAbstractItemView,
     QComboBox,
     QDialog,
@@ -86,13 +88,21 @@ class Builder(QWidget):
         self.resize(980, 620)
         layout = QVBoxLayout(self)
         bar = QHBoxLayout()
-        self.mode = QComboBox()
-        for key, title, symbol in (("select", "Selecionar", "view"), ("view", "Girar a cena", "fit"),
-                                   ("atom", "Inserir átomo", "orbital"), ("move", "Mover seleção", "distance"),
-                                   ("bond", "Editar ligação", "angle"), ("fragment", "Inserir fragmento", "crystal"),
+        self.mode_bar = QToolBar("Ferramentas de desenho", self)
+        self.mode_bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.mode_group = QActionGroup(self)
+        self.mode_actions = {}
+        for key, title, symbol in (("select", "Selecionar", "view"), ("view", "Girar", "fit"),
+                                   ("atom", "Átomo", "orbital"), ("move", "Mover", "distance"),
+                                   ("bond", "Ligação", "angle"), ("fragment", "Fragmento", "crystal"),
                                    ("delete", "Apagar", "file")):
-            self.mode.addItem(icon(symbol), title, key)
-        bar.addWidget(self.mode)
+            action = self.mode_bar.addAction(icon(symbol), title)
+            action.setCheckable(True)
+            action.setData(key)
+            self.mode_group.addAction(action)
+            self.mode_actions[key] = action
+        self.mode_actions["select"].setChecked(True)
+        layout.addWidget(self.mode_bar)
         self.element = QPushButton("C · Carbono")
         self.element.clicked.connect(self.choose_element)
         bar.addWidget(self.element)
@@ -177,7 +187,7 @@ class Builder(QWidget):
         self.hint = QLabel()
         self.hint.setWordWrap(True)
         layout.addWidget(self.hint)
-        self.mode.currentIndexChanged.connect(self.tool_changed)
+        self.mode_group.triggered.connect(self.tool_changed)
         self.tool_changed()
         self.message = QLabel()
         self.message.setWordWrap(True)
@@ -212,7 +222,7 @@ class Builder(QWidget):
 
     def tool_changed(self):
         self.first_bond_atom = None
-        mode = self.mode.currentData()
+        mode = self.mode_group.checkedAction().data()
         self.element.setVisible(mode == "atom")
         self.order.setVisible(mode == "bond")
         self.fragment_kind.setVisible(mode == "fragment")
@@ -266,6 +276,7 @@ class Builder(QWidget):
         self.first_bond_atom = None
         self.ids.clear()
         self.table.clearSelection()
+        self.preview.mark_selection([], render=False)
         self.preview.scene.clear_mode_marks()
         self.preview.scene.last_annotation = ([], None)
         self.table.setRowCount(len(d.numbers))
@@ -311,7 +322,7 @@ class Builder(QWidget):
             ids = [
                 i + 1 for i in self.selected() if i < len(self.preview.scene.positions)
             ]
-            self.preview.scene.annotate(ids[-4:])
+            self.preview.mark_selection(ids)
 
     def indices(self):
         ids = (

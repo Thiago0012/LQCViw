@@ -922,6 +922,7 @@ class Window(QMainWindow):
             self.statusBar().showMessage(str(error))
             return
         self.builder = editor
+        self.statusBar().showMessage("Construção molecular · edições em uma cópia da estrutura.")
         self.editor_docks = [widget for widget in (self.left, self.right, self.analysis_dock,
                              *self.findChildren(QToolBar)) if widget.isVisible()]
         for widget in self.editor_docks:
@@ -935,6 +936,7 @@ class Window(QMainWindow):
     def finish_builder(self, accepted):
         editor = self.builder
         self.builder = None
+        self.statusBar().clearMessage()
         self.workspace.setCurrentIndex(0)
         self.workspace.removeWidget(editor)
         editor.preview.setUpdatesEnabled(False)

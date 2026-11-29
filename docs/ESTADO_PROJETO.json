@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "Pós-dev9 · G03 editor embutido",
+  "checkpoint": "0.1.0.dev10 · editor gráfico, estrutura eletrônica, RMN, topologia e coordenação",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "af5d749e9e7b9a306afba3c8f892ab6afd067564",
+  "implementation_commit": "601014d3d40a73bfd60f6d25927d95718ea36daf",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -22,15 +22,16 @@
     "docs/MELHORIAS-0.1.0.dev8.md",
     "docs/MATRIZ_ABP.md",
     "docs/OPERACOES_DEV8.md",
-    "docs/MELHORIAS-0.1.0.dev9.md"
+    "docs/MELHORIAS-0.1.0.dev9.md",
+    "docs/MELHORIAS-0.1.0.dev10.md"
   ],
-  "next_action": "ABP-04: separar proximidade metal–metal e conectividade direta quando a geometria mostra ligantes compartilhados.",
+  "next_action": "A03: importar dump LAMMPS preservando identificadores, espécies, unidades e condições de contorno; comparar reordenação dos átomos e testar a navegação de trajetórias.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
     "F2": "Diagnóstico de IRC Gaussian com SCF do corretor separado dos pontos aceitos. Preserva a associação vibracional da dev5.",
     "F3": "Painel C2 para IRC, SCAN, NEB e trajetórias, ORCA PATH SUMMARY, verificação de auxiliares, união Gaussian e medidas ao longo do caminho. RRHO e formatos adicionais abertos.",
-    "F4": "IR e Raman com transições clicáveis e cursor sincronizado. Mantém superfícies, spin e potencial eletrostático. Intensidades da Hessiana ORCA requerem validação.",
+    "F4": "IR e Raman com transições clicáveis e cursor sincronizado. Mantém superfícies, spin e potencial eletrostático. Intensidades da Hessiana ORCA requerem validação. A dev10 inclui PDOS Löwdin molecular, potencial sobre isodensidade e blindagens ORCA.",
     "F5": "CSV NCI sob demanda, cargas por esquema e exportação de perfis. Critic2 auditado. Topologia QTAIM, dinâmica e cristais avançados abertos. A01 e A03/A04 passam pelo inspetor de ligações e análise periódica com exportação.",
     "F6": "92 testes do código-fonte na dev8. Aceite físico desta versão em aberto."
   },
@@ -349,5 +350,12 @@
     "PDOS": "Molden restrito e irrestrito; projeção Löwdin por átomos selecionados, ocupações, DOS/PDOS e CSV. Verificação de partição por orbital e canal de spin.",
     "A02": "Execução opcional do Critic2 1.7 testada em CUBE molecular; pontos críticos, localização na cena e CSV. Bacias e caminhos não incluídos.",
     "ABP-04": "Pares metal–metal com doadores compartilhados ficam indeterminados na extrapolação geométrica automática. Registros explícitos preservados. Benchmark retrospectivo em benchmarks/abp_pontes.py."
+  },
+  "audit_dev10": {
+    "base_dev9": 101,
+    "testes_fonte_ubuntu": 112,
+    "critic2_externo": "1.7.0",
+    "aceite_fisico": "aberto",
+    "resultado": "docs/MELHORIAS-0.1.0.dev10.md"
   }
 }

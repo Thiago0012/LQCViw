@@ -8,8 +8,50 @@ class EditorCanvas(Viewer):
     def __init__(self, parent, editor):
         super().__init__(parent)
         self.editor = editor
+        self.halo = None
         self.drag = None
         self.consumed = False
+
+    def mark_selection(self, ids, *, render=True):
+        from vtkmodules.util.numpy_support import numpy_to_vtk
+        from vtkmodules.vtkCommonCore import vtkPoints
+        from vtkmodules.vtkCommonDataModel import vtkPolyData
+        from vtkmodules.vtkFiltersSources import vtkSphereSource
+        from vtkmodules.vtkRenderingCore import vtkActor, vtkGlyph3DMapper
+
+        if self.halo is not None:
+            self.scene.renderer.RemoveActor(self.halo)
+            self.halo = None
+        if len(ids):
+            indices = np.asarray(ids) - 1
+            positions = vtkPoints()
+            positions.SetData(numpy_to_vtk(np.ascontiguousarray(self.scene.positions[indices]), deep=True))
+            data = vtkPolyData()
+            data.SetPoints(positions)
+            numbers = self.scene.numbers[indices]
+            radii = {z: self.scene.atom_radius(z) for z in np.unique(numbers)}
+            scale = numpy_to_vtk(np.array([radii[z] * 1.10 for z in numbers]), deep=True)
+            scale.SetName("radius")
+            data.GetPointData().SetScalars(scale)
+            sphere = vtkSphereSource()
+            sphere.SetRadius(1)
+            sphere.SetThetaResolution(32)
+            sphere.SetPhiResolution(24)
+            mapper = vtkGlyph3DMapper()
+            mapper.SetSourceConnection(sphere.GetOutputPort())
+            mapper.SetInputData(data)
+            mapper.SetScaleArray("radius")
+            mapper.SetScaleModeToScaleByMagnitude()
+            mapper.ScalarVisibilityOff()
+            self.halo = vtkActor()
+            self.halo.SetMapper(mapper)
+            self.halo.PickableOff()
+            self.halo.GetProperty().FrontfaceCullingOn()
+            self.halo.GetProperty().LightingOff()
+            self.halo.GetProperty().SetColor(.12, .42, .72)
+            self.scene.renderer.AddActor(self.halo)
+        if render:
+            self.scene.window.Render()
 
     def display_xy(self, event):
         scale = self.devicePixelRatioF()
@@ -27,7 +69,7 @@ class EditorCanvas(Viewer):
 
     def mousePressEvent(self, event):
         editor = self.editor
-        mode = editor.mode.currentData()
+        mode = editor.mode_group.checkedAction().data()
         if event.button() != Qt.MouseButton.LeftButton or mode == "view":
             return super().mousePressEvent(event)
         self.consumed = True
@@ -91,7 +133,8 @@ class EditorCanvas(Viewer):
             anchor, start, rows = self.drag
             points = np.array(self.editor.draft.positions)
             points[rows] += self.world(self.display_xy(event), anchor) - start
-            self.scene.show_mode_positions(points, [r + 1 for r in rows[-4:]])
+            self.scene.move_positions(points)
+            self.mark_selection([r + 1 for r in rows])
         elif not self.consumed:
             super().mouseMoveEvent(event)
 

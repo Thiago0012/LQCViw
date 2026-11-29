@@ -130,7 +130,7 @@ def test_draw_bond_drag_fragment_export_in_main_window(tmp_path, desktop_setting
     left = Qt.MouseButton.LeftButton
 
     def tool(name):
-        editor.mode.setCurrentIndex(editor.mode.findData(name))
+        editor.mode_actions[name].trigger()
         QTest.qWait(30)
 
     def screen(xyz):

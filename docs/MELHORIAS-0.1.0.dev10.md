@@ -1,0 +1,18 @@
+# LQCViw 0.1.0.dev10 · Ubuntu 24.04 x86_64
+
+| Operação | Como usar e o que foi verificado |
+|---|---|
+| Construção 3D · G03 | Em **Editor → Construção molecular**, clique para inserir átomos e fragmentos. Para criar uma ligação, clique nos seus extremos. Clique na ligação para alterar a ordem. Shift seleciona o fragmento conectado e Ctrl alterna átomos. O arrasto move a seleção no plano da tela. O teste reabre o MOL exportado, verifica coordenadas e topologia e preserva o cálculo original. [Captura do editor](img/editor-0.1.0.dev10.png) |
+| Estrutura eletrônica · Q07 | Abra um arquivo Molden e selecione os átomos na cena. Em **Orbitais → Densidade de estados → Projetar seleção**, a curva tracejada usa os pesos dos orbitais na base de Löwdin, por canal de spin. A tabela informa a ocupação e o peso. O CSV identifica o grupo projetado. Ensaios com água e molécula de camada aberta verificam partição e integrais. |
+| Potencial na isodensidade · Q07 | Abra um CUBE de densidade total do PySCF/LQCViw, escolha **Mapear potencial sobre a densidade** e selecione o CUBE de MEP produzido pelo LQCViw. O potencial é interpolado em Eh/e sobre uma superfície em e/bohr³. A exportação VTP conserva os valores e a origem. O ensaio inclui eixos oblíquos, grades distintas, rejeição de extrapolação e abertura da malha salva. [Captura da superfície](img/interface-0.1.0.dev10.png) |
+| RMN · Q08 | **RMN por núcleo** vincula gráfico, tabela e seleção molecular. Para cada elemento, é possível fornecer uma blindagem de referência e identificar seu padrão. O CSV separa blindagem reportada, deslocamento derivado e tensor. Foram confrontados 60 valores impressos em outputs ORCA 4.1, 4.2 e 5.0 de geometria única. |
+| Topologia · A02 | Abra um CUBE de densidade total e escolha **Pontos críticos da densidade · Critic2**. Selecione o executável local opcional e confirme a execução. O programa analisa uma cópia temporária, localiza o ponto selecionado na cena e exporta coordenadas, densidade, laplaciano, norma do gradiente e origem. A validação usou o executável oficial Critic2 1.7.0, sem redistribuí-lo no kit. |
+| Coordenação · ABP-04/08 | Quando só há coordenadas, centros metálicos próximos com possíveis ligantes em ponte são representados em tracejado. O inspetor e o CSV identificam os ligantes compartilhados. Pares explícitos e índices eletrônicos verificados continuam prioritários. Nos 17 componentes externos wwPDB CCD, os falsos positivos das ligações diretas passaram de 14 para 0, com 33 falsos negativos em ambas as versões. No conjunto de calibração, dois pares anotados tornaram-se indeterminados. [Matriz e benchmark](MATRIZ_ABP.md) |
+
+## Limites científicos e operacionais
+
+O editor trabalha com estruturas moleculares não periódicas. A PDOS molecular depende da base de orbitais e foi validada para projeções até 600 AOs, sem pseudopotenciais. A RMN cobre blindagens, com referência fornecida pelo pesquisador. Acoplamentos e multipletos continuam pendentes.
+
+Os pontos críticos de uma densidade em grade dependem da resolução. No caso de água a 72³ nós apareceram pontos adicionais, inclusive com densidade interpolada negativa. O relatório preserva esses resultados para inspeção. Bacias, caminhos completos, ELF, LOL, IGMH e integração Multiwfn permanecem em aberto. O reconhecimento quântico de ligações multicêntricas e a validação prospectiva em novas famílias metálicas também estão em aberto.
+
+A suíte de regressão e o diagnóstico gráfico foram executados na nuvem. A validação física da dev10 no notebook do laboratório permanece pendente. A instalação inicial baixa dependências com versões e hashes fixados. A aba LQCViw do GeoCore preserva os kits anteriores.

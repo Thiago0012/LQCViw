@@ -80,3 +80,5 @@ Para identificar o caminho de desenho do par e a validação, consulte a matriz 
 ## Dev9
 
 G03 usa editor/builder.py e ui/docks/builder.py; G02 usa ui/docks/reference.py; Q07/Q08 usam orbitals.py e spectra.py; A03/A04 usam dynamics.py e materials.py; A07 usa project/store.py. [Relatório](MELHORIAS-0.1.0.dev9.md)
+
+Na dev10, G03 usa [gestos e seleção na cena](../starter/lqcviw/ui/docks/editor_canvas.py), Q07 usa [campos e orbitais Molden](../starter/lqcviw/io/wavefunction.py), Q08 usa [RMN por núcleo](../starter/lqcviw/ui/docks/nmr.py) e A02 usa o [adaptador Critic2](../starter/lqcviw/integrations/critic2.py). A [matriz ABP](MATRIZ_ABP.md) detalha a avaliação dos centros com ligantes compartilhados.
