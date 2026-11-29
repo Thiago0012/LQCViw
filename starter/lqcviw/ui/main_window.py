@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QSlider,
     QSplitter,
+    QStackedWidget,
     QToolBar,
     QToolButton,
     QWidget,
@@ -70,6 +71,9 @@ class LoadJob(QRunnable):
         self.perception_mode = "auto"
         self.perception = None
         self.pair_limits = {}
+        self.critic2 = None
+        self.pdos = None
+        self.mapped_potential = None
         self.population_file = None
         self.valence_charge = None
         self.displacements = None
@@ -97,6 +101,33 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.critic2 is not None:
+                from ..integrations.critic2 import run_critic2
+
+                result = run_critic2(self.critic2, self.calculation, cancel=self.cancel)
+                self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.pdos is not None:
+                import numpy as np
+                from ..io.wavefunction import read_molden_calculation
+
+                calc, weights = read_molden_calculation(self.path, projected_atoms=self.pdos, cancel=self.cancel)
+                current = self.calculation
+                if (not np.array_equal(calc.atomic_numbers, current.atomic_numbers)
+                        or not np.array_equal(calc.coords_angstrom, current.coords_angstrom)
+                        or calc.properties != current.properties):
+                    raise ValueError("O Molden mudou desde a abertura. Reabra o arquivo.")
+                self.signals.finished.emit(self.ticket, weights, "")
+                return
+            if self.mapped_potential is not None:
+                from ..io.wavefunction import read_cube
+                from ..render.volumes import map_electrostatic_potential
+
+                path, level = self.mapped_potential
+                potential = read_cube(path, cancel=self.cancel, progress=lambda f: self.report(0, 75, f))
+                mesh = map_electrostatic_potential(self.calculation.volume, potential, level, cancel=self.cancel)
+                self.signals.finished.emit(self.ticket, mesh, "")
+                return
             if self.population_file is not None:
                 from ..analysis.populations import molden_bond_indices
 
@@ -272,7 +303,10 @@ class Window(QMainWindow):
         self.view_split.addWidget(self.viewer)
         self.reference_view = None
         body.addWidget(self.view_split, 1)
-        self.setCentralWidget(central)
+        self.workspace = QStackedWidget()
+        self.workspace.addWidget(central)
+        self.setCentralWidget(self.workspace)
+        self.builder = None
         self.viewer.picked.connect(self.pick_atom)
         self.explorer = Explorer()
         self.explorer.activate.connect(self.activate_result)
@@ -283,6 +317,7 @@ class Window(QMainWindow):
         self.shell_panel = None
         self.bond_panel = None
         self.crystal_panel = None
+        self.critical_points_panel = None
         self.field_job = None
         self.overlay_actor = None
         self.overlay_panel = None
@@ -455,10 +490,14 @@ class Window(QMainWindow):
         geometry.addAction("Comparar com outro arquivo…", self.compare_file)
         thermo.addAction("Termoquímica", self.show_thermo)
         thermo.addAction("Comparar energias de cálculos…", self.profile_dialog)
+        self.nmr_action = spectra.addAction("RMN por núcleo", lambda: self.show_spectrum("RMN"))
         fields.addAction("Cargas atômicas…", self.show_charges)
         fields.addAction("Calcular índices de Mayer e Wiberg de Molden…", self.molden_indices)
         reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
+        self.critic2_action = fields.addAction("Pontos críticos da densidade · Critic2…", self.choose_critic2)
         fields.addAction("Isosuperfície CUBE…", self.show_cube)
+        fields.addAction("Mapear potencial sobre a densidade…", self.map_potential)
+        fields.addAction("Exportar superfície de potencial…", self.export_mapped_surface)
         for kind in ("IR", "Raman", "UV-vis", "ECD"):
             spectra.addAction(
                 f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind)
@@ -525,13 +564,17 @@ class Window(QMainWindow):
         self.geometry_menu.addAction(self.contacts_action)
 
     def sync_controls(self):
+        from ..io.wavefunction import DENSITY_HEADER
+
         calc = self.calculation
+        self.critic2_action.setEnabled(calc is not None and calc.volume is not None and calc.volume.comments[0] == DENSITY_HEADER)
         self.tools_button.setEnabled(calc is not None)
+        self.nmr_action.setEnabled(calc is not None and "nmr_shielding" in calc.properties)
         for key in ("save", "distance", "angle", "fit"):
             self.toolbar_actions[key].setEnabled(calc is not None)
         self.toolbar_actions["surface"].setEnabled(calc is not None and calc.volume is not None)
         self.toolbar_actions["spectrum"].setEnabled(
-            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs", "etrotats"))
+            calc is not None and any(k in calc.properties for k in ("vibirs", "vibramans", "etoscs", "etrotats", "nmr_shielding"))
         )
         self.toolbar_actions["orbital"].setEnabled(calc is not None and "moenergies" in calc.properties)
         moving = calc is not None and len(calc.coords_angstrom) > 1
@@ -559,7 +602,7 @@ class Window(QMainWindow):
             menu.addAction("Trajetória e mecanismos", self.show_reaction if meta.get("orca_irc_profile") else self.show_track)
         if "vibfreqs" in props:
             menu.addAction("Frequências e modos normais", self.select_mode)
-        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats")):
+        for kind, prop in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"), ("RMN", "nmr_shielding")):
             if prop in props:
                 menu.addAction("Espectro " + kind, lambda checked=False, k=kind: self.open_analysis(("spectrum", k)))
         if "moenergies" in props:
@@ -600,7 +643,7 @@ class Window(QMainWindow):
     def choose_spectrum(self):
         available = [
             kind
-            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"))
+            for kind, key in (("IR", "vibirs"), ("Raman", "vibramans"), ("UV-vis", "etoscs"), ("ECD", "etrotats"), ("RMN", "nmr_shielding"))
             if key in self.calculation.properties
         ]
         if len(available) == 1:
@@ -776,7 +819,7 @@ class Window(QMainWindow):
             self,
             "Abrir cálculo",
             "",
-            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)",
+            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.molden *.mold *.molden.input *.vasp POSCAR CONTCAR);;Todos (*)",
         )
         if name:
             self.show_file(name)
@@ -864,21 +907,48 @@ class Window(QMainWindow):
             ref.deleteLater()
 
     def open_builder(self):
+        if self.builder is not None:
+            return
         if self.jobs:
             self.statusBar().showMessage("Aguarde a leitura da estrutura.")
             return
         from .docks.builder import Builder
+
         self.stop_play()
+        self.stop_mode()
         try:
-            dialog = Builder(self)
+            editor = Builder(self)
         except ValueError as error:
             self.statusBar().showMessage(str(error))
             return
-        if dialog.exec():
-            self.undo_state = (self.calculation, self.frame) if self.calculation is not None else None
+        self.builder = editor
+        self.statusBar().showMessage("Construção molecular · edições em uma cópia da estrutura.")
+        self.editor_docks = [widget for widget in (self.left, self.right, self.analysis_dock,
+                             *self.findChildren(QToolBar)) if widget.isVisible()]
+        for widget in self.editor_docks:
+            widget.hide()
+        self.menuBar().setEnabled(False)
+        self.workspace.addWidget(editor)
+        self.workspace.setCurrentWidget(editor)
+        editor.preview.Initialize()
+        editor.finished.connect(self.finish_builder)
+
+    def finish_builder(self, accepted):
+        editor = self.builder
+        self.builder = None
+        self.statusBar().clearMessage()
+        self.workspace.setCurrentIndex(0)
+        self.workspace.removeWidget(editor)
+        editor.preview.setUpdatesEnabled(False)
+        editor.preview.Finalize()
+        self.menuBar().setEnabled(True)
+        for widget in self.editor_docks:
+            widget.show()
+        if accepted:
+            self.undo_state = (editor.calc, editor.frame) if editor.calc is not None else None
             self.redo_state = None
-            self.start_job(dialog.edited.source, dialog.edited, 0)
-        dialog.deleteLater()
+            self.start_job(editor.edited.source, editor.edited, 0)
+        editor.deleteLater()
 
     def edit_atom(self):
         if len(self.selected) != 1:
@@ -1115,6 +1185,9 @@ class Window(QMainWindow):
             self.viewer.scene.window.Render()
 
     def result_closing(self, widget):
+        if widget is self.critical_points_panel:
+            widget.detach()
+            self.critical_points_panel = None
         if widget is self.shell_panel:
             widget.detach()
             self.shell_panel = None
@@ -1385,6 +1458,49 @@ class Window(QMainWindow):
         if ok:
             self.start_job(self.calculation.source, self.calculation, self.frame, isovalue=level)
 
+    def choose_critic2(self):
+        import shutil
+
+        path = QFileDialog.getOpenFileName(self, "Executável local do Critic2",
+                                           shutil.which("critic2") or "", "Todos (*)")[0]
+        if path and QMessageBox.question(
+                self, "Analisar densidade", f"Executar {path} localmente sobre uma cópia de "
+                f"{Path(self.calculation.source).name}? Limite de 180 segundos.",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
+            self.start_job(self.calculation.source, self.calculation, self.frame, critic2=path)
+
+    def map_potential(self):
+        from ..io.wavefunction import DENSITY_HEADER
+
+        calc = self.calculation
+        if calc is None or calc.volume is None or calc.volume.comments[0] != DENSITY_HEADER:
+            self.statusBar().showMessage("Abra um CUBE de densidade total gerado pelo PySCF ou pelo LQCViw.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Potencial em Eh/e da mesma estrutura e estado eletrônico", "", "CUBE (*.cube *.cub);;Todos (*)"
+        )
+        if path:
+            level, ok = QInputDialog.getDouble(self, "Superfície de densidade", "Densidade (e/bohr³)",
+                                               0.001, 0.000001, 1e6, 6)
+            if ok:
+                self.start_job(calc.source, calc, self.frame, mapped_potential=(path, level))
+
+    def export_mapped_surface(self):
+        from ..render.volumes import export_mapped_surface
+
+        data = self.viewer.scene.mapped_surface
+        if data is None:
+            self.statusBar().showMessage("Mapeie um potencial sobre a densidade antes de exportar.")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar superfície com potencial", "", "VTK PolyData (*.vtp)")
+        if path:
+            try:
+                export_mapped_surface(path, *data)
+                self.statusBar().showMessage(f"Superfície com potencial exportada para {Path(path).name}.")
+            except (OSError, ValueError) as error:
+                self.statusBar().showMessage(str(error))
+
     def show_spectrum(self, kind="IR"):
         from .docks.spectra import spectrum_plot
 
@@ -1392,6 +1508,12 @@ class Window(QMainWindow):
             self.statusBar().showMessage("Abra um cálculo primeiro.")
             return
         try:
+            if kind == "RMN":
+                from .docks.nmr import NMRPanel
+
+                if "nmr_shielding" in self.calculation.properties:
+                    self.set_analysis("RMN por núcleo", NMRPanel(self))
+                return
             plot = spectrum_plot(self.calculation, kind)
         except ValueError as error:
             self.statusBar().showMessage(str(error))
@@ -1424,6 +1546,9 @@ class Window(QMainWindow):
         rdf=None,
         periodic_site=None,
         supercell_export=None,
+        critic2=None,
+        pdos=None,
+        mapped_potential=None,
         displacements=None,
         valence_charge=None,
         population_file=None,
@@ -1449,6 +1574,9 @@ class Window(QMainWindow):
         if calculation is not None and calculation is self.calculation:
             job.perception_mode = self.perception_mode if perception_mode is None else perception_mode
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
+        job.critic2 = critic2
+        job.pdos = pdos
+        job.mapped_potential = mapped_potential
         job.population_file = population_file
         job.valence_charge = valence_charge
         job.displacements = displacements
@@ -1497,6 +1625,32 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.critic2 is not None:
+            from .docks.topology import CriticalPoints
+
+            panel = CriticalPoints(self, result)
+            self.set_analysis("Topologia da densidade", panel)
+            self.critical_points_panel = panel
+            self.statusBar().showMessage(f"Critic2 terminou com {len(result['rows'])} pontos críticos.")
+            return
+        if job and job.pdos is not None:
+            from .docks.orbitals import OrbitalLevels
+
+            for i in range(self.results.count()):
+                panel = self.results.widget(i)
+                if isinstance(panel, OrbitalLevels) and panel.calc is job.calculation:
+                    panel.set_projection(job.pdos, result)
+                    break
+            return
+        if job and job.mapped_potential is not None:
+            path, level = job.mapped_potential
+            self.viewer.scene.set_mapped_surface(result, job.calculation.source, path, level)
+            low, high = result.GetPointData().GetScalars().GetRange()
+            origin = result.GetFieldData().GetAbstractArray("electronic_source").GetValue(0)
+            source_note = "Mesmo arquivo Molden verificado" if origin.startswith("Molden SHA256") else origin
+            self.statusBar().showMessage(f"{source_note} · {Path(path).name} · potencial de {low:.5g} a {high:.5g} Eh/e"
+                                        f" · densidade {level:g} e/bohr³")
             return
         if job and job.population_file is not None:
             if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:
@@ -1623,7 +1777,7 @@ class Window(QMainWindow):
                 reset=is_new,
                 render=False,
             )
-            self.viewer.scene.show_candidates(job.perception.unreported_candidates)
+            self.viewer.scene.show_candidates(job.perception.display_candidates)
             if job.perception.periodic_images:
                 from ..render.annotations import segments
 
@@ -1710,6 +1864,9 @@ class Window(QMainWindow):
         calculation = self.calculation
         if calculation is None:
             return
+        panel = self.results.currentWidget()
+        if hasattr(panel, "sync_selection"):
+            panel.sync_selection(self.selected)
         self.props.show_record(calculation, self.frame, self.selected, self.contacts, self.composition,
                                self.perception.origin if self.perception else None)
         fmt, engine, origin = identity(calculation, self.frame)
@@ -1762,6 +1919,8 @@ class Window(QMainWindow):
     def closeEvent(self, event):
         from .appearance import save_appearance
 
+        if self.builder is not None:
+            self.builder.reject()
         save_appearance(self.settings, self.viewer)
         self.settings.setValue("layout-v2", getattr(self, "canvas_layout", None) or self.saveState())
         self.play_timer.stop()

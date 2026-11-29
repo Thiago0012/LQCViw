@@ -132,7 +132,29 @@ class Draft:
             )
         return replace(self, charge=charge, multiplicity=multiplicity)
 
-    def with_fragment(self, smiles):
+    def translated(self, indices, offset):
+        delta = np.asarray(offset, dtype=float)
+        selected = set(indices)
+        if not selected or not selected <= set(range(len(self.positions))) or delta.shape != (3,) or not np.isfinite(delta).all():
+            raise ValueError("Seleção ou deslocamento cartesiano inválido.")
+        positions = tuple(tuple(np.asarray(pt) + delta) if i in selected else pt
+                          for i, pt in enumerate(self.positions))
+        return replace(self, positions=positions)
+
+    def connected_fragment(self, atom):
+        adjacent = [[] for _ in self.numbers]
+        for a, b, _ in self.bonds:
+            adjacent[a].append(b)
+            adjacent[b].append(a)
+        seen = {atom}
+        todo = [atom]
+        while todo:
+            neighbors = set(adjacent[todo.pop()]) - seen
+            seen.update(neighbors)
+            todo.extend(neighbors)
+        return sorted(seen)
+
+    def with_fragment(self, smiles, center=None):
         from rdkit import Chem
         from rdkit.Chem import AllChem
 
@@ -140,7 +162,9 @@ class Draft:
         if AllChem.EmbedMolecule(mol, randomSeed=87) != 0:
             raise ValueError("Falha na geração das coordenadas do fragmento.")
         pts = mol.GetConformer().GetPositions()
-        if self.positions:
+        if center is not None:
+            pts += np.asarray(center) - pts.mean(axis=0)
+        elif self.positions:
             pts[:, 0] += np.max(np.array(self.positions)[:, 0]) - pts[:, 0].min() + 3.0
         offset = len(self.numbers)
         bonds = tuple(

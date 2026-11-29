@@ -270,9 +270,9 @@ def export_file(options):
         grid = read_cube(options.path)
         if options.nci_density:
             from .analysis.topology import nci_samples
-            from .io.wavefunction import FIELD_QUANTITIES
+            from .io.wavefunction import DENSITY_HEADER, FIELD_QUANTITIES
 
-            if grid.comments[0] in FIELD_QUANTITIES:
+            if grid.comments[0] in FIELD_QUANTITIES and grid.comments[0] != DENSITY_HEADER:
                 raise ValueError("NCI requer um CUBE de densidade eletrônica total")
             x, y = nci_samples(grid)
             np.savetxt(

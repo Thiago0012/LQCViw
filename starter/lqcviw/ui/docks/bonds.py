@@ -49,6 +49,10 @@ class BondTable(QAbstractTableModel):
         z, t = map(int, self.calc.atomic_numbers[[a, b]])
         distance = float(np.linalg.norm(coords[a] - coords[b]))
         score, origin = None, self.kind
+        if self.kind == "pontes":
+            origin = "Possíveis ligantes em ponte: " + ", ".join(
+                f"{ELEMENTS[self.calc.atomic_numbers[i]]}{i + 1}" for i in pair[2])
+            order = None
         if self.kind == "distância" and self.decision is not None:
             origin = self.decision.origin
             if self.decision.method == "geometry":
@@ -140,6 +144,8 @@ class Bonds(QWidget):
             self.sources.addItem(self.electronic_title, self.electronic_kind)
         if self.window.perception and self.window.perception.unreported_candidates:
             self.sources.addItem("Candidatos geométricos sem índice impresso", "candidatos")
+        if self.window.perception and self.window.perception.shared_ligands:
+            self.sources.addItem("Centros metálicos com ligantes compartilhados", "pontes")
         if self.calc.bonds is not None:
             self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
         else:
@@ -170,6 +176,9 @@ class Bonds(QWidget):
             pairs = self.populations[kind]
             origin = (f"{self.populations['engine']} · {self.sources.currentText()} · "
                       f"{Path(self.populations['source']).name} · todos os pares, sem corte")
+        elif kind == "pontes":
+            pairs = self.window.perception.shared_ligands
+            origin = "Geometria · possível ponte; ligação direta entre metais indeterminada"
         elif kind == "candidatos":
             pairs = self.window.perception.unreported_candidates
             origin = "ABP geométrico · sem índice eletrônico impresso neste quadro"
@@ -264,7 +273,7 @@ class Bonds(QWidget):
         if self.previewing and restore:
             scene.show(self.calc.atomic_numbers, self.calc.coords_angstrom[self.frame], self.window.current_bonds,
                        self.calc.atom_ids, reset=False, render=False)
-            scene.show_candidates(self.window.perception.unreported_candidates)
+            scene.show_candidates(self.window.perception.display_candidates)
             scene.annotate(self.window.selected, self.window.contacts)
         self.previewing = False
         self.preview.setChecked(False)

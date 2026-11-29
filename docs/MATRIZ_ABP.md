@@ -83,3 +83,17 @@ Os caminhos nesta tabela são relativos a `starter/lqcviw/`. As referências E1�
 ## Dev9
 
 Na dev9, candidatos de ABP-G1 omitidos pela tabela eletrônica verificada são discriminados no desenho, inspetor, CLI e CSV. Regressão em test_abp.py com output ORCA derivado. Permanecem abertas a associação universal de tabelas e a cobertura metálica. [Relatório](MELHORIAS-0.1.0.dev9.md)
+
+## Contexto de coordenação após dev9
+
+Para coordenadas moleculares sem conectividade explícita ou índice eletrônico, a presença de N, O, F, P, S, Cl, Se, Br ou I compartilhado por dois centros de transição ou alcalino-terrosos torna indeterminada a atribuição de uma ligação direta pelos comprimentos. O ABP mostra o par em tracejado e identifica os possíveis átomos em ponte no inspetor/CSV e em `pair_report`. Uma ligação direta pode coexistir com a ponte. A leitura eletrônica e a topologia explícita conservam precedência. A regra não determina multicentricidade quântica.
+
+Comparação retrospectiva, entrando somente com coordenadas e conferindo a tabela de conexões wwPDB CCD. FP e FN contam apenas as ligações diretas. O comando `PYTHONPATH=starter python benchmarks/abp_pontes.py` informa também quantas atribuições ficaram indeterminadas.
+
+| Conjunto | Dev9 TP / FP / FN | Nova decisão TP / FP / FN | Indeterminados (positivos na referência) |
+|---|---|---|---|
+| 12 estruturas CCD | 889 / 8 / 5 | 889 / 1 / 5 | 7 (0) |
+| 17 estruturas CCD externas | 876 / 14 / 33 | 876 / 0 / 33 | 14 (0) |
+| 63 estruturas do conjunto de calibração | 3650 / 45 / 53 | 3648 / 9 / 55 | 38 (2) |
+
+No conjunto externo, a precisão passou de 98,43% para 100% e a revocação permaneceu em 96,37%. As 17 estruturas já haviam sido examinadas na dev8/dev9. Teste prospectivo em uma nova família metálica continua pendente.

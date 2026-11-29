@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog
                                QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget)
 
 from ...io.xyz import ELEMENTS
+from .plot_selection import clicked_point
 
 
 def choose_displacements(window):
@@ -87,10 +88,11 @@ class Displacements(QWidget):
         self.plot.addItem(self.marker)
         self.sync_frame(self.window.frame)
 
-    def click(self, _, points, event=None):
-        if not points:
+    def click(self, item, points, event=None):
+        point = clicked_point(item, points, event)
+        if point is None:
             return
-        site_or_frame = int(points[0].data())
+        site_or_frame = int(point.data())
         if self.key == "rmsf":
             self.window.selected = [site_or_frame]
             self.window.describe()

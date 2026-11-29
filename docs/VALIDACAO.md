@@ -121,3 +121,13 @@ O código importa as intensidades IR nativas de um ORCA HESS quando confirma fre
 Os fluxos operacionais e os limites de aceitação da dev9 constam no relatório. A avaliação no notebook desta versão permanece aberta. [Relatório](MELHORIAS-0.1.0.dev9.md)
 
 A revisão de distribuição dev9 passou nos **101 testes** da suíte completa de fonte no Ubuntu 24.04.5 com Qt/XCB, VTK e OpenGL por software.
+
+O ZIP dev9 passou nos 101 testes em instalação limpa no Ubuntu 24.04.5, inclusive fluxos Qt/VTK. O job de wheel instalada do PR #8 também passou. O ensaio do modo 1 de dvb_raman.out (20 átomos, Mesa por software) registrou 57,99 quadros/s.
+
+**Pós-dev9, Q07/Q08.** 107 testes de fonte aprovados em Ubuntu 24.04.5. Para RMN, foram confrontadas 60 blindagens com as tabelas impressas ORCA 4.1, 4.2 e 5.0. O teste gráfico seleciona um núcleo, consulta a referência por elemento e confere o CSV e os componentes do tensor. Acoplamentos, espectro multiplete e associação a múltiplas geometrias continuam pendentes.
+
+**G03 após dev9.** No editor integrado ao centro da janela, o teste desenha dois carbonos com o mouse, cria e altera a ligação, arrasta o fragmento rígido, insere água, remove e recupera um átomo e reabre o MOL (coordenadas a 0,00006 Å). A rotação da câmera define outros planos para o arrasto. O editor molecular continua restrito a estruturas não periódicas; a inserção não otimiza a geometria.
+
+**A02.** Critic2 oficial 1.7.0 Linux x86_64, arquivo tar.gz SHA-256 `2ef1ea6674973c81aa913912fb78caff640964b6e156ceea37df6b3d36b3fcdf`. Em Ubuntu, o CUBE de água foi calculado pelo PySCF a partir da fixture pública molden5.7_water_mp2.molden, com 72³ nós e margem de 6 bohr. O relatório JSON original está em `starter/tests/fixtures/critic2/agua-cpreport.json`. Houve três CP nucleares, dois de assinatura −1 e dois de +3, incluindo densidade interpolada negativa. A validação cobre o transporte dos resultados, coordenadas, seleção e exportação. A convergência física de todos os CPs requer refinamento da grade. O binário é opcional e externo ao kit. A variável LQCVIW_TEST_CRITIC2 habilita o ensaio de ponta a ponta em uma instalação com o binário.
+
+**Distribuição dev10.** Suíte completa de fonte em Ubuntu 24.04.5, Qt/XCB, VTK e Mesa por software, com Critic2 1.7 disponível: **112 testes aprovados**. Os 101 testes da dev9 integram essa suíte. O pacote contém 85 arquivos Python conferidos byte a byte. O ensaio opcional de Critic2 requer o executável local.

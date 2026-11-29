@@ -191,7 +191,8 @@
         "starter/lqcviw/io/input_writer.py",
         "starter/lqcviw/ui/main_window.py",
         "starter/lqcviw/editor/builder.py",
-        "starter/lqcviw/ui/docks/builder.py"
+        "starter/lqcviw/ui/docks/builder.py",
+        "starter/lqcviw/ui/docks/editor_canvas.py"
       ],
       "target_paths": [
         "starter/lqcviw/editor/commands.py",
@@ -354,7 +355,8 @@
         "G02"
       ],
       "test_path": "starter/tests/test_q07.py",
-      "status": "partial"
+      "status": "partial",
+      "mapped_potential": "Qt/VTK e VTP em teste Q07. CUBE da densidade PySCF e MEP identificado em Eh/e."
     },
     {
       "id": "Q08",
@@ -364,7 +366,8 @@
         "starter/lqcviw/analysis/spectra.py",
         "starter/lqcviw/ui/docks/spectra.py",
         "starter/lqcviw/ui/docks/vibrations.py",
-        "starter/lqcviw/io/hessian_spectra.py"
+        "starter/lqcviw/io/hessian_spectra.py",
+        "starter/lqcviw/ui/docks/nmr.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/spectra.py",
@@ -417,7 +420,9 @@
       "current_paths": [
         "starter/lqcviw/analysis/topology.py",
         "starter/lqcviw/__main__.py",
-        "starter/lqcviw/ui/docks/orbitals.py"
+        "starter/lqcviw/ui/docks/orbitals.py",
+        "starter/lqcviw/integrations/critic2.py",
+        "starter/lqcviw/ui/docks/topology.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/topology.py",

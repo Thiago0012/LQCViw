@@ -46,6 +46,7 @@ class _ProgressStream:
         self.last = 0.0
         self.engine_starts = 0
         self.ecd_length_tables = 0
+        self.nmr_summaries = 0
         self.standard_orientation = False
         self.irc = False
         self.mayer = False
@@ -63,6 +64,7 @@ class _ProgressStream:
         if pos == 0:
             self.engine_starts = 0
             self.ecd_length_tables = 0
+            self.nmr_summaries = 0
             self.internal_steps.clear()
             self.irc_points_printed = 0
         return pos
@@ -76,6 +78,8 @@ class _ProgressStream:
         line = next(self.source)
         if line.split()[:5] == ["state", "XX", "YY", "ZZ", "R(length)"]:
             self.ecd_length_tables += 1
+        if line.strip() == "CHEMICAL SHIELDING SUMMARY (ppm)":
+            self.nmr_summaries += 1
         if "Mayer bond orders larger than" in line:
             self.mayer = True
         if line.strip() == "Standard orientation:":
@@ -190,6 +194,18 @@ def read_cclib(path, *, cancel=None, progress=None, companion_directory=None):
                            "normal" if metadata.get("success") else "indeterminado",
             "reason": stream.irc_error,
         }
+    if (engine == "ORCA" and stream.nmr_summaries == 1 and len(frames) == 1
+            and metadata.get("success") and hasattr(data, "nmrtensors")):
+        nuclei = {}
+        for index, tensor in data.nmrtensors.items():
+            total = np.asarray(tensor.get("total"), dtype=float)
+            isotropic = tensor.get("isotropic")
+            if (0 <= index < len(data.atomnos) and total.shape == (3, 3) and np.isfinite(total).all()
+                    and isotropic is not None and np.isfinite(isotropic)):
+                nuclei[str(index + 1)] = {"total": total.tolist(), "isotropic": float(isotropic)}
+        if nuclei:
+            properties["nmr_shielding"] = {"value": nuclei, "unit": "ppm", "frame": 0,
+                                          "origin": "ORCA · cclib:nmrtensors · blindagem magnética"}
     status = "normal termination" if metadata.get("success") is True else "unknown or incomplete"
     calc = Calculation(
         str(path), metadata.get("package", type(parser).__name__),

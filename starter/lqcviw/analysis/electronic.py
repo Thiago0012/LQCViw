@@ -1,12 +1,13 @@
 """Evaluate an explicitly selected molecular orbital from stored Molden coefficients."""
 
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryFile
 
 import numpy as np
 
-from ..io.wavefunction import MEP_HEADER, SPIN_DENSITY_HEADER
+from ..io.wavefunction import DENSITY_HEADER, MEP_HEADER, SPIN_DENSITY_HEADER
 
 
 def molden_orbital(source, destination, orbital, spin="alpha", points=64):
@@ -38,8 +39,7 @@ def molden_density(source, destination, points=96, *, spin_density=False):
     _validate_grid(points)
     molecule, matrix, electrons, trace = _molden_density_matrix(source, spin_density=spin_density)
     cubegen.density(molecule, str(destination), matrix, nx=points, ny=points, nz=points, margin=6.0)
-    if spin_density:
-        _annotate_cube(destination, SPIN_DENSITY_HEADER)
+    _annotate_cube(destination, SPIN_DENSITY_HEADER if spin_density else DENSITY_HEADER, source)
     return electrons, trace
 
 
@@ -80,11 +80,18 @@ def _molden_density_matrix(source, *, spin_density=False):
     return molecule, matrix, electrons, trace
 
 
-def _annotate_cube(destination, comment):
+def _annotate_cube(destination, comment, source):
+    digest = sha256()
+    with Path(source).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    fingerprint = digest.hexdigest()
     target = Path(destination)
     with target.open("rb") as original, TemporaryFile(dir=target.parent) as scratch:
         original.readline()
         scratch.write((comment + "\n").encode("ascii"))
+        original.readline()
+        scratch.write(f"Molden SHA256 {fingerprint}\n".encode("ascii"))
         copyfileobj(original, scratch)
         scratch.seek(0)
         with target.open("wb") as out:
@@ -111,7 +118,7 @@ def molden_mep(source, destination, charge, *, points=64):
                          resolution=None, margin=6.0)
     if not np.isfinite(values).all():
         raise ValueError("valores não finitos no potencial eletrostático")
-    _annotate_cube(destination, MEP_HEADER)
+    _annotate_cube(destination, MEP_HEADER, source)
 
 
 def integrate_density(grid, *, signed=False):
@@ -126,7 +133,7 @@ def integrate_density(grid, *, signed=False):
     return float(values * abs(np.linalg.det(grid.axes_angstrom / BOHR_ANGSTROM)))
 
 
-def molecular_dos(energies, fwhm):
+def molecular_dos(energies, fwhm, weights=None):
     """Unit-area Gaussian per reported orbital (not weighted by spin or occupancy).
 
     Each channel uses the same eV grid. Restrict evaluation to eight standard
@@ -138,6 +145,16 @@ def molecular_dos(energies, fwhm):
     channels = [np.asarray(values, dtype=float) for values in energies]
     if not 1 <= len(channels) <= 2 or any(values.ndim != 1 for values in channels):
         raise ValueError("Esperado um ou dois canais de energias orbitais.")
+    if weights is None:
+        weights = [np.ones_like(values) for values in channels]
+    if len(weights) != len(channels):
+        raise ValueError("Os pesos devem corresponder aos canais de spin.")
+    weighted = []
+    for levels, values in zip(channels, weights):
+        values = np.asarray(values, dtype=float)
+        if values.shape != levels.shape or not np.isfinite(values).all() or np.any(values < 0):
+            raise ValueError("Pesos de projeção orbital inválidos.")
+        weighted.append(values[np.isfinite(levels)])
     channels = [values[np.isfinite(values)] for values in channels]
     if not all(len(values) for values in channels):
         raise ValueError("Há um canal sem energias orbitais disponíveis.")
@@ -149,11 +166,11 @@ def molecular_dos(energies, fwhm):
         raise ValueError("Aumente a largura FWHM para resolver toda a faixa na grade de 250.000 pontos.")
     grid = np.linspace(lo, hi, intervals + 1)
     density = np.zeros((len(channels), len(grid)))
-    for levels, result in zip(channels, density):
+    for levels, result, weight in zip(channels, density, weighted):
         left = np.searchsorted(grid, levels - 8 * sigma)
         right = np.searchsorted(grid, levels + 8 * sigma, side="right")
-        for energy, start, stop in zip(levels, left, right):
+        for energy, start, stop, amplitude in zip(levels, left, right, weight):
             scaled = (grid[start:stop] - energy) / sigma
-            result[start:stop] += np.exp(-0.5 * scaled**2)
+            result[start:stop] += amplitude * np.exp(-0.5 * scaled**2)
     density /= sigma * np.sqrt(2 * np.pi)
     return grid, density

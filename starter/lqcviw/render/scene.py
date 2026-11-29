@@ -49,6 +49,8 @@ class Scene:
         self.mode_marks = {}
         self.positions = self.numbers = None
         self.surfaces = []
+        self.potential_legend = None
+        self.mapped_surface = None
         self.cell = self.cell_actor = self.plane_actor = None
         self.fast_actor = vtkActor()
         self.fast_actor.GetProperty().SetPointSize(3)
@@ -233,6 +235,10 @@ class Scene:
             self.renderer.AddActor(self.plane_actor)
 
     def set_surfaces(self, meshes):
+        if self.potential_legend is not None:
+            self.renderer.RemoveViewProp(self.potential_legend)
+            self.potential_legend = None
+        self.mapped_surface = None
         for actor in self.surfaces:
             self.renderer.RemoveActor(actor)
         self.surfaces.clear()
@@ -248,6 +254,40 @@ class Scene:
             self.renderer.AddActor(actor)
             self.surfaces.append(actor)
         self.renderer.ResetCameraClippingRange()
+        self.window.Render()
+
+    def set_mapped_surface(self, mesh, density_path, potential_path, level):
+        from vtkmodules.vtkRenderingCore import vtkColorTransferFunction
+        from vtkmodules.vtkRenderingAnnotation import vtkScalarBarActor
+
+        self.set_surfaces([(level, mesh)])
+        low, high = mesh.GetPointData().GetScalars().GetRange()
+        limit = max(abs(low), abs(high))
+        colors = vtkColorTransferFunction()
+        if limit > 0:
+            colors.AddRGBPoint(-limit, 0.72, 0.10, 0.10)
+        colors.AddRGBPoint(0, 0.96, 0.96, 0.94)
+        if limit > 0:
+            colors.AddRGBPoint(limit, 0.14, 0.30, 0.76)
+        actor = self.surfaces[0]
+        actor.GetProperty().SetOpacity(1.0)
+        mapper = actor.GetMapper()
+        mapper.SetLookupTable(colors)
+        mapper.UseLookupTableScalarRangeOn()
+        mapper.ScalarVisibilityOn()
+        legend = vtkScalarBarActor()
+        legend.SetLookupTable(colors)
+        legend.SetTitle("V (Eh/e)")
+        legend.SetPosition(0.84, 0.12)
+        legend.SetWidth(0.14)
+        legend.SetHeight(0.58)
+        legend.SetLabelFormat("%.3g")
+        for label in (legend.GetTitleTextProperty(), legend.GetLabelTextProperty()):
+            label.SetColor(0.18, 0.20, 0.24)
+            label.ShadowOff()
+        self.renderer.AddViewProp(legend)
+        self.potential_legend = legend
+        self.mapped_surface = (mesh, density_path, potential_path, level)
         self.window.Render()
 
     def interaction(self, active):
@@ -321,15 +361,24 @@ class Scene:
         self.annotate(*getattr(self, "last_annotation", ([], None)))
 
     def pick(self, x, y):
+        return self.pick_part(x, y)[0]
+
+    def pick_part(self, x, y, radius=0):
         if self.molecule is None:
-            return None
+            return None, None
         selector = vtkOpenGLHardwareSelector()
         selector.SetRenderer(self.renderer)
         selector.SetFieldAssociation(vtkDataObject.FIELD_ASSOCIATION_POINTS)
-        selector.SetArea(x, y, x, y)
+        width, height = self.window.GetSize()
+        selector.SetArea(max(0, x-radius), max(0, y-radius), min(width-1, x+radius), min(height-1, y+radius))
         selection = selector.Select()
         atom_ids = vtkIdTypeArray()
         self.mapper.GetSelectedAtoms(selection, atom_ids)
         if atom_ids.GetNumberOfValues():
-            return self.atom_ids[atom_ids.GetValue(0)]
-        return None
+            return self.atom_ids[atom_ids.GetValue(0)], None
+        ids = vtkIdTypeArray()
+        self.mapper.GetSelectedBonds(selection, ids)
+        if ids.GetNumberOfValues():
+            bond = self.molecule.GetBond(ids.GetValue(0))
+            return None, (bond.GetBeginAtomId(), bond.GetEndAtomId())
+        return None, None

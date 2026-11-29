@@ -123,7 +123,7 @@
       "name": "Critic2",
       "git": "https://github.com/aoterodelaroza/critic2.git",
       "license": "GPL-3.0-or-later no módulo autocp. COPYING e LICENSE conferidos em 1.7.",
-      "mode": "Fonte auditada para futura ferramenta externa opcional",
+      "mode": "Executável externo opcional, Critic2 1.7; CUBE molecular e CPREPORT JSON validados na dev10",
       "inspect": "src/autocp@proc.f90 e rotinas de qtree",
       "purpose": "Topologia eletrônica"
     },
