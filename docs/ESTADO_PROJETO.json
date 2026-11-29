@@ -24,7 +24,7 @@
     "docs/OPERACOES_DEV8.md",
     "docs/MELHORIAS-0.1.0.dev9.md"
   ],
-  "next_action": "Q07: PDOS por grupo de átomos com coeficientes e matriz de sobreposição de um Molden.",
+  "next_action": "A02: executar Critic2 1.7 local sobre CUBE de densidade total e inspecionar criticidades no referencial da cena.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -345,6 +345,7 @@
   "pos_dev9": {
     "Q07": "Potencial trilinear em malha de isodensidade, legenda Eh/e, proveniência e exportação VTP. Teste com Molden público e grade analítica oblíqua.",
     "Q08": "RMN ORCA em geometria única; blindagem por núcleo, tensores, referência por elemento, seleção na cena e CSV. 107 testes aprovados em nuvem.",
-    "G03": "Cliques e arrasto na cena VTK integrada, seleção de fragmentos, ordens e desfazer/refazer. MOL exportado e reaberto no teste gráfico."
+    "G03": "Cliques e arrasto na cena VTK integrada, seleção de fragmentos, ordens e desfazer/refazer. MOL exportado e reaberto no teste gráfico.",
+    "PDOS": "Molden restrito e irrestrito; projeção Löwdin por átomos selecionados, ocupações, DOS/PDOS e CSV. Verificação de partição por orbital e canal de spin."
   }
 }

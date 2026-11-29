@@ -253,3 +253,57 @@ def test_mapped_water_surface_desktop_vtp(corpus, tmp_path, desktop_settings, mo
     finally:
         window.close()
         app.processEvents()
+
+
+def test_lowdin_pdos_partition_and_desktop_export(corpus, tmp_path, desktop_settings):
+    from time import monotonic
+    import csv
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    from lqcviw.io.wavefunction import read_molden_calculation
+    from lqcviw.analysis.electronic import molecular_dos
+
+    directory = corpus.parent / "test/io/data"
+    spin_file = directory / "molden5.7_dvb_un_sp.molden"
+    calc, carbon = read_molden_calculation(spin_file, projected_atoms=[1])
+    _, rest = read_molden_calculation(spin_file, projected_atoms=list(calc.atom_ids[1:]))
+    for a, b in zip(carbon, rest, strict=True):
+        np.testing.assert_allclose(a + b, 1., rtol=0, atol=2e-4)
+    energies = calc.properties["moenergies"]["value"]
+    grid, pdos = molecular_dos(energies, .5, weights=carbon)
+    assert np.trapezoid(pdos, grid, axis=1) == pytest.approx([sum(x) for x in carbon], abs=1e-5)
+
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    w.show()
+
+    def wait():
+        end = monotonic() + 15
+        while w.jobs and monotonic() < end:
+            QTest.qWait(15)
+        assert not w.jobs, w.statusBar().currentMessage()
+
+    try:
+        w.show_file(directory / "molden5.7_water_mp2.molden")
+        wait()
+        w.pick_atom(1)
+        w.show_orbitals()
+        panel = w.results.currentWidget()
+        panel.tabs.setCurrentIndex(1)
+        panel.request_projection()
+        wait()
+        assert panel.projection[0] == (1,)
+        panel.select(0, 4)
+        assert "ocupação" in panel.note.text() and "Löwdin" in panel.note.text()
+        dest = tmp_path / "pdos.csv"
+        panel.export_to(dest)
+        with dest.open() as stream:
+            rows = csv.DictReader(stream)
+            key = next(k for k in rows.fieldnames if k.startswith("PDOS_Lowdin_atomos_1_"))
+            exported = np.array([float(r[key]) for r in rows])
+        assert np.trapezoid(exported, panel.grid) == pytest.approx(5., abs=1e-4)
+        assert np.all(exported <= panel.density[0] + 1e-5)
+    finally:
+        w.close()
+        app.processEvents()

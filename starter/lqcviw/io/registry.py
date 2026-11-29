@@ -34,6 +34,10 @@ def load(path, *, cancel=None, progress=None, source_job=None, hessian_masses=No
     if path.suffix.lower() in {".cif", ".extxyz"}:
         from .trajectories import read_ase_structure
         return read_ase_structure(path, cancel=cancel, progress=progress)
+    if path.suffix.lower() in {".molden", ".mold"} or path.name.lower().endswith(".molden.input"):
+        from .wavefunction import read_molden_calculation
+
+        return read_molden_calculation(path, cancel=cancel)
     if path.suffix.lower() in {".cube", ".cub"}:
         from .wavefunction import read_cube_calculation
         return read_cube_calculation(path, cancel=cancel, progress=progress)

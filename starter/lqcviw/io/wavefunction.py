@@ -97,3 +97,55 @@ def read_cube_calculation(path, *, cancel=None, progress=None):
         metadata={"grid_shape": list(grid.values.shape), "comments": grid.comments},
         volume=grid,
     )
+
+
+def read_molden_calculation(path, *, projected_atoms=None, cancel=None):
+    """Read molecular levels and optionally resolve their symmetric-Löwdin AO weights."""
+    from pyscf.tools import molden
+    from scipy.constants import physical_constants
+    from ..model.records import Calculation
+
+    mol, energies, coeff, occupations, _, _ = molden.load(str(path), verbose=0)
+    blocks = zip(energies, coeff, occupations) if isinstance(coeff, tuple) else [(energies, coeff, occupations)]
+    levels, populations, frontiers, weights = [], [], [], []
+    projected = projected_atoms is not None
+    if projected:
+        ids = np.asarray(projected_atoms)
+        if (ids.ndim != 1 or not ids.size or not np.issubdtype(ids.dtype, np.integer)
+                or ids.min() < 1 or ids.max() > mol.natm or len(set(ids)) != len(ids)):
+            raise ValueError("Selecione átomos válidos para a projeção.")
+        if mol.nao_nr() > 600 or mol.has_ecp() or np.any(mol.atom_charges() == 0):
+            raise ValueError("PDOS molecular validada para até 600 AOs de todos os elétrons, sem centros fantasma.")
+        overlap = mol.intor_symmetric("int1e_ovlp")
+        eigenvalues, axes = np.linalg.eigh(overlap)
+        if eigenvalues[0] <= len(axes) * np.finfo(float).eps * eigenvalues[-1]:
+            raise ValueError("A base de projeção é linearmente dependente.")
+        root = (axes * np.sqrt(eigenvalues)) @ axes.T
+        slices = mol.aoslice_by_atom()[ids - 1, 2:]
+        mask = np.zeros(mol.nao_nr(), dtype=bool)
+        for start, stop in slices:
+            mask[start:stop] = True
+    for energy, vectors, occ in blocks:
+        if cancel:
+            cancel.check()
+        if (energy.ndim != 1 or energy.shape != occ.shape or vectors.shape != (mol.nao_nr(), len(energy))
+                or not np.isfinite(energy).all() or not np.isfinite(occ).all()):
+            raise ValueError("Energias e ocupações Molden incompatíveis.")
+        levels.append((energy * physical_constants["Hartree energy in eV"][0]).tolist())
+        populations.append(occ.tolist())
+        filled = np.flatnonzero(occ > 0)
+        frontiers.append(int(filled[-1]) if np.array_equal(filled, np.arange(len(filled))) and len(filled)
+                         and np.all(np.diff(energy) >= -1e-7) and np.array_equal(occ, np.round(occ)) else None)
+        if projected:
+            projected_coeff = root @ vectors
+            gram = projected_coeff.T @ projected_coeff
+            if not np.allclose(gram, np.eye(len(energy)), rtol=0, atol=2e-4):
+                raise ValueError("Os coeficientes não satisfazem a ortonormalidade da base dentro de 0,0002.")
+            weights.append(np.square(projected_coeff[mask]).sum(axis=0))
+    props = {"moenergies": {"value": levels, "unit": "eV", "origin": "Molden [MO] · energia em Eh via PySCF"},
+             "mo_occupations": {"value": populations, "unit": "e", "origin": "Molden [MO] · Occup"}}
+    if all(value is not None for value in frontiers):
+        props["homos"] = {"value": frontiers, "unit": "1", "origin": "Ocupações Molden · índice de base zero"}
+    calc = Calculation(str(path), "Molden", mol.atom_charges(), [mol.atom_coords(unit="Angstrom")], props,
+                       metadata={"parser": "PySCF · Molden"})
+    return (calc, weights) if projected else calc

@@ -71,6 +71,7 @@ class LoadJob(QRunnable):
         self.perception_mode = "auto"
         self.perception = None
         self.pair_limits = {}
+        self.pdos = None
         self.mapped_potential = None
         self.population_file = None
         self.valence_charge = None
@@ -99,6 +100,18 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.pdos is not None:
+                import numpy as np
+                from ..io.wavefunction import read_molden_calculation
+
+                calc, weights = read_molden_calculation(self.path, projected_atoms=self.pdos, cancel=self.cancel)
+                current = self.calculation
+                if (not np.array_equal(calc.atomic_numbers, current.atomic_numbers)
+                        or not np.array_equal(calc.coords_angstrom, current.coords_angstrom)
+                        or calc.properties != current.properties):
+                    raise ValueError("O Molden mudou desde a abertura. Reabra o arquivo.")
+                self.signals.finished.emit(self.ticket, weights, "")
+                return
             if self.mapped_potential is not None:
                 from ..io.wavefunction import read_cube
                 from ..render.volumes import map_electrostatic_potential
@@ -794,7 +807,7 @@ class Window(QMainWindow):
             self,
             "Abrir cálculo",
             "",
-            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.vasp POSCAR CONTCAR);;Todos (*)",
+            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.molden *.mold *.molden.input *.vasp POSCAR CONTCAR);;Todos (*)",
         )
         if name:
             self.show_file(name)
@@ -1504,6 +1517,7 @@ class Window(QMainWindow):
         rdf=None,
         periodic_site=None,
         supercell_export=None,
+        pdos=None,
         mapped_potential=None,
         displacements=None,
         valence_charge=None,
@@ -1530,6 +1544,7 @@ class Window(QMainWindow):
         if calculation is not None and calculation is self.calculation:
             job.perception_mode = self.perception_mode if perception_mode is None else perception_mode
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
+        job.pdos = pdos
         job.mapped_potential = mapped_potential
         job.population_file = population_file
         job.valence_charge = valence_charge
@@ -1579,6 +1594,15 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.pdos is not None:
+            from .docks.orbitals import OrbitalLevels
+
+            for i in range(self.results.count()):
+                panel = self.results.widget(i)
+                if isinstance(panel, OrbitalLevels) and panel.calc is job.calculation:
+                    panel.set_projection(job.pdos, result)
+                    break
             return
         if job and job.mapped_potential is not None:
             path, level = job.mapped_potential

@@ -209,6 +209,9 @@ class OrbitalLevels(QWidget):
         import pyqtgraph as pg
 
         super().__init__()
+        self.calc = calc
+        self.projection = self.projected_density = None
+        self.partial_curves = []
         self.source = Path(calc.source)
         prop = calc.properties["moenergies"]
         self.energies = [np.asarray(c,dtype=float) for c in prop["value"]]
@@ -265,6 +268,10 @@ class OrbitalLevels(QWidget):
         self.dos_plot.addLegend()
         self.curves = [self.dos_plot.plot(pen=pg.mkPen(self.colors[i], width=2), name=name)
                        for i,name in enumerate(self.model.names)]
+        if calc.engine == "Molden":
+            self.partial_curves = [self.dos_plot.plot(pen=pg.mkPen(self.colors[i], width=2,
+                                   style=Qt.PenStyle.DashLine), name=f"PDOS {name}")
+                                   for i, name in enumerate(self.model.names)]
         self.cursor = self.dos_plot.addLine(x=0, pen=pg.mkPen("#777777"))
         self.cursor.hide()
         dos_layout.addWidget(self.dos_plot)
@@ -282,6 +289,11 @@ class OrbitalLevels(QWidget):
         self.spin.addItems(self.model.names)
         self.spin.setToolTip("Canal usado para selecionar o orbital mais próximo ao clicar na curva")
         tools.addWidget(self.spin)
+        if self.partial_curves:
+            project = QPushButton("Projetar seleção")
+            project.setToolTip("Projeção Löwdin sobre os átomos selecionados na cena")
+            project.clicked.connect(self.request_projection)
+            tools.addWidget(project)
         tools.addStretch()
         self.export = QPushButton("Exportar DOS…")
         tools.addWidget(self.export)
@@ -290,6 +302,18 @@ class OrbitalLevels(QWidget):
         self.tabs.currentChanged.connect(self.open_tab)
         self.dos_plot.scene().sigMouseClicked.connect(self.dos_clicked)
         dos_layout.addWidget(QLabel("Área integrada por canal = número de orbitais com energia publicada."))
+
+    def request_projection(self):
+        window = self.window()
+        if not window.selected:
+            self.note.setText("Selecione na cena os átomos que participarão da PDOS.")
+            return
+        window.start_job(self.calc.source, self.calc, window.frame, pdos=tuple(window.selected))
+
+    def set_projection(self, ids, weights):
+        self.projection = ids, weights
+        self.update_dos()
+        self.note.setText("Projeção Löwdin · átomos " + ", ".join(map(str, ids)))
 
     def open_tab(self, index):
         if index == 1 and self.grid is None:
@@ -300,14 +324,19 @@ class OrbitalLevels(QWidget):
 
         try:
             self.grid, self.density = molecular_dos(self.energies, self.width.value())
+            if self.projection is not None:
+                _, self.projected_density = molecular_dos(self.energies, self.width.value(), self.projection[1])
         except ValueError as error:
             self.grid = self.density = None
             self.note.setText(str(error))
-            for curve in self.curves:
+            for curve in self.curves + self.partial_curves:
                 curve.clear()
         else:
             for curve, values in zip(self.curves, self.density):
                 curve.setData(self.grid, values)
+            if self.projection is not None:
+                for curve, values in zip(self.partial_curves, self.projected_density):
+                    curve.setData(self.grid, values)
         self.export.setEnabled(self.grid is not None)
 
     def dos_clicked(self, event):
@@ -345,17 +374,29 @@ class OrbitalLevels(QWidget):
         self.cursor.show()
         role = self.model.frontier(spin,index)
         channel = self.model.names[spin]
-        self.note.setText(f"MO {index + 1} {channel} · {role + ' · ' if role else ''}{energy:.6f} eV · {self.origin}")
+        details = ""
+        if "mo_occupations" in self.calc.properties:
+            occ = self.calc.properties["mo_occupations"]["value"][spin][index]
+            details += f" · ocupação {occ:g} e"
+        if self.projection is not None:
+            ids, weights = self.projection
+            details += f" · Löwdin {weights[spin][index]:.2%} em {list(ids)}"
+        self.note.setText(f"MO {index + 1} {channel} · {role + ' · ' if role else ''}{energy:.6f} eV{details} · {self.origin}")
 
     def export_to(self, path):
         if self.grid is None or Path(path).resolve() == self.source.resolve():
             raise ValueError("Escolha um destino diferente do cálculo e uma DOS válida.")
         with Path(path).open("w",encoding="utf-8",newline="") as stream:
             writer = csv.writer(stream)
+            extra = []
+            if self.projection is not None:
+                atoms = "_".join(map(str, self.projection[0]))
+                extra = [f"PDOS_Lowdin_atomos_{atoms}_{name}_orbitais_por_eV" for name in self.model.names]
             writer.writerow(["arquivo", "origem", "FWHM_eV", "energia_eV",
-                             *[f"DOS_{name}_orbitais_por_eV" for name in self.model.names]])
+                             *[f"DOS_{name}_orbitais_por_eV" for name in self.model.names], *extra])
             for i, energy in enumerate(self.grid):
-                writer.writerow([self.source.name,self.origin,self.width.value(),energy,*self.density[:,i]])
+                partial = self.projected_density[:, i] if self.projection is not None else ()
+                writer.writerow([self.source.name,self.origin,self.width.value(),energy,*self.density[:,i],*partial])
 
     def choose_export(self):
         path, _ = QFileDialog.getSaveFileName(self, "Exportar densidade de estados", "", "CSV (*.csv)")
