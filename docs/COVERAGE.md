@@ -77,3 +77,5 @@ ABP no caminho padrão. FCHK, MDL, Mayer ORCA, WBO xTB, Molden restrito e coorde
 ## Dev9
 
 A dev9 adiciona ECD Gaussian com convenção R(length) reconhecida, DOS por canal de spin, supercélula CIF/POSCAR, RMSD/RMSF/MSD por seleção e entradas moleculares nos formatos descritos no relatório. [Relatório](MELHORIAS-0.1.0.dev9.md)
+
+**Q07 após a dev9.** MEP em Eh/e interpolado nos vértices de uma isodensidade positiva em e/bohr³, inclusive em grades oblíquas com origens e espaçamentos distintos. Os cabeçalhos identificam as grandezas. O programa rejeita incompatibilidade de geometria, origem Molden identificada divergente ou superfície fora do potencial. Campos antigos sem assinatura comum exibem origem não verificada. O VTP inclui coordenadas em Å, escalares, isovalor e proveniência. Outros cabeçalhos de programas externos ainda dependem de validação.

@@ -70,6 +70,7 @@ class LoadJob(QRunnable):
         self.perception_mode = "auto"
         self.perception = None
         self.pair_limits = {}
+        self.mapped_potential = None
         self.population_file = None
         self.valence_charge = None
         self.displacements = None
@@ -97,6 +98,15 @@ class LoadJob(QRunnable):
 
     def run(self):
         try:
+            if self.mapped_potential is not None:
+                from ..io.wavefunction import read_cube
+                from ..render.volumes import map_electrostatic_potential
+
+                path, level = self.mapped_potential
+                potential = read_cube(path, cancel=self.cancel, progress=lambda f: self.report(0, 75, f))
+                mesh = map_electrostatic_potential(self.calculation.volume, potential, level, cancel=self.cancel)
+                self.signals.finished.emit(self.ticket, mesh, "")
+                return
             if self.population_file is not None:
                 from ..analysis.populations import molden_bond_indices
 
@@ -459,6 +469,8 @@ class Window(QMainWindow):
         fields.addAction("Calcular índices de Mayer e Wiberg de Molden…", self.molden_indices)
         reactions.addAction("Convergência da otimização", lambda: self.show_energies(True))
         fields.addAction("Isosuperfície CUBE…", self.show_cube)
+        fields.addAction("Mapear potencial sobre a densidade…", self.map_potential)
+        fields.addAction("Exportar superfície de potencial…", self.export_mapped_surface)
         for kind in ("IR", "Raman", "UV-vis", "ECD"):
             spectra.addAction(
                 f"Espectro {kind}", lambda checked=False, kind=kind: self.show_spectrum(kind)
@@ -1385,6 +1397,37 @@ class Window(QMainWindow):
         if ok:
             self.start_job(self.calculation.source, self.calculation, self.frame, isovalue=level)
 
+    def map_potential(self):
+        from ..io.wavefunction import DENSITY_HEADER
+
+        calc = self.calculation
+        if calc is None or calc.volume is None or calc.volume.comments[0] != DENSITY_HEADER:
+            self.statusBar().showMessage("Abra um CUBE de densidade total gerado pelo PySCF ou pelo LQCViw.")
+            return
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Potencial em Eh/e da mesma estrutura e estado eletrônico", "", "CUBE (*.cube *.cub);;Todos (*)"
+        )
+        if path:
+            level, ok = QInputDialog.getDouble(self, "Superfície de densidade", "Densidade (e/bohr³)",
+                                               0.001, 0.000001, 1e6, 6)
+            if ok:
+                self.start_job(calc.source, calc, self.frame, mapped_potential=(path, level))
+
+    def export_mapped_surface(self):
+        from ..render.volumes import export_mapped_surface
+
+        data = self.viewer.scene.mapped_surface
+        if data is None:
+            self.statusBar().showMessage("Mapeie um potencial sobre a densidade antes de exportar.")
+            return
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar superfície com potencial", "", "VTK PolyData (*.vtp)")
+        if path:
+            try:
+                export_mapped_surface(path, *data)
+                self.statusBar().showMessage(f"Superfície com potencial exportada para {Path(path).name}.")
+            except (OSError, ValueError) as error:
+                self.statusBar().showMessage(str(error))
+
     def show_spectrum(self, kind="IR"):
         from .docks.spectra import spectrum_plot
 
@@ -1424,6 +1467,7 @@ class Window(QMainWindow):
         rdf=None,
         periodic_site=None,
         supercell_export=None,
+        mapped_potential=None,
         displacements=None,
         valence_charge=None,
         population_file=None,
@@ -1449,6 +1493,7 @@ class Window(QMainWindow):
         if calculation is not None and calculation is self.calculation:
             job.perception_mode = self.perception_mode if perception_mode is None else perception_mode
             job.pair_limits = dict(self.pair_limits if pair_limits is None else pair_limits)
+        job.mapped_potential = mapped_potential
         job.population_file = population_file
         job.valence_charge = valence_charge
         job.displacements = displacements
@@ -1497,6 +1542,15 @@ class Window(QMainWindow):
             self.stop_play()
             self.sync_slider()
             self.statusBar().showMessage(message)
+            return
+        if job and job.mapped_potential is not None:
+            path, level = job.mapped_potential
+            self.viewer.scene.set_mapped_surface(result, job.calculation.source, path, level)
+            low, high = result.GetPointData().GetScalars().GetRange()
+            origin = result.GetFieldData().GetAbstractArray("electronic_source").GetValue(0)
+            source_note = "Mesmo arquivo Molden verificado" if origin.startswith("Molden SHA256") else origin
+            self.statusBar().showMessage(f"{source_note} · {Path(path).name} · potencial de {low:.5g} a {high:.5g} Eh/e"
+                                        f" · densidade {level:g} e/bohr³")
             return
         if job and job.population_file is not None:
             if self.bond_panel is not None and job.calculation is self.calculation and job.frame == self.frame:

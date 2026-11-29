@@ -5,9 +5,11 @@ from pathlib import Path
 import numpy as np
 
 BOHR_ANGSTROM = 0.529177210903
+DENSITY_HEADER = "Electron density in real space (e/Bohr^3)"
 SPIN_DENSITY_HEADER = "Spin density alpha - beta (e/Bohr^3)"
 MEP_HEADER = "Molecular electrostatic potential (Eh/e; all-electron)"
 FIELD_QUANTITIES = {
+    DENSITY_HEADER: ("Densidade eletrônica total", "e/bohr³"),
     SPIN_DENSITY_HEADER: ("Densidade de spin α−β", "e/bohr³"),
     MEP_HEADER: ("Potencial eletrostático molecular", "Eh/e"),
 }

@@ -2,7 +2,7 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev9 · ambientes de construção, comparação, estrutura eletrônica, dinâmica e materiais",
+  "checkpoint": "Pós-dev9 · Q07 potencial sobre isodensidade",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
   "implementation_commit": "af5d749e9e7b9a306afba3c8f892ab6afd067564",
   "evidence": [
@@ -24,7 +24,7 @@
     "docs/OPERACOES_DEV8.md",
     "docs/MELHORIAS-0.1.0.dev9.md"
   ],
-  "next_action": "Q07: mapear um CUBE de potencial sobre isodensidade com compatibilidade da geometria, interpolação em eixos oblíquos, escala com unidade e exportação da malha.",
+  "next_action": "Q08: disponibilizar blindagens por núcleo de ORCA com seleção atômica e exportação rastreável.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -339,6 +339,10 @@
     "aceite_fisico": "aberto",
     "fontes_novas_instaladas": [],
     "privacidade": "fixtures e capturas públicas ou geometrias controladas",
-    "testes_fonte_ubuntu": 101
+    "testes_fonte_ubuntu": 101,
+    "testes_zip_instalado_ubuntu": 101
+  },
+  "pos_dev9": {
+    "Q07": "Potencial trilinear em malha de isodensidade, legenda Eh/e, proveniência e exportação VTP. Teste com Molden público e grade analítica oblíqua."
   }
 }

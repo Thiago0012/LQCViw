@@ -104,8 +104,10 @@ def choose_field(window, kind):
         if window.calculation is None or window.calculation.volume is None:
             window.statusBar().showMessage("Abra um CUBE de densidade em e/bohr³.")
             return
+        from ...io.wavefunction import DENSITY_HEADER
+
         quantity = window.calculation.properties.get("scalar_quantity")
-        if quantity:
+        if quantity and window.calculation.volume.comments[0] != DENSITY_HEADER:
             window.statusBar().showMessage(
                 f"NCI requer densidade eletrônica total. Campo aberto: {quantity['value']}."
             )

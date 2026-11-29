@@ -121,3 +121,5 @@ O código importa as intensidades IR nativas de um ORCA HESS quando confirma fre
 Os fluxos operacionais e os limites de aceitação da dev9 constam no relatório. A avaliação no notebook desta versão permanece aberta. [Relatório](MELHORIAS-0.1.0.dev9.md)
 
 A revisão de distribuição dev9 passou nos **101 testes** da suíte completa de fonte no Ubuntu 24.04.5 com Qt/XCB, VTK e OpenGL por software.
+
+O ZIP dev9 passou nos 101 testes em instalação limpa no Ubuntu 24.04.5, inclusive fluxos Qt/VTK. O job de wheel instalada do PR #8 também passou. O ensaio do modo 1 de dvb_raman.out (20 átomos, Mesa por software) registrou 57,99 quadros/s.

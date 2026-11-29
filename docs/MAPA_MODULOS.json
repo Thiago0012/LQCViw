@@ -354,7 +354,8 @@
         "G02"
       ],
       "test_path": "starter/tests/test_q07.py",
-      "status": "partial"
+      "status": "partial",
+      "mapped_potential": "Qt/VTK e VTP em teste Q07. CUBE da densidade PySCF e MEP identificado em Eh/e."
     },
     {
       "id": "Q08",

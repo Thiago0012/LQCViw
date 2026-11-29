@@ -169,3 +169,87 @@ def test_orbital_dos_spin_selection_and_export(corpus, tmp_path, desktop_setting
     finally:
         window.close()
         app.processEvents()
+
+
+def test_potential_interpolation_on_displaced_skew_grids():
+    from dataclasses import replace
+    from vtkmodules.util.numpy_support import vtk_to_numpy
+    from lqcviw.io.wavefunction import DENSITY_HEADER, MEP_HEADER, ScalarGrid
+    from lqcviw.render.volumes import map_electrostatic_potential
+
+    axes = np.array([[0.5, 0, 0], [0.15, 0.7, 0], [0, 0.25, 0.4]])
+    atoms = ((8, np.array([0., 0., 0.])),)
+    rho = ScalarGrid(np.zeros(3), axes, np.indices((3, 3, 3))[0].astype(float),
+                     (DENSITY_HEADER, ""), atoms)
+    pot_axes = axes / 2
+    origin = -pot_axes.sum(axis=0)
+    xyz = np.moveaxis(np.indices((7, 7, 7)), 0, -1) @ pot_axes + origin
+    gradient = np.array([2., -3., 0.6])
+    pot = ScalarGrid(origin, pot_axes, xyz @ gradient + 0.2, (MEP_HEADER, ""), atoms)
+    mesh = map_electrostatic_potential(rho, pot, 0.5)
+    expected = vtk_to_numpy(mesh.GetPoints().GetData()) @ gradient + 0.2
+    assert vtk_to_numpy(mesh.GetPointData().GetScalars()) == pytest.approx(expected, abs=1e-6)
+    with pytest.raises(ValueError, match="cobre"):
+        map_electrostatic_potential(rho, replace(pot, origin_angstrom=origin + 3), 0.5)
+    with pytest.raises(ValueError, match="geometria"):
+        map_electrostatic_potential(rho, replace(pot, atoms=((8, np.ones(3)),)), 0.5)
+    tagged_rho = replace(rho, comments=(DENSITY_HEADER, "Molden SHA256 " + "a" * 64))
+    tagged_pot = replace(pot, comments=(MEP_HEADER, "Molden SHA256 " + "b" * 64))
+    with pytest.raises(ValueError, match="Molden diferentes"):
+        map_electrostatic_potential(tagged_rho, tagged_pot, 0.5)
+    with pytest.raises(ValueError, match="cabeçalhos"):
+        map_electrostatic_potential(pot, rho, 0.5)
+
+
+def test_mapped_water_surface_desktop_vtp(corpus, tmp_path, desktop_settings, monkeypatch):
+    from time import monotonic
+    from PySide6.QtTest import QTest
+    from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog
+    from vtkmodules.vtkIOXML import vtkXMLPolyDataReader
+    from vtkmodules.util.numpy_support import vtk_to_numpy
+    from lqcviw.analysis.electronic import molden_density, molden_mep
+    from lqcviw.gui import Window
+
+    source = corpus.parent / "test/io/data/molden5.7_water_mp2.molden"
+    density, potential, dest = (tmp_path / key for key in ("rho.cube", "MEP.cube", "water.vtp"))
+    molden_density(source, density, points=40)
+    molden_mep(source, potential, charge=0, points=32)
+    app = QApplication.instance() or QApplication([])
+    window = Window()
+    window.show()
+
+    def wait():
+        deadline = monotonic() + 20
+        while window.jobs and monotonic() < deadline:
+            QTest.qWait(15)
+        assert not window.jobs
+
+    try:
+        window.show_file(density)
+        wait()
+        monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *_: (str(potential), ""))
+        monkeypatch.setattr(QInputDialog, "getDouble", lambda *_: (0.001, True))
+        window.map_potential()
+        wait()
+        scene = window.viewer.scene
+        assert scene.mapped_surface is not None, window.statusBar().currentMessage()
+        mesh = scene.mapped_surface[0]
+        assert scene.potential_legend.GetTitle() == "V (Eh/e)"
+        assert scene.surfaces[0].GetMapper().GetScalarVisibility()
+        assert mesh.GetPointData().GetScalars().GetRange()[0] < 0 < mesh.GetPointData().GetScalars().GetRange()[1]
+        monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(dest), ""))
+        window.export_mapped_surface()
+        reader = vtkXMLPolyDataReader()
+        reader.SetFileName(str(dest))
+        reader.Update()
+        result = reader.GetOutput()
+        assert np.array_equal(vtk_to_numpy(result.GetPointData().GetArray("MEP_Eh_per_e")),
+                              vtk_to_numpy(mesh.GetPointData().GetScalars()))
+        assert result.GetFieldData().GetAbstractArray("electronic_source").GetValue(0).startswith("Molden SHA256 ")
+        assert result.GetFieldData().GetAbstractArray("density_file").GetValue(0) == density.name
+        window.show_file(potential)
+        wait()
+        assert scene.mapped_surface is None and scene.potential_legend is None
+    finally:
+        window.close()
+        app.processEvents()

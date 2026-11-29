@@ -1,12 +1,13 @@
 """Evaluate an explicitly selected molecular orbital from stored Molden coefficients."""
 
+from hashlib import sha256
 from pathlib import Path
 from shutil import copyfileobj
 from tempfile import TemporaryFile
 
 import numpy as np
 
-from ..io.wavefunction import MEP_HEADER, SPIN_DENSITY_HEADER
+from ..io.wavefunction import DENSITY_HEADER, MEP_HEADER, SPIN_DENSITY_HEADER
 
 
 def molden_orbital(source, destination, orbital, spin="alpha", points=64):
@@ -38,8 +39,7 @@ def molden_density(source, destination, points=96, *, spin_density=False):
     _validate_grid(points)
     molecule, matrix, electrons, trace = _molden_density_matrix(source, spin_density=spin_density)
     cubegen.density(molecule, str(destination), matrix, nx=points, ny=points, nz=points, margin=6.0)
-    if spin_density:
-        _annotate_cube(destination, SPIN_DENSITY_HEADER)
+    _annotate_cube(destination, SPIN_DENSITY_HEADER if spin_density else DENSITY_HEADER, source)
     return electrons, trace
 
 
@@ -80,11 +80,18 @@ def _molden_density_matrix(source, *, spin_density=False):
     return molecule, matrix, electrons, trace
 
 
-def _annotate_cube(destination, comment):
+def _annotate_cube(destination, comment, source):
+    digest = sha256()
+    with Path(source).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    fingerprint = digest.hexdigest()
     target = Path(destination)
     with target.open("rb") as original, TemporaryFile(dir=target.parent) as scratch:
         original.readline()
         scratch.write((comment + "\n").encode("ascii"))
+        original.readline()
+        scratch.write(f"Molden SHA256 {fingerprint}\n".encode("ascii"))
         copyfileobj(original, scratch)
         scratch.seek(0)
         with target.open("wb") as out:
@@ -111,7 +118,7 @@ def molden_mep(source, destination, charge, *, points=64):
                          resolution=None, margin=6.0)
     if not np.isfinite(values).all():
         raise ValueError("valores não finitos no potencial eletrostático")
-    _annotate_cube(destination, MEP_HEADER)
+    _annotate_cube(destination, MEP_HEADER, source)
 
 
 def integrate_density(grid, *, signed=False):

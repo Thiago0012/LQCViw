@@ -79,3 +79,5 @@ F1/F2/F3/F5/F6 e C1–C8 preservados. A–F são checkpoints de conectividade vi
 ## Dev9
 
 E1–E6 no checkpoint dev9: comparação em segunda cena, fontes eletrônicas censuradas, construtor, DOS/ECD, supercélula e dinâmica, projetos com navegação sob demanda. [Relatório](MELHORIAS-0.1.0.dev9.md)
+
+**Checkpoint pós-dev9 · Q07.** Superfície de densidade total colorida pelo MEP. O teste em `test_q07.py` percorre abertura, leitura do segundo CUBE, cena, legenda, exportação VTP e troca de documento.
