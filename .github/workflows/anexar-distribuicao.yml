@@ -1,0 +1,57 @@
+name: Anexar distribuição Ubuntu
+on:
+  push:
+    branches: ['distribuicao/ubuntu-dev*']
+    paths: ['packaging/ubuntu/**', '.github/workflows/anexar-distribuicao.yml']
+permissions:
+  contents: write
+jobs:
+  anexar:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verificar revisão, wheel e pacote antes de anexar à release existente
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="0.1.0.${GITHUB_REF_NAME#distribuicao/ubuntu-}"
+          [[ "$version" =~ ^0\.1\.0\.dev[0-9]+$ ]]
+          tag="v$version"
+          archive="LQCViw-$version-Ubuntu-24.04-x86_64.zip"
+          digest="SHA256_LQCViw_$version.txt"
+          mkdir "$RUNNER_TEMP/fonte"
+          gh api "repos/$GITHUB_REPOSITORY/tarball/$tag" > "$RUNNER_TEMP/fonte.tgz"
+          tar -xzf "$RUNNER_TEMP/fonte.tgz" --strip-components=1 -C "$RUNNER_TEMP/fonte"
+          revision=$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)
+          cd packaging/ubuntu
+          sha256sum -c "$digest"
+          python - "$archive" "$revision" "$RUNNER_TEMP/fonte" <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile
+          import sys
+          archive, revision, root = sys.argv[1:]
+          with ZipFile(archive) as kit:
+              prefix = Path(archive).stem + "/"
+              assert kit.testzip() is None and kit.read(prefix + "REVISAO.txt").decode().strip() == revision
+              for member in kit.namelist():
+                  assert member.startswith(prefix)
+                  name = member[len(prefix):]
+                  if name == "REVISAO.txt":
+                      continue
+                  if "/" not in name and name != "THIRD_PARTY_NOTICES":
+                      name = "packaging/kit-ubuntu/" + name
+                  assert kit.read(member) == (Path(root) / name).read_bytes(), member
+          PY
+          mkdir "$RUNNER_TEMP/existentes"
+          for file in "$archive" "$digest"; do
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fxq "$file"; then
+              gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP/existentes"
+              cmp "$file" "$RUNNER_TEMP/existentes/$file"
+            else
+              gh release upload "$tag" "$file" --repo "$GITHUB_REPOSITORY"
+            fi
+          done
