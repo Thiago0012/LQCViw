@@ -20,3 +20,9 @@ Arquivos SDF das coordenadas ideais e ligações curadas obtidos do RCSB PDB. O 
 ## Estudo metálico exploratório
 
 Os subdiretórios `calibration/` e `external/` registram os downloads para um estudo posterior. Cada arquivo provém de https://files.rcsb.org/ligands/download/ seguido pelo nome publicado e sua integridade consta em SHA256SUMS. O ajuste exploratório rejeita estruturas coincidentes, grafos repetidos e identidades presentes na avaliação. O modelo em distribuição não incorpora o resultado deste ajuste adicional.
+
+## Controle molecular posterior à dev11
+
+Os SDF em `pos_dev11/` vieram do mesmo serviço público RCSB e conservam os bytes originais. A amostra de conveniência predefinida foi ALF, BEF, MO4, WO4, PT1, PLT, RU1, RUC, RHM, IR3, AUF, NIK e CUA. CUA já fazia parte do acervo. IR3, MO4 e NIK não passaram na verificação de geometria 3D do leitor de calibração. PLT e PT1 não atenderam ao filtro de centro e aresta. As sete estruturas incluídas têm pelo menos uma ligação anotada e contêm Be, Al ou um centro do bloco d. A identidade molecular por SMILES canônico foi confrontada com os SDF CCD anteriores e os três arquivos de ajuste RDKit.
+
+Execute `PYTHONPATH=starter python benchmarks/abp_validacao_externa.py`. O benchmark cria registros novos só com coordenadas e espécies, compara com as tabelas CCD retidas e discrimina os erros por par. Os sete componentes somam 122 ligações anotadas. O automático pós-dev11 e o legado recuperaram as 122, com zero ligações adicionais. Componentes ideais isolados fornecem um controle de conectividade. Ficam fora desse ensaio as ordens fracionárias, interações com a vizinhança da proteína e geometrias experimentais distorcidas.

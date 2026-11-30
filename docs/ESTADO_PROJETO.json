@@ -26,7 +26,7 @@
     "docs/MELHORIAS-0.1.0.dev10.md",
     "docs/MELHORIAS-0.1.0.dev11.md"
   ],
-  "next_action": "Ampliar a avaliação independente de erros de conectividade em complexos moleculares 3d/4d/5d e sistemas com coordenação mista. A coordenação geométrica periódica não determina ordem eletrônica nem substitui uma calibração experimental por par.",
+  "next_action": "Investigar individualmente os 33 falsos negativos do conjunto CCD externo anterior, confrontando distorções, convenções topológicas e dados eletrônicos disponíveis. Manter a avaliação prospectiva em geometrias experimentais e trajetórias.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -390,6 +390,7 @@
   "pos_dev11": {
     "A01/A04": "Caminhos polares com translações e ângulo medidos na cena e exportados. Três CIF experimentais com referência de coordenação independente. Limitado à vizinhança automática de Hoppe em PBC 3D de até 128 sítios.",
     "ABP-02/08": "Intervalos manuais abrangem candidatos geométricos sem índice, preservando as ligações com índices eletrônicos impressos no modo automático.",
-    "testes_direcionados": 25
+    "testes_direcionados": 25,
+    "corpus_molecular": "Sete componentes CCD adicionais sem sobreposição de identidade com a calibração. 122 ligações anotadas recuperadas por ambos os métodos, zero FP/FN nesse recorte ideal."
   }
 }
