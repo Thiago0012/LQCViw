@@ -87,3 +87,5 @@ E1–E6 no checkpoint dev9: comparação em segunda cena, fontes eletrônicas ce
 **Pós-dev10 · A03.** Leitura LAMMPS em `io/lammps.py`, VACF em `analysis/dynamics.py` e navegação da defasagem em `ui/docks/dynamics.py`. Ver `tests/test_a03.py` e o input LAMMPS reproduzível em `tests/fixtures/lammps/`.
 
 Dev11 · E1, E2, E3 e A03. Os fluxos validados, as duas capturas comparáveis e os limites estão no [relatório da dev11](MELHORIAS-0.1.0.dev11.md). Mantidos os portões individuais dos módulos.
+
+Pós-dev11 · ABP-04/07/08, A01 e A04. O inspetor usa as translações de rede e os dois braços do caminho completo. As condições de aceite e os casos pendentes estão na [matriz ABP](MATRIZ_ABP.md).

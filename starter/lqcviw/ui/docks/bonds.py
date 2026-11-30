@@ -32,6 +32,13 @@ class BondTable(QAbstractTableModel):
     def values(self, row):
         pair = self.pairs[row]
         coords = self.calc.coords_angstrom[self.frame]
+        if self.kind == "vias periódicas":
+            xyz = pair.points(self.calc, self.frame)
+            def image_label(atom, image):
+                return f"{ELEMENTS[self.calc.atomic_numbers[atom]]}{atom+1} {image}"
+            return (image_label(pair.a, pair.image_a), image_label(pair.b, pair.image_b),
+                    float(np.linalg.norm(xyz[0]-xyz[2])), None, None,
+                    "Via " + image_label(pair.site, (0,0,0)))
         if any(isinstance(site, tuple) for site in pair[:2]):
             from ...analysis.interactions import CONTACT_LABELS, contact_point
 
@@ -53,6 +60,9 @@ class BondTable(QAbstractTableModel):
             origin = "Possíveis ligantes em ponte: " + ", ".join(
                 f"{ELEMENTS[self.calc.atomic_numbers[i]]}{i + 1}" for i in pair[2])
             order = None
+        if self.kind == "candidatos":
+            key = tuple(sorted((z, t)))
+            origin = "Candidato sem índice impresso · " + ("intervalo manual" if key in self.limits else "ABP geométrico")
         if self.kind == "distância" and self.decision is not None:
             origin = self.decision.origin
             if self.decision.method == "geometry":
@@ -81,6 +91,7 @@ class Bonds(QWidget):
         self.window = window
         self.calc = window.calculation
         self.frame = self.valence = self.populations = self.preview_actor = None
+        self.image_labels = []
         self.previewing = False
         self.model = BondTable(self)
         self.model.pairs = ()
@@ -150,6 +161,8 @@ class Bonds(QWidget):
             self.sources.addItem("Tabela de ligações · arquivo", "arquivo")
         else:
             self.sources.addItem("Pares exibidos na cena", "distância")
+        if self.window.perception and self.window.perception.periodic_bridges:
+            self.sources.addItem("Caminhos polares por imagens periódicas", "vias periódicas")
         if self.window.perception and self.window.perception.bridge_paths:
             self.sources.addItem("Possíveis pontes · caminhos centro–ligante–centro", "vias")
         from ...analysis.interactions import CONTACT_LABELS
@@ -178,6 +191,9 @@ class Bonds(QWidget):
             pairs = self.populations[kind]
             origin = (f"{self.populations['engine']} · {self.sources.currentText()} · "
                       f"{Path(self.populations['source']).name} · todos os pares, sem corte")
+        elif kind == "vias periódicas":
+            pairs = self.window.perception.periodic_bridges
+            origin = "Vizinhança de Hoppe · triagem de Allen · imagens relativas ao sítio compartilhado"
         elif kind == "vias":
             pairs = self.window.perception.bridge_paths
             origin = f"Caminho pelo sítio compartilhado · Allen · origem das arestas: {self.window.perception.origin}"
@@ -272,6 +288,9 @@ class Bonds(QWidget):
 
     def clear_preview(self, restore=True):
         scene = self.window.viewer.scene
+        for caption in self.image_labels:
+            scene.renderer.RemoveActor(caption)
+        self.image_labels.clear()
         if self.preview_actor is not None:
             scene.renderer.RemoveActor(self.preview_actor)
             self.preview_actor = None
@@ -309,7 +328,40 @@ class Bonds(QWidget):
         scene.annotate(self.window.selected, self.window.contacts)
 
     def pick(self, index):
-        a, b = self.model.pairs[index.row()][:2]
+        pair = self.model.pairs[index.row()]
+        if self.model.kind == "vias periódicas":
+            from ...render.annotations import segments
+            self.clear_preview()
+            a, x, b = pair.points(self.calc, self.frame)
+            self.preview_actor = segments([(x,a),(x,b)], (0.04,0.55,0.54))
+            self.preview_actor.GetProperty().SetLineWidth(4)
+            from ...render.annotations import label
+            from ...render.camera import frame_all
+            scene = self.window.viewer.scene
+            renderer = scene.renderer
+            renderer.AddActor(self.preview_actor)
+            for position, atom, shift in ((a,pair.a,pair.image_a),(b,pair.b,pair.image_b)):
+                caption = label(position, f"{ELEMENTS[self.calc.atomic_numbers[atom]]}{atom+1} {shift}")
+                renderer.AddActor(caption)
+                self.image_labels.append(caption)
+            visible = []
+            for point in (a,x,b):
+                renderer.SetWorldPoint(*point, 1.)
+                renderer.WorldToDisplay()
+                px, py, depth = renderer.GetDisplayPoint()
+                width, height = scene.window.GetSize()
+                visible.append(8 <= px <= width-8 and 8 <= py <= height-8 and 0 <= depth <= 1)
+            if not all(visible):
+                coords = np.array([a,x,b])
+                bounds = np.column_stack((coords.min(axis=0)-.5, coords.max(axis=0)+.5))
+                frame_all(renderer, tuple(bounds.ravel()))
+            self.window.selected = [pair.site+1]
+            self.window.describe()
+            row = pair.record(self.calc, self.frame)
+            self.note.setText(f"Imagens relativas a X{pair.site+1} · A–X {row['AX_Angstrom']:.4f} Å · "
+                              f"X–B {row['XB_Angstrom']:.4f} Å · A–X–B {row['AXB_graus']:.3f}°")
+            return
+        a, b = pair[:2]
         if self.model.kind == "vias":
             from ...render.annotations import segments
             self.clear_preview()
@@ -351,6 +403,13 @@ class Bonds(QWidget):
             raise ValueError("Escolha um destino diferente do arquivo do cálculo.")
         with Path(path).open("w", encoding="utf8", newline="") as stream:
             out = csv.writer(stream)
+            if self.model.kind == "vias periódicas":
+                headers = ("A","imagem_A","X","imagem_X","B","imagem_B","AX_Angstrom","XB_Angstrom","AXB_graus")
+                out.writerow(("arquivo","quadro",*headers,"origem"))
+                for path in self.model.pairs:
+                    row = path.record(self.calc, self.frame)
+                    out.writerow((Path(self.calc.source).name,self.frame+1,*(row[k] for k in headers),self.origin))
+                return
             if self.model.kind == "vias":
                 from ...analysis.geometry import angle
                 pts = self.calc.coords_angstrom[self.frame]

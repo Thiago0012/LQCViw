@@ -145,6 +145,7 @@ class Perception:
     unreported_candidates: tuple = ()
     shared_ligands: tuple = ()
     bridge_paths: tuple = ()
+    periodic_bridges: object = ()
 
     @property
     def display_candidates(self):
@@ -172,8 +173,9 @@ def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progres
             images.extend((site, *neighbor) for neighbor in shell["neighbors"])
             if progress:
                 progress((site + 1) / len(calc.atom_ids))
+        from .periodic_bridges import PeriodicBridges
         return Perception((), "periodic", "Coordenação geométrica de Hoppe · imagens até 6 Å, peso > 0,2",
-                          periodic_images=tuple(images))
+                          periodic_images=tuple(images), periodic_bridges=PeriodicBridges(calc.atomic_numbers, images))
     if mode == "legacy":
         from .connectivity import infer_legacy_bonds
 
@@ -183,14 +185,16 @@ def perceive(calc, frame, *, mode="auto", pair_limits=None, cancel=None, progres
     if mode not in ("auto", "geometry"):
         raise ValueError("método de percepção desconhecido")
     method, title, electronic = electronic_pairs(calc, frame)
-    if electronic and mode == "auto" and not pair_limits:
+    if electronic and mode == "auto":
         # Preserve the printed index in its own table. A cylinder denotes a reported pair.
         pairs = np.array([(a, b) for a, b, _ in electronic["pairs"]], dtype=np.intp)
         origin = f"{title} · pares impressos, limite {electronic['threshold']:g}"
+        if pair_limits:
+            origin += " · intervalos manuais aplicados somente aos candidatos sem índice impresso"
         # The cutoff censors the electronic evidence. Keep geometry-only candidates separate.
         try:
             estimates = adaptive_pairs(calc.atomic_numbers, calc.coords_angstrom[frame],
-                                       include_prior=True, cancel=cancel, progress=progress)
+                                       include_prior=True, pair_limits=pair_limits, cancel=cancel, progress=progress)
         except ValueError as exc:
             return Perception(pairs, method, f"{origin} · avaliação geométrica indisponível ({exc})")
         printed = {tuple(sorted((a,b))) for a,b in pairs}
@@ -327,6 +331,7 @@ def pair_report(calc, frame, mode="auto"):
              "electronic_index": None}
             for i,j in decision.unreported_candidates]
     if decision.method == "periodic":
+        report["periodic_polar_paths"] = [path.record(calc, frame) for path in decision.periodic_bridges]
         report["periodic_neighbors"] = [
             {"atom_ids": [i+1, j+1], "image": shift, "distance_angstrom": d, "hoppe_weight": weight}
             for i, j, shift, d, weight in decision.periodic_images]

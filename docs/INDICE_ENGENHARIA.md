@@ -84,3 +84,5 @@ G03 usa editor/builder.py e ui/docks/builder.py; G02 usa ui/docks/reference.py; 
 Na dev10, G03 usa [gestos e seleção na cena](../starter/lqcviw/ui/docks/editor_canvas.py), Q07 usa [campos e orbitais Molden](../starter/lqcviw/io/wavefunction.py), Q08 usa [RMN por núcleo](../starter/lqcviw/ui/docks/nmr.py) e A02 usa o [adaptador Critic2](../starter/lqcviw/integrations/critic2.py). A [matriz ABP](MATRIZ_ABP.md) detalha a avaliação dos centros com ligantes compartilhados.
 
 Dev11 · G02 acessa resultados com `ui/docks/catalog.py`, populações com `ui/docks/charges.py` e pontes com `ui/docks/bonds.py`. G03 opera reflexões em `editor/builder.py`. A01 usa `model/abp.py` e `model/allen.py`. A03 inclui `io/lammps.py` e `analysis/dynamics.py`. [Evidências](MELHORIAS-0.1.0.dev11.md)
+
+Pós-dev11 · A01/A04 usa `model/periodic_bridges.py` e o inspetor em `ui/docks/bonds.py`. [Corpus e atribuição](../benchmarks/data/cod/ORIGEM.md) · [Captura de quartzo](img/quartzo-pontes-periodicas.png).

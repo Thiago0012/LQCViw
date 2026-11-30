@@ -2,7 +2,7 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "Dev11 · explorador científico, ponte polar, editor e dinâmica LAMMPS",
+  "checkpoint": "Pós-dev11 · caminhos polares com imagens periódicas e precedência eletrônica",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
   "implementation_commit": "b6c3e9f4c1ad11490e9319aa542366e48bc52932",
   "evidence": [
@@ -26,7 +26,7 @@
     "docs/MELHORIAS-0.1.0.dev10.md",
     "docs/MELHORIAS-0.1.0.dev11.md"
   ],
-  "next_action": "Avaliar prospectivamente as pontes e os falsos negativos em novas estruturas independentes de coordenação e periódicas. Continuar os portões F0–F6 e a integração de bacias, ELF/LOL e IGMH.",
+  "next_action": "Ampliar a avaliação independente de erros de conectividade em complexos moleculares 3d/4d/5d e sistemas com coordenação mista. A coordenação geométrica periódica não determina ordem eletrônica nem substitui uma calibração experimental por par.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -373,6 +373,23 @@
     "referencia": "v0.1.0.dev10",
     "relatorio": "docs/MELHORIAS-0.1.0.dev11.md",
     "aceite_fisico": "pendente",
-    "testes_fonte_ubuntu": 117
+    "testes_fonte_ubuntu": 117,
+    "commit": "f7bbbb3d70a1ef1ad4bbf919e87b2607fa39ac50",
+    "tag": "v0.1.0.dev11",
+    "sha256_zip": "271140f8b7d1faf5bab6686390bd71e530ac1938f7d433d0ebf2972264b8d576",
+    "bytes_zip": 592186,
+    "ci": {
+      "url": "https://github.com/Thiago0012/LQCViw/actions/runs/46338085104",
+      "aprovados": 116,
+      "ignorados": 1,
+      "motivo": "Critic2 opcional ausente"
+    },
+    "pr": "https://github.com/Thiago0012/LQCViw/pull/10",
+    "geocore_versao_site": 26
+  },
+  "pos_dev11": {
+    "A01/A04": "Caminhos polares com translações e ângulo medidos na cena e exportados. Três CIF experimentais com referência de coordenação independente. Limitado à vizinhança automática de Hoppe em PBC 3D de até 128 sítios.",
+    "ABP-02/08": "Intervalos manuais abrangem candidatos geométricos sem índice, preservando as ligações com índices eletrônicos impressos no modo automático.",
+    "testes_direcionados": 25
   }
 }

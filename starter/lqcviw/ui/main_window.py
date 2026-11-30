@@ -598,7 +598,7 @@ class Window(QMainWindow):
 
         calc = self.calculation
         self.critic2_action.setEnabled(calc is not None and calc.volume is not None and calc.volume.comments[0] == DENSITY_HEADER)
-        paths = self.perception.bridge_paths if self.perception else ()
+        paths = (self.perception.bridge_paths or self.perception.periodic_bridges) if self.perception else ()
         self.bridge_button.setVisible(bool(paths))
         self.bridge_button.setText(f"Pontes · {len(paths)}")
         self.bridge_button.setToolTip("Inspecionar possíveis caminhos centro–ligante–centro neste quadro")
@@ -1138,7 +1138,7 @@ class Window(QMainWindow):
         self.show_bonds()
         panel = self.bond_panel
         if panel is not None:
-            index = panel.sources.findData("vias")
+            index = panel.sources.findData("vias periódicas" if self.perception.periodic_bridges else "vias")
             if index >= 0:
                 panel.sources.setCurrentIndex(index)
                 if panel.model.rowCount():

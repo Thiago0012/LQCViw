@@ -399,7 +399,9 @@
         "starter/lqcviw/io/fchk_bonds.py",
         "starter/lqcviw/io/xtb_bonds.py",
         "starter/lqcviw/model/allen.py",
-        "benchmarks/abp_complementar.py"
+        "benchmarks/abp_complementar.py",
+        "starter/lqcviw/model/periodic_bridges.py",
+        "benchmarks/data/cod/"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/populations.py",
@@ -485,7 +487,9 @@
         "starter/lqcviw/analysis/crystals.py",
         "starter/lqcviw/__main__.py",
         "starter/lqcviw/io/trajectories.py",
-        "starter/lqcviw/ui/docks/materials.py"
+        "starter/lqcviw/ui/docks/materials.py",
+        "starter/lqcviw/model/periodic_bridges.py",
+        "benchmarks/data/cod/"
       ],
       "target_paths": [
         "starter/lqcviw/io/crystals.py",

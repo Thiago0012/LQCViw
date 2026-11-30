@@ -212,3 +212,78 @@ def test_triclinic_rdf_with_boundary_crossing_and_skewed_equivalent_basis():
         assert rdf_radius_limit(equivalent) == pytest.approx(2.0)
         with pytest.raises(ValueError,match="translação"):
             pair_rdf(c,6,8,2.01,bins=5)
+
+
+def test_periodic_bridge_inspector_images_and_export(tmp_path, desktop_settings):
+    """A chloride in primitive rocksalt sees six images of the same Na ID."""
+    import csv
+    from time import monotonic, sleep
+    from ase.build import bulk
+    from ase.io import write
+    from PySide6.QtWidgets import QApplication
+    from lqcviw.gui import Window
+    from lqcviw.model.abp import pair_report
+
+    atoms = bulk("NaCl", "rocksalt", a=5.64)
+    atoms.positions[0] += 2 * atoms.cell[0]
+    source = tmp_path / "POSCAR"
+    write(source, atoms, format="vasp", direct=False)
+    app = QApplication.instance() or QApplication([])
+    w = Window()
+    try:
+        w.show()
+        w.show_file(source)
+        limit = monotonic()+15
+        while w.jobs and monotonic()<limit:
+            app.processEvents()
+            sleep(.01)
+        assert w.bridge_button.isVisible()
+        w.bridge_button.click()
+        panel = w.bond_panel
+        assert panel.model.kind == "vias periódicas" and panel.model.rowCount()==15
+        out = tmp_path/"pontes.csv"
+        panel.export_to(out)
+        with out.open() as f:
+            rows = list(csv.DictReader(f))
+        assert {r["X"] for r in rows} == {"2"}
+        assert all(r["A"]==r["B"]=="1" and r["imagem_A"]!=r["imagem_B"] for r in rows)
+        np.testing.assert_allclose([float(r["AX_Angstrom"]) for r in rows], 2.82)
+        angles = sorted(round(float(r["AXB_graus"])) for r in rows)
+        assert angles == [90]*12 + [180]*3
+        items = pair_report(w.calculation,0)["periodic_polar_paths"]
+        assert sorted(round(r["AXB_graus"]) for r in items)==angles
+        vtk = panel.preview_actor.GetMapper().GetInput()
+        points = np.array([vtk.GetPoint(i) for i in range(vtk.GetNumberOfPoints())])
+        assert vtk.GetNumberOfLines()==2
+        np.testing.assert_allclose(np.linalg.norm(points[[0,2]]-points[[1,3]],axis=1),2.82,rtol=1e-6)
+    finally:
+        w.close()
+        app.processEvents()
+
+
+@pytest.mark.parametrize("code,coordination", [("1011097",4),("9004141",6),("9004143",6)])
+def test_experimental_cod_polar_paths_against_nearest_neighbors(code,coordination):
+    from collections import defaultdict
+    from itertools import combinations
+    from pathlib import Path
+    from ase.io import read
+    from ase.neighborlist import neighbor_list
+    from lqcviw.model.abp import perceive
+
+    path = Path(__file__).parents[2] / "benchmarks/data/cod" / (code + ".cif")
+    calc = load(path)
+    atoms = read(path)
+    # Independent nearest-shell reference for tetrahedral quartz and octahedral rutile.
+    i, j, shift, d = neighbor_list("ijSd", atoms, 4.)
+    expected = defaultdict(set)
+    for center in np.flatnonzero(atoms.numbers != 8):
+        idx = np.flatnonzero((i == center) & (atoms.numbers[j] == 8))
+        order = idx[np.argsort(d[idx])]
+        assert d[order[coordination]] - d[order[coordination-1]] > .5
+        for entry in order[:coordination]:
+            expected[j[entry]].add((center, tuple(-shift[entry])))
+    reference = {(site,a,b) for site, neighbors in expected.items()
+                 for a,b in combinations(sorted(neighbors),2)}
+    actual = {(p.site,(p.a,p.image_a),(p.b,p.image_b)) for p in perceive(calc,0).periodic_bridges}
+    assert actual == reference
+    assert len(actual) == (6 if coordination == 4 else 12)

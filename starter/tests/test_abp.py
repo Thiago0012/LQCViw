@@ -231,6 +231,13 @@ def test_default_connectivity_api_and_electronic_scene(tmp_path, corpus, desktop
         assert w.viewer.scene.candidate_actor.GetMapper().GetInput().GetNumberOfLines() > 0
         w.show_bonds()
         panel = w.bond_panel
+        panel.apply_limits({(1,8):(.3,.4)})
+        wait()
+        assert w.perception.method == "mayer"
+        assert w.viewer.scene.molecule.GetNumberOfBonds() == 1
+        assert not w.perception.unreported_candidates
+        panel.apply_limits({})
+        wait()
         panel.sources.setCurrentIndex(panel.sources.findData("candidatos"))
         assert panel.model.rowCount() == 1 and panel.model.values(0)[3] is None
         panel.export_to(tmp_path/"unreported.csv")
