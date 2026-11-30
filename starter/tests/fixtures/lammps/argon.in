@@ -1,0 +1,20 @@
+# Reproducible file-format fixture with a boundary crossing and a restricted triclinic box.
+units metal
+atom_style atomic
+boundary p p p
+region domain prism 2 12 -1 8 0 10 1 0.6 -0.4 units box
+create_box 1 domain
+create_atoms 1 single 12 2 3 units box
+create_atoms 1 single 7 6 6 units box
+mass 1 39.948
+pair_style lj/cut 4
+pair_coeff 1 1 0.0104 3.4
+velocity all set 20.0 0.0 0.0 units box
+group second id 2
+velocity second set 0.0 10.0 0.0 units box
+neigh_modify every 1 delay 0 check no
+fix advance all nve
+timestep 0.005
+dump trajectory all custom 1 argon.lammpstrj id element xs ys zs ix iy iz vx vy vz
+dump_modify trajectory element Ar units yes time yes format float %.12g
+run 9

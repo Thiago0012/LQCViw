@@ -18,6 +18,7 @@ class Calculation:
     id: str = field(default_factory=lambda: str(uuid4()))
     bonds: tuple | None = None
     volume: object | None = None
+    velocities_angstrom_per_ps: np.ndarray | None = None
     atom_ids: np.ndarray = field(init=False)
 
     def __post_init__(self):
@@ -45,6 +46,12 @@ class Calculation:
             raise ValueError("comentários não correspondem aos quadros")
         self.atomic_numbers = numbers.astype(np.int16, copy=True)
         self.coords_angstrom = self.coords_angstrom if disk_backed else coordinates.copy()
+        if self.velocities_angstrom_per_ps is not None:
+            velocity = np.asarray(self.velocities_angstrom_per_ps, dtype=float)
+            if velocity.shape != coordinates.shape or any(not np.isfinite(velocity[i:i+1]).all() for i in range(len(velocity))):
+                raise ValueError("velocidades incompatíveis com a trajetória")
+            self.velocities_angstrom_per_ps = velocity.copy() if velocity.flags.writeable else velocity
+            self.velocities_angstrom_per_ps.flags.writeable = False
         self.atom_ids = np.arange(1, numbers.size + 1)
         self.atomic_numbers.flags.writeable = False
         self.coords_angstrom.flags.writeable = False

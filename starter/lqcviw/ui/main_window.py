@@ -10,6 +10,7 @@ import os
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, QTimer, QSettings, QSize, Qt, Signal, Slot
 from PySide6.QtWidgets import (
     QDockWidget,
+    QComboBox,
     QFileDialog,
     QLabel,
     QMainWindow,
@@ -76,6 +77,7 @@ class LoadJob(QRunnable):
         self.mapped_potential = None
         self.population_file = None
         self.valence_charge = None
+        self.velocity_selection = None
         self.displacements = None
         self.supercell_export = None
         self.periodic_site = None
@@ -139,6 +141,13 @@ class LoadJob(QRunnable):
 
                 result = perceive_bond_orders(self.calculation, self.frame, self.valence_charge)
                 self.cancel.check()
+                self.signals.finished.emit(self.ticket, result, "")
+                return
+            if self.velocity_selection is not None:
+                from ..analysis.dynamics import velocity_autocorrelation
+
+                result = velocity_autocorrelation(self.calculation, self.velocity_selection, cancel=self.cancel,
+                                                  progress=lambda f: self.report(0, 100, f))
                 self.signals.finished.emit(self.ticket, result, "")
                 return
             if self.displacements is not None:
@@ -297,7 +306,22 @@ class Window(QMainWindow):
         self.context_tools = QMenu(self.tools_button)
         self.context_tools.aboutToShow.connect(self.populate_context_tools)
         self.tools_button.setMenu(self.context_tools)
+        from .appearance import PRESETS, apply_preset
+        self.representation = QComboBox()
+        self.representation.setAccessibleName("Predefinição da representação 3D")
+        self.representation.setToolTip("Aplicar uma representação à cena atual")
+        self.representation.setPlaceholderText("Representação 3D")
+        self.representation.addItems(PRESETS)
+        self.representation.setCurrentIndex(-1)
+        self.representation.textActivated.connect(lambda name: apply_preset(self, name))
+        heading.addWidget(self.representation)
         heading.addWidget(self.tools_button)
+        self.bridge_button = QToolButton()
+        self.bridge_button.setIcon(icon("angle"))
+        self.bridge_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.bridge_button.clicked.connect(self.show_bridges)
+        self.bridge_button.hide()
+        heading.insertWidget(1, self.bridge_button)
         body.addWidget(self.document_bar)
         self.view_split = QSplitter(Qt.Orientation.Horizontal)
         self.view_split.addWidget(self.viewer)
@@ -330,11 +354,15 @@ class Window(QMainWindow):
         self.vector_actor = None
         self.results.closing.connect(self.result_closing)
         self.analysis_dock = self._dock("Resultados", self.results, Qt.DockWidgetArea.BottomDockWidgetArea)
-        self.trajectory = QWidget()
-        trajectory_layout = QVBoxLayout(self.trajectory)
-        self.track = QHBoxLayout()
-        trajectory_layout.addLayout(self.track)
-        trajectory_layout.addStretch()
+        from .docks.catalog import Frames
+        self.results.info.activate.connect(self.open_analysis)
+        self.trajectory = Frames(self)
+        self.transport = QWidget()
+        self.transport.setObjectName("transport")
+        self.track = QHBoxLayout(self.transport)
+        self.track.setContentsMargins(8, 3, 8, 3)
+        body.addWidget(self.transport)
+        self.transport.hide()
         self.results.add_permanent(self.trajectory, "Trajetória")
         self.contacts = None
         self.graphics_report = {}
@@ -408,8 +436,8 @@ class Window(QMainWindow):
         if self.settings.contains("layout-v2"):
             self.restoreState(self.settings.value("layout-v2"))
         else:
-            self.resizeDocks([self.left, self.right], [205, 325], Qt.Orientation.Horizontal)
-            self.resizeDocks([self.analysis_dock], [165], Qt.Orientation.Vertical)
+            self.resizeDocks([self.left, self.right], [260, 288], Qt.Orientation.Horizontal)
+            self.resizeDocks([self.analysis_dock], [210], Qt.Orientation.Vertical)
         from .preferences import ShortcutPreferences
 
         self.shortcuts = ShortcutPreferences(self, {
@@ -418,6 +446,7 @@ class Window(QMainWindow):
                 ("spectrum", "Alt+E"), ("play", "Alt+T"), ("surface", "Alt+S"),
             )
         })
+        self.results.currentChanged.connect(self.refresh_scene_notes)
         self.viewer.Initialize()
 
     def _dock(self, title, widget, area):
@@ -478,6 +507,7 @@ class Window(QMainWindow):
         materials = self.analysis_menu.addMenu("Materiais e dinâmica")
         geometry.addAction("Inspecionar ligações e ordens", self.show_bonds)
         materials.addAction("Célula, planos de Miller e distribuição radial", self.show_crystal)
+        self.vacf_action = materials.addAction("Autocorrelação de velocidades", self.show_vacf)
         self.displacements_action = materials.addAction("Deslocamentos e flutuações…", self.show_displacements)
         geometry.addAction("Medir seleção (2 a 4 átomos)", self.measure)
         spectra.addAction("Frequências e modos normais", self.select_mode)
@@ -568,7 +598,13 @@ class Window(QMainWindow):
 
         calc = self.calculation
         self.critic2_action.setEnabled(calc is not None and calc.volume is not None and calc.volume.comments[0] == DENSITY_HEADER)
+        paths = self.perception.bridge_paths if self.perception else ()
+        self.bridge_button.setVisible(bool(paths))
+        self.bridge_button.setText(f"Pontes · {len(paths)}")
+        self.bridge_button.setToolTip("Inspecionar possíveis caminhos centro–ligante–centro neste quadro")
         self.tools_button.setEnabled(calc is not None)
+        self.vacf_action.setEnabled(calc is not None and calc.velocities_angstrom_per_ps is not None
+                                    and len(calc.metadata.get("frame_times_ps", [])) >= 2)
         self.nmr_action.setEnabled(calc is not None and "nmr_shielding" in calc.properties)
         for key in ("save", "distance", "angle", "fit"):
             self.toolbar_actions[key].setEnabled(calc is not None)
@@ -578,6 +614,7 @@ class Window(QMainWindow):
         )
         self.toolbar_actions["orbital"].setEnabled(calc is not None and "moenergies" in calc.properties)
         moving = calc is not None and len(calc.coords_angstrom) > 1
+        self.transport.setVisible(moving)
         self.toolbar_actions["play"].setEnabled(moving)
         self.displacements_action.setEnabled(moving)
         self.transition_action.setEnabled(bool(moving and self.perception and self.perception.geometry is not None))
@@ -738,6 +775,14 @@ class Window(QMainWindow):
         if kind == "summary":
             self.analysis_dock.show()
             self.results.setCurrentWidget(self.results.info)
+        if kind == "record" and arg in calc.properties:
+            from .docks.catalog import PropertyRecord
+            self.set_analysis("Propriedade extraída", PropertyRecord(arg, calc.properties[arg]))
+        if kind == "charges":
+            self.show_charges(scheme=arg)
+        if kind in ("surface", "critical", "potential", "velocity"):
+            {"surface": self.show_cube, "critical": self.choose_critic2,
+             "potential": self.map_potential, "velocity": self.show_vacf}[kind]()
         if kind == "bonds":
             self.show_bonds()
         if kind == "crystal":
@@ -819,7 +864,7 @@ class Window(QMainWindow):
             self,
             "Abrir cálculo",
             "",
-            "Estruturas e cálculos (*.xyz *.extxyz *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.molden *.mold *.molden.input *.vasp POSCAR CONTCAR);;Todos (*)",
+            "Estruturas e cálculos (*.xyz *.extxyz *.lammpstrj *.dump *.trj *.cif *.out *.log *.fchk *.hess *.mol *.sdf *.cube *.cub *.molden *.mold *.molden.input *.vasp POSCAR CONTCAR);;Todos (*)",
         )
         if name:
             self.show_file(name)
@@ -1089,6 +1134,16 @@ class Window(QMainWindow):
         if self.bond_panel is not None:
             self.bond_panel.request_populations()
 
+    def show_bridges(self):
+        self.show_bonds()
+        panel = self.bond_panel
+        if panel is not None:
+            index = panel.sources.findData("vias")
+            if index >= 0:
+                panel.sources.setCurrentIndex(index)
+                if panel.model.rowCount():
+                    panel.pick(panel.model.index(0, 0))
+
     def show_bonds(self):
         if self.calculation is None:
             self.statusBar().showMessage("Abra uma estrutura ou um cálculo com coordenadas atômicas.")
@@ -1103,6 +1158,12 @@ class Window(QMainWindow):
         else:
             self.results.setCurrentWidget(self.bond_panel)
             self.analysis_dock.show()
+
+    def show_vacf(self):
+        calc = self.calculation
+        if calc is not None and calc.velocities_angstrom_per_ps is not None:
+            self.stop_play()
+            self.start_job(calc.source, calc, self.frame, velocity_selection=tuple(self.selected or calc.atom_ids))
 
     def show_displacements(self):
         from .docks.dynamics import choose_displacements
@@ -1127,32 +1188,20 @@ class Window(QMainWindow):
 
             self.set_analysis("Termoquímica", Thermochemistry(self.calculation))
 
-    def show_charges(self):
+    def show_charges(self, checked=False, *, scheme=None):
         if self.calculation is None:
             return
-        from ..analysis.populations import atomic_charges
-
-        schemes = list(self.calculation.properties.get("atomcharges", {}).get("value", {}))
+        from .docks.charges import Charges
+        schemes = self.calculation.properties.get("atomcharges", {}).get("value", {})
         if not schemes:
             self.statusBar().showMessage("O arquivo não contém cargas por esquema.")
             return
-        scheme, ok = QInputDialog.getItem(
-            self, "Cargas atômicas", "Esquema extraído", schemes, editable=False
-        )
-        if ok:
-            values = atomic_charges(self.calculation, scheme)
-            text = QPlainTextEdit()
-            text.setReadOnly(True)
-            text.setPlainText(
-                "Átomo   Carga (e) · cclib:"
-                + scheme
-                + "\n"
-                + "\n".join(
-                    f"{ELEMENTS[n]}{i}   {values[i] if values[i] is not None else 'Indisponível'}"
-                    for i, n in enumerate(self.calculation.atomic_numbers, 1)
-                )
-            )
-            self.set_analysis("Cargas", text)
+        try:
+            panel = Charges(self, scheme or next(iter(schemes)))
+        except ValueError as error:
+            self.statusBar().showMessage(str(error))
+            return
+        self.set_analysis("Cargas", panel)
 
     def compare_frame(self):
         if self.calculation is None or len(self.calculation.coords_angstrom) < 2:
@@ -1549,6 +1598,7 @@ class Window(QMainWindow):
         critic2=None,
         pdos=None,
         mapped_potential=None,
+        velocity_selection=None,
         displacements=None,
         valence_charge=None,
         population_file=None,
@@ -1579,6 +1629,7 @@ class Window(QMainWindow):
         job.mapped_potential = mapped_potential
         job.population_file = population_file
         job.valence_charge = valence_charge
+        job.velocity_selection = velocity_selection
         job.displacements = displacements
         job.supercell_export = supercell_export
         job.periodic_site = periodic_site
@@ -1662,6 +1713,11 @@ class Window(QMainWindow):
                 self.bond_panel.accept_valence(result)
                 self.statusBar().showMessage("Ordens de valência atribuídas ao quadro atual.")
             return
+        if job and job.velocity_selection is not None:
+            from .docks.dynamics import VelocityCorrelation
+
+            self.set_analysis("Autocorrelação de velocidades", VelocityCorrelation(self, result))
+            return
         if job and job.displacements is not None:
             from .docks.dynamics import Displacements
 
@@ -1739,7 +1795,8 @@ class Window(QMainWindow):
             if self.bond_panel is not None:
                 self.bond_panel.clear_preview(restore=False)
             self.viewer.scene.mdl_aromatic = calculation.engine == "MDL V2000" or calculation.metadata.get("mdl_aromatic", False)
-            self.viewer.scene.set_cell(frame_cell(calculation, frame))
+            origins = calculation.metadata.get("frame_origins_angstrom")
+            self.viewer.scene.set_cell(frame_cell(calculation, frame), origins[frame] if origins else (0, 0, 0))
             geom = job.perception.geometry
             if is_new:
                 reaction = (any(k in calculation.metadata for k in
@@ -1812,8 +1869,9 @@ class Window(QMainWindow):
             if getattr(job, "project_documents", None) is not None:
                 self.explorer.load_references(job.project_documents)
             self.explorer.register(calculation, frame)
-            if len(calculation.coords_angstrom) > 1:
-                self.results.setCurrentWidget(self.trajectory)
+            self.trajectory.bind(calculation)
+            self.results.info.bind(calculation)
+            self.results.setCurrentWidget(self.results.info)
         self.perception = job.perception
         self.perception_mode = job.perception_mode
         self.pair_limits = job.pair_limits
@@ -1860,6 +1918,15 @@ class Window(QMainWindow):
         if self.calculation is not None and (frame != self.frame or self.ticket in self.jobs):
             self.start_job(self.calculation.source, self.calculation, frame)
 
+    def refresh_scene_notes(self, index):
+        scene = self.viewer.scene
+        if self.calculation is None or self.closed:
+            return
+        panel = self.results.widget(index)
+        scene.atom_notes = getattr(panel, "scene_notes", {})
+        if self.mode_direction is None and scene.positions is not None and len(scene.positions) == len(self.calculation.atom_ids):
+            scene.annotate(self.selected, self.contacts)
+
     def describe(self):
         calculation = self.calculation
         if calculation is None:
@@ -1875,15 +1942,6 @@ class Window(QMainWindow):
         self.file_summary.setText(
             f"{len(calculation.atom_ids)} átomos  ·  {fmt}  ·  Quadro {self.frame + 1}/{len(calculation.coords_angstrom)}"
         )
-        lines = [
-            Path(calculation.source).name,
-            f"Formato: {fmt}",
-            f"Programa: {engine}",
-            f"Identificação: {origin}",
-        ]
-        if calculation.metadata.get("property_scope"):
-            lines.append(calculation.metadata["property_scope"])
-        self.results.info.setPlainText("\n".join(lines))
         if self.mode_direction is None:
             self.viewer.scene.annotate(self.selected, self.contacts)
         else:

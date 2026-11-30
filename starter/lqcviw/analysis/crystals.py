@@ -148,7 +148,9 @@ def export_supercell(calc, frame, transform, destination, *, cancel=None, progre
     if cancel:
         cancel.check()
     cell = frame_cell(calc, frame)
-    atoms = Atoms(numbers=calc.atomic_numbers, positions=calc.coords_angstrom[frame], cell=cell, pbc=True)
+    origins = calc.metadata.get("frame_origins_angstrom")
+    origin = np.asarray(origins[frame]) if origins else 0.
+    atoms = Atoms(numbers=calc.atomic_numbers, positions=calc.coords_angstrom[frame] - origin, cell=cell, pbc=True)
     repeated = make_supercell(atoms, np.asarray(transform, dtype=int), order="atom-major")
     if len(repeated) != count:
         raise ValueError("A multiplicidade dos sítios diverge do determinante.")

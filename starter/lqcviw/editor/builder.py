@@ -141,6 +141,24 @@ class Draft:
                           for i, pt in enumerate(self.positions))
         return replace(self, positions=positions)
 
+    def reflected(self, indices, plane):
+        """Mirror selected Cartesian sites across the oriented plane through three anchors."""
+        xyz = np.array(self.positions, dtype=float)
+        selected = np.asarray(indices, dtype=int)
+        anchors = np.asarray(plane, dtype=float)
+        if (selected.ndim != 1 or selected.size == 0 or np.any(selected < 0)
+                or np.any(selected >= len(xyz)) or anchors.shape != (3, 3)
+                or not np.isfinite(anchors).all()):
+            raise ValueError("Selecione os átomos e defina um plano de três pontos.")
+        u, v = anchors[1:] - anchors[0]
+        normal = np.cross(u, v)
+        norm = np.linalg.norm(normal)
+        if norm <= 1e-10 * max(1., np.linalg.norm(u) * np.linalg.norm(v)):
+            raise ValueError("Os três pontos do plano devem ser distintos e não colineares.")
+        normal /= norm
+        xyz[selected] -= 2 * np.outer((xyz[selected] - anchors[0]) @ normal, normal)
+        return replace(self, positions=tuple(map(tuple, xyz)))
+
     def connected_fragment(self, atom):
         adjacent = [[] for _ in self.numbers]
         for a, b, _ in self.bonds:

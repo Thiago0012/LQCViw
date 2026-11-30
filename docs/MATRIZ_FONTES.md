@@ -74,3 +74,5 @@ Os portões F0–F6 e os testes por módulo continuam no [mapa de execução](MA
 | PySCF, cclib, ASE, VTK | PySCF Apache-2.0, conversão Molden e integral AO. cclib BSD, arquivos de referência. ASE LGPL, dados S22/G2 e raios vdW. VTK BSD, cena, opacidade e traços. Hoppe usa distância média iterada, pesos exp(1−(d/dm)⁶) e ECoN. [Hoppe](https://doi.org/10.1524/zkri.1979.150.14.23) |
 | PLIP | Referência para critérios geométricos de centros de anel (5,5 Å, 30°, desvio lateral 2 Å) e cátion–π (6 Å). Foram usados parâmetros publicados em implementação própria. Atri­buição de ânion–π requer potencial eletrônico para confirmação. [PLIP](https://doi.org/10.1093/nar/gkaf361) |
 
+
+Dev11. mendeleev 1.1.0 fornece a coluna en_allen (eV). A tabela derivada em model/allen.py preserva lacunas. A revisão RDKit 2351e36 fornece estruturas MMFF94 com coordenadas e topologia para calibração adicional.

@@ -103,7 +103,9 @@
         "starter/lqcviw/ui/docks/workbench.py",
         "benchmarks/vibracoes.py",
         "starter/lqcviw/ui/docks/reaction.py",
-        "starter/lqcviw/ui/docks/reference.py"
+        "starter/lqcviw/ui/docks/reference.py",
+        "starter/lqcviw/ui/docks/catalog.py",
+        "starter/lqcviw/ui/docks/charges.py"
       ],
       "target_paths": [
         "starter/lqcviw/render/styles.py",
@@ -395,7 +397,9 @@
         "starter/lqcviw/io/orca_bonds.py",
         "starter/lqcviw/ui/docks/bonds.py",
         "starter/lqcviw/io/fchk_bonds.py",
-        "starter/lqcviw/io/xtb_bonds.py"
+        "starter/lqcviw/io/xtb_bonds.py",
+        "starter/lqcviw/model/allen.py",
+        "benchmarks/abp_complementar.py"
       ],
       "target_paths": [
         "starter/lqcviw/analysis/populations.py",
@@ -451,7 +455,8 @@
         "starter/lqcviw/__main__.py",
         "starter/lqcviw/io/trajectories.py",
         "starter/lqcviw/ui/docks/materials.py",
-        "starter/lqcviw/ui/docks/dynamics.py"
+        "starter/lqcviw/ui/docks/dynamics.py",
+        "starter/lqcviw/io/lammps.py"
       ],
       "target_paths": [
         "starter/lqcviw/io/trajectories.py",

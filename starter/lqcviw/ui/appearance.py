@@ -46,6 +46,7 @@ def edit_appearance(window):
     atoms = number("Escala dos átomos", scene.atom_scale, 0.2, 2.5)
     bonds = number("Escala das ligações", scene.bond_scale, 0.2, 3.0)
     gloss = number("Brilho especular", scene.actor.GetProperty().GetSpecular(), 0, 1)
+    opacity = number("Opacidade das isosuperfícies", scene.surface_opacity, 0.05, 1.0)
     multiple = check("Cilindros para ordens duplas e triplas explícitas", scene.multiple)
     aa = check("Suavizar contornos (FXAA)", scene.renderer.GetUseFXAA())
     labels = check("Numerar átomos (até 300 por cena)", scene.all_labels)
@@ -80,6 +81,9 @@ def edit_appearance(window):
     if not dialog.exec():
         return
     scene.atom_scale, scene.bond_scale = atoms.value(), bonds.value()
+    scene.surface_opacity = opacity.value()
+    for actor in scene.surfaces:
+        actor.GetProperty().SetOpacity(scene.surface_opacity)
     scene.style, scene.multiple, scene.all_labels = (
         style.currentText(),
         multiple.isChecked(),
@@ -117,6 +121,7 @@ def save_appearance(settings, viewer):
                 "labels": scene.all_labels,
                 "axes": bool(viewer.axes.GetEnabled()),
                 "gloss": scene.actor.GetProperty().GetSpecular(),
+                "opacity": scene.surface_opacity,
                 "fxaa": bool(scene.renderer.GetUseFXAA()),
                 "background": scene.renderer.GetBackground(),
                 "colors": scene.element_colors,
@@ -133,6 +138,7 @@ def restore_appearance(settings, viewer):
         scene = viewer.scene
         if not saved or saved.get("style") not in STYLES:
             return
+        scene.surface_opacity = max(0.05, min(1.0, float(saved.get("opacity", 0.55))))
         scene.atom_scale = max(0.2, min(2.5, float(saved["atoms"])))
         scene.bond_scale = max(0.2, min(3.0, float(saved["bonds"])))
         scene.style, scene.multiple, scene.all_labels = saved["style"], saved["multiple"], saved["labels"]

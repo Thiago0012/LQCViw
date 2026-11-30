@@ -50,6 +50,9 @@ def apply_light_theme():
       QLabel#documentTitle {font-weight:600;color:#244752}
       #documentBar QToolButton {color:#115f61;background:white;border:1px solid #abcac4;border-radius:4px;padding:4px 14px 4px 8px}
       QDockWidget::title {background:#e6eeef;color:#264a54;border-bottom:1px solid #cad7d9;padding:5px 7px}
+      #analysisCard {text-align:left;background:#f6fafb;border:1px solid #c8d8db;border-radius:4px;padding:5px 9px}
+      #analysisCard:hover {background:#dcedef;border-color:#46827e}
+      #transport {background:#eaf2f2;border-top:1px solid #b5cacc}
       QTreeWidget::item {padding:2px 0}
       QTreeWidget::item:selected {background:#d4eae6;color:#163d40}
       QTabBar::tab {padding:5px 9px}

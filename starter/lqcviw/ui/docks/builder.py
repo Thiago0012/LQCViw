@@ -77,6 +77,7 @@ class Builder(QWidget):
         super().__init__(window.workspace)
         self.element_number = 6
         self.first_bond_atom = None
+        self.mirror_plane = None
         self.calc = window.calculation
         self.frame = window.frame if self.calc is not None else 0
         self.draft = Draft.from_frame(
@@ -163,6 +164,13 @@ class Builder(QWidget):
         details.setCheckable(True)
         details.toggled.connect(self.table.setVisible)
         actions.addWidget(details)
+        symmetry = QPushButton("Simetria")
+        operations = QMenu(symmetry)
+        operations.addAction("Definir plano pelos 3 átomos selecionados", self.capture_plane)
+        operations.addAction("Refletir seleção no plano", self.reflect_selection)
+        operations.addAction("Selecionar todos do elemento escolhido na cena", self.select_element)
+        symmetry.setMenu(operations)
+        actions.addWidget(symmetry)
         precise = QPushButton("Ajustes…")
         precise_menu = QMenu(precise)
         for title, slot in (
@@ -208,6 +216,39 @@ class Builder(QWidget):
         if self.calc is not None:
             self.preview.scene.renderer.GetActiveCamera().DeepCopy(window.viewer.scene.renderer.GetActiveCamera())
             self.preview.scene.fit()
+
+    def capture_plane(self):
+        try:
+            ids = self.indices()
+            if len(ids) != 3:
+                raise ValueError("Selecione três átomos para definir o plano.")
+            plane = np.asarray(self.draft.positions)[ids]
+            self.draft.reflected(ids[:1], plane)
+        except ValueError as error:
+            self.message.setText(str(error))
+            return
+        self.mirror_plane = plane
+        self.preview.scene.set_plane(plane)
+        self.preview.scene.window.Render()
+        self.message.setText("Plano fixado no espaço. Selecione os átomos ou o fragmento para refletir.")
+
+    def reflect_selection(self):
+        try:
+            ids = self.indices()
+            draft = self.draft.reflected(ids, self.mirror_plane)
+        except ValueError as error:
+            self.message.setText(str(error))
+            return
+        self.change(draft)
+        self.select_rows(ids)
+
+    def select_element(self):
+        rows = self.selected()
+        if not rows:
+            self.message.setText("Selecione um átomo de referência na cena.")
+            return
+        elements = {self.draft.numbers[i] for i in rows}
+        self.select_rows(i for i,z in enumerate(self.draft.numbers) if z in elements)
 
     def fit_scene(self):
         if self.draft.numbers:

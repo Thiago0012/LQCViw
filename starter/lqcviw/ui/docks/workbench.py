@@ -237,6 +237,20 @@ class Explorer(QWidget):
                 range(n),
                 action=("energies", None),
             )
+        schemes = props.get("atomcharges", {}).get("value", {})
+        if schemes:
+            charges = tool("Cargas atômicas", "charges", next(iter(schemes)))
+            for scheme in schemes:
+                tool(str(scheme), "charges", scheme, charges)
+        from .catalog import analyses
+        for _, title, detail, action in analyses(calc):
+            if action[0] in ("surface", "critical", "potential", "velocity"):
+                tool(title + " · " + detail, *action)
+        if props:
+            records = QTreeWidgetItem(item, [f"Propriedades extraídas · {len(props)}"])
+            for key, record in sorted(props.items()):
+                leaf = tool(key + (" · " + record["unit"] if record.get("unit") else ""), "record", key, records)
+                leaf.setToolTip(0, str(record.get("origin", "")))
         parent.setExpanded(True)
         item.setExpanded(True)
         self.tree.setCurrentItem(item)
@@ -288,16 +302,19 @@ class Explorer(QWidget):
             self.activate.emit(*data)
 
     def filter(self, text):
-        needle = text.casefold()
-        for item in self.files.values():
-            labels = [
-                item.text(0),
-                item.parent().text(0),
-                *(item.child(i).text(0) for i in range(item.childCount())),
-            ]
-            item.setHidden(not any(needle in x.casefold() for x in labels))
+        needle = text.strip().casefold()
+
+        def match(node, inherited=False):
+            own = inherited or not needle or needle in node.text(0).casefold()
+            descendants = [match(node.child(i), own) for i in range(node.childCount())]
+            visible = own or any(descendants)
+            node.setHidden(not visible)
+            if needle and not own and any(descendants):
+                node.setExpanded(True)
+            return visible
+
         for group in self.groups.values():
-            group.setHidden(all(group.child(i).isHidden() for i in range(group.childCount())))
+            match(group)
 
 
 class Results(QTabWidget):
@@ -309,9 +326,8 @@ class Results(QTabWidget):
         self.setMovable(True)
         self.setTabsClosable(True)
         self.tabCloseRequested.connect(self.remove_result)
-        self.info = QPlainTextEdit()
-        self.info.setReadOnly(True)
-        self.info.setPlainText("Abra um arquivo para consultar a origem e os resultados do cálculo.")
+        from .catalog import Overview
+        self.info = Overview()
         self.add_permanent(self.info, "Cálculo")
 
     def add_permanent(self, widget, title):

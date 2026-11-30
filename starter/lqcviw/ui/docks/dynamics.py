@@ -30,6 +30,8 @@ def choose_displacements(window):
     if calc.metadata.get("pbc") == [True]*3:
         mode.addItem("Reconstruir imagens em célula constante", "unwrap")
     mode.addItem("Usar as coordenadas cartesianas fornecidas", "raw")
+    if calc.metadata.get("unwrapped"):
+        mode.setCurrentIndex(mode.findData("raw"))
     mode.addItem("Ajustar estrutura contínua ao primeiro quadro (Kabsch)", "align")
     layout.addRow("Coordenadas", mode)
     help_text = QLabel("A reconstrução periódica supõe que o passo real entre amostras é a imagem mais próxima. "
@@ -124,4 +126,93 @@ class Displacements(QWidget):
             try:
                 self.export_to(path)
             except OSError as error:
+                self.note.setText(str(error))
+
+
+class VelocityCorrelation(QWidget):
+    def __init__(self, window, data):
+        super().__init__()
+        from PySide6.QtWidgets import QSpinBox
+
+        self.window, self.data = window, data
+        self.calc = window.calculation
+        self.lag = 0
+        layout = QVBoxLayout(self)
+        self.plot = pg.PlotWidget(background="w")
+        self.series = {"VACF": ("values", "Å²/ps²"),
+                       "Integral de Green–Kubo (3D)": ("running_gk", "Å²/ps")}
+        if "msd_multi" in data:
+            self.series["MSD com múltiplas origens"] = ("msd_multi", "Å²")
+        self.observable = QComboBox()
+        self.observable.addItems(self.series)
+        layout.addWidget(self.observable)
+        self.plot.setLabel("bottom", "Defasagem", units="ps")
+        for side in ("left", "bottom"):
+            self.plot.getAxis(side).enableAutoSIPrefix(False)
+        self.curve = self.plot.plot(pen=pg.mkPen("#255f80", width=2))
+        self.cursor = self.plot.addLine(x=0, pen=pg.mkPen("#b56426"))
+        self.plot.scene().sigMouseClicked.connect(self.clicked)
+        layout.addWidget(self.plot, 1)
+        row = QHBoxLayout()
+        row.addWidget(QLabel("Quadro de origem para inspeção"))
+        self.origin = QSpinBox()
+        self.origin.setRange(1, len(data["values"]))
+        self.origin.valueChanged.connect(self.inspect)
+        row.addWidget(self.origin)
+        self.note = QLabel()
+        row.addWidget(self.note, 1)
+        export = QPushButton("Exportar VACF…")
+        export.clicked.connect(self.save)
+        row.addWidget(export)
+        layout.addLayout(row)
+        self.observable.currentTextChanged.connect(self.draw)
+        self.draw(self.observable.currentText())
+
+    def draw(self, label):
+        key, unit = self.series[label]
+        self.plot.setLabel("left", label, units=unit)
+        self.curve.setData(self.data["lag_ps"], self.data[key])
+        self.plot.enableAutoRange()
+        self.note.setText("Integral até a defasagem indicada · verifique equilíbrio, deriva e platô."
+                          if key == "running_gk" else f"{len(self.data['ids'])} átomos · média sobre todas as origens")
+
+    def clicked(self, event):
+        from PySide6.QtCore import Qt
+
+        view = self.plot.getViewBox()
+        if event.button() == Qt.MouseButton.LeftButton and view.sceneBoundingRect().contains(event.scenePos()):
+            x = view.mapSceneToView(event.scenePos()).x()
+            self.select_lag(int(np.argmin(np.abs(self.data["lag_ps"] - x))))
+
+    def select_lag(self, lag):
+        self.lag = lag
+        self.origin.blockSignals(True)
+        self.origin.setMaximum(int(self.data["origins"][lag]))
+        self.origin.blockSignals(False)
+        self.cursor.setValue(self.data["lag_ps"][lag])
+        self.inspect()
+
+    def inspect(self):
+        end = self.origin.value() + self.lag
+        self.note.setText(f"Média de {self.data['origins'][self.lag]} origens · exemplo {self.origin.value()} → {end}")
+        self.window.go_frame(end - 1)
+
+    def save(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Exportar autocorrelação", "", "CSV (*.csv)")
+        if path:
+            try:
+                if Path(path).resolve() == Path(self.calc.source).resolve():
+                    raise ValueError("Escolha um destino diferente da trajetória.")
+                with Path(path).open("w", encoding="utf-8", newline="") as stream:
+                    out = csv.writer(stream)
+                    has_msd = "msd_multi" in self.data
+                    out.writerow(["arquivo", "ids_lammps", "lag_ps", "origens", "vacf_A2_ps2", "integral_GK_3D_A2_ps"]
+                                 + (["msd_multiorigem_A2"] if has_msd else []))
+                    original_ids = self.calc.metadata["lammps_atom_ids"]
+                    selection = " ".join(str(original_ids[i-1]) for i in self.data["ids"])
+                    for i, lag in enumerate(self.data["lag_ps"]):
+                        out.writerow([Path(self.calc.source).name, selection, lag, self.data["origins"][i],
+                                      self.data["values"][i], self.data["running_gk"][i]]
+                                     + ([self.data["msd_multi"][i]] if has_msd else []))
+            except (ValueError, OSError) as error:
                 self.note.setText(str(error))

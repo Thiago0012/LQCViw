@@ -2,9 +2,9 @@
   "schema": 1,
   "phase": "F0",
   "phase_semantics": "Primeiro portão ainda aberto. Os trabalhos verificados em F1–F6 constam individualmente abaixo.",
-  "checkpoint": "0.1.0.dev10 · editor gráfico, estrutura eletrônica, RMN, topologia e coordenação",
+  "checkpoint": "Dev11 · explorador científico, ponte polar, editor e dinâmica LAMMPS",
   "base_preparacao": "bac02aaa6375e149a3e9210fcf8fef88a1504e3c",
-  "implementation_commit": "601014d3d40a73bfd60f6d25927d95718ea36daf",
+  "implementation_commit": "b6c3e9f4c1ad11490e9319aa542366e48bc52932",
   "evidence": [
     "docs/COVERAGE.md",
     "docs/VALIDACAO.md",
@@ -23,9 +23,10 @@
     "docs/MATRIZ_ABP.md",
     "docs/OPERACOES_DEV8.md",
     "docs/MELHORIAS-0.1.0.dev9.md",
-    "docs/MELHORIAS-0.1.0.dev10.md"
+    "docs/MELHORIAS-0.1.0.dev10.md",
+    "docs/MELHORIAS-0.1.0.dev11.md"
   ],
-  "next_action": "A03: importar dump LAMMPS preservando identificadores, espécies, unidades e condições de contorno; comparar reordenação dos átomos e testar a navegação de trajetórias.",
+  "next_action": "Avaliar prospectivamente as pontes e os falsos negativos em novas estruturas independentes de coordenação e periódicas. Continuar os portões F0–F6 e a integração de bacias, ELF/LOL e IGMH.",
   "phase_checkpoints": {
     "F0": "Matriz por fonte com função, licença, destinos, interface e testes. Licença do produto e dependências adicionais abertas.",
     "F1": "Atualização em lugar da cena Qt/VTK durante o modo. Câmera e seleção persistem. Animação medida em dois sistemas pequenos na nuvem.",
@@ -355,7 +356,23 @@
     "base_dev9": 101,
     "testes_fonte_ubuntu": 112,
     "critic2_externo": "1.7.0",
-    "aceite_fisico": "aberto",
-    "resultado": "docs/MELHORIAS-0.1.0.dev10.md"
+    "aceite_fisico": "Instalação e avaliação prática relatadas pelo pesquisador. Solicitada reformulação do fluxo de análise.",
+    "resultado": "docs/MELHORIAS-0.1.0.dev10.md",
+    "testes_zip_instalado_ubuntu": 112,
+    "tag": "v0.1.0.dev10",
+    "commit": "803531bdab9a2cd128f9f48b0057c7602e0cd9d6",
+    "sha256_zip": "c0b02eef35a408da0ba9b108cf152b35f206ad0e06b39b4e44c24f4f654243a3"
+  },
+  "pos_dev10": {
+    "A03": "Dump LAMMPS, VACF, MSD multi-origem e integral acumulada de Green–Kubo. Difusão de equilíbrio requer análise adicional.",
+    "G02": "Explorador de propriedades e guia contextual com gráfico interativo, transporte persistente, cargas e seleção 3D.",
+    "G03": "Reflexão da seleção em plano definido na cena, seleção por elementos e histórico.",
+    "ABP": "23 pares calibrados. Caminhos polares distinguidos de contatos diretos indeterminados e das ligações eletrônicas."
+  },
+  "audit_dev11": {
+    "referencia": "v0.1.0.dev10",
+    "relatorio": "docs/MELHORIAS-0.1.0.dev11.md",
+    "aceite_fisico": "pendente",
+    "testes_fonte_ubuntu": 117
   }
 }
